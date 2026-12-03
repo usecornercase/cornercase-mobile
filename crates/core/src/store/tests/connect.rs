@@ -9,7 +9,9 @@ use super::*;
 use crate::cli::contract::fixtures::{BEFORE_THE_CLI, REAL};
 use crate::cli::contract::{Descriptor, Kind};
 use crate::cli::status::fixtures::WATCH;
+use crate::machines::pick::websocket_transports;
 use crate::store::streams::STATUS;
+use crate::transport::websocket::SocketConfig;
 
 const OLD_CLI: &str = "error: unrecognized subcommand 'contract'";
 const OLD_SERVER: &str = "Error: this server has no `contract` command";
@@ -77,7 +79,8 @@ mod the_contract {
         let (store, driver) = store_on(vec![route(LAN)], vec![(LAN, contract(BEFORE_THE_CLI))], &asked);
         let routes = Missing { name: "app-routes".to_owned(), kind: Kind::Operation, reason: None };
         let endpoint = Missing { name: "cli-endpoint".to_owned(), kind: Kind::Feature, reason: None };
-        assert_eq!(settled(&store, driver).await, connections(Connection::Missing(vec![routes, endpoint])));
+        let tls = Missing { name: "cli-tls".to_owned(), kind: Kind::Feature, reason: None };
+        assert_eq!(settled(&store, driver).await, connections(Connection::Missing(vec![routes, endpoint, tls])));
         assert_eq!(asked.all(), [format!("{LAN}: contract --json")]);
     }
 
@@ -148,5 +151,37 @@ mod the_pairing {
         ];
         assert_eq!(states, expected);
         assert_eq!(store.connection(), Connection::NotPaired);
+    }
+}
+
+mod the_certificate {
+    use super::*;
+
+    fn in_clear(routes: Vec<Route>) -> (Store, impl Future<Output = ()> + Send + 'static) {
+        Store::new(machine(routes), websocket_transports(SocketConfig::default()), PickConfig::default())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn changed_on_one_route_stops_as_pair_again_without_retrying() {
+        let hosts = vec![(LAN, refusing(Error::CertificateChanged)), (TAILNET, refusing(Error::Timeout))];
+        let (store, driver) = store_on(vec![route(LAN), route(TAILNET)], hosts, &Asked::default());
+        let expected = connections(Connection::PairAgain(Error::CertificateChanged));
+        assert_eq!(settled(&store, driver).await, expected);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn changed_gives_way_to_a_forgotten_pairing() {
+        let hosts = vec![(LAN, refusing(Error::CertificateChanged)), (TAILNET, refusing(Error::NotPaired))];
+        let (store, driver) = store_on(vec![route(LAN), route(TAILNET)], hosts, &Asked::default());
+        assert_eq!(settled(&store, driver).await, connections(Connection::NotPaired));
+    }
+
+    #[rstest]
+    #[case::absent_on_every_route(vec![route(LAN), route(TAILNET)])]
+    #[case::beside_a_route_without_a_secret(vec![tokenless(LAN), route(TAILNET)])]
+    #[tokio::test(start_paused = true)]
+    async fn absent_stops_as_pair_again_without_connecting_in_clear(#[case] routes: Vec<Route>) {
+        let (store, driver) = in_clear(routes);
+        assert_eq!(settled(&store, driver).await, connections(Connection::PairAgain(Error::Unencrypted)));
     }
 }

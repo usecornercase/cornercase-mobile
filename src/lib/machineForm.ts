@@ -9,7 +9,8 @@ export type Field = 'url' | 'name' | 'form'
 export type Offer = { url: string; name: string; machine: number; saved: string; why: SameWhy; checked: boolean }
 
 export const EMPTY = 'Paste the code from cornercase › Settings › Remote › Phone app'
-export const NO_SCHEME = 'The code starts with ws://'
+export const OLD_CODE = 'This code comes from cornercase before 0.14.7: update cornercase on the machine'
+export const NO_SCHEME = 'The code starts with wss://'
 export const NOT_A_URL = 'This is not a machine code'
 export const NO_CODE = 'The code is cut short: paste it whole'
 
@@ -44,14 +45,18 @@ export const checkUrl = (raw: string): Checked => {
   if (url === '') {
     return refused(EMPTY)
   }
-  if (!/^ws:\/\//i.test(url)) {
+  if (/^ws:\/\//i.test(url)) {
+    return refused(OLD_CODE)
+  }
+  if (!/^wss:\/\//i.test(url)) {
     return refused(NO_SCHEME)
   }
   const found = parsed(url)
   if (found === null) {
     return refused(NOT_A_URL)
   }
-  return found.searchParams.get('code') ? { ok: true, url } : refused(NO_CODE)
+  const whole = found.searchParams.get('code') && found.searchParams.get('fp')
+  return whole ? { ok: true, url } : refused(NO_CODE)
 }
 
 const folded = (name: string) => name.trim().toLowerCase()

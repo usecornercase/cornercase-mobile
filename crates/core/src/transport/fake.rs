@@ -8,6 +8,7 @@ use super::{Exit, Out, OutSink, StderrTail, Stdin, Transport, emit};
 use crate::error::Error;
 
 pub mod cli;
+pub mod tls;
 
 type Script = Box<dyn Fn(BoxStream<'static, Stdin>, OutSink) -> BoxFuture<'static, Result<Exit, Error>> + Send + Sync>;
 

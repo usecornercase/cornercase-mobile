@@ -24,6 +24,8 @@ const probed = (probe: Probe): RowStatus => {
       return row(spaced(' ', 'Answers', via(probe.route)), 'done')
     case 'not_paired':
       return row('Not paired', 'failed')
+    case 'pair_again':
+      return { ...row('Pair again', 'failed'), detail: probe.error.message }
     case 'no_token':
       return row('No secret', 'failed')
     case 'no_answer':
@@ -44,7 +46,7 @@ export const rowStatus = (
   elapsed = 0,
 ): RowStatus => (active === null ? probed(probe) : { ...status(active, machine.name, elapsed), failures: [] })
 
-const RESCANNABLE = new Set(['not_paired', 'no_token'])
+const RESCANNABLE = new Set(['not_paired', 'pair_again', 'no_token'])
 
 export const rescannable = (active: ConnectionView_Serialize | null, probe: Probe) =>
   RESCANNABLE.has((active ?? probe).state)

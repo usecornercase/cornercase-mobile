@@ -75,6 +75,14 @@ mod display {
     )]
     #[case::secrets(Error::Secrets("item not found".to_owned()), "the secret store failed: item not found")]
     #[case::no_token(Error::NoToken, "the route has no saved secret; scan its code again in Machines")]
+    #[case::certificate_changed(
+        Error::CertificateChanged,
+        "the machine's certificate is not the one its code named; scan a new code from cornercase's Settings › Remote"
+    )]
+    #[case::unencrypted(
+        Error::Unencrypted,
+        "this machine was paired without encryption; scan a new code from cornercase's Settings › Remote to pair it again"
+    )]
     #[case::unknown_machine(Error::UnknownMachine, "no saved machine has that id")]
     #[case::unknown_route(Error::UnknownRoute, "the machine has no route at that address")]
     #[case::last_route(Error::LastRoute, "a machine keeps at least one route; remove the machine instead")]

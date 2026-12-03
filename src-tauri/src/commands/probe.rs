@@ -112,17 +112,29 @@ fn failed(error: PickError) -> ProbeView {
     let PickError::AllFailed(failures) = error else {
         return ProbeView::NoAnswer { failures: Vec::new() };
     };
-    if failures.iter().any(|(_, error)| *error == Error::NotPaired) {
+    let errors: Vec<&Error> = failures.iter().map(|(_, error)| error).collect();
+    if errors.contains(&&Error::NotPaired) {
         return ProbeView::NotPaired;
     }
-    if failures.iter().all(|(_, error)| *error == Error::NoToken) {
-        return ProbeView::NoToken;
+    if errors.contains(&&Error::CertificateChanged) {
+        return pair_again(Error::CertificateChanged);
+    }
+    if errors.iter().all(|error| matches!(error, Error::NoToken | Error::Unencrypted)) {
+        return unusable(&errors);
     }
     let failures = failures
         .iter()
         .map(|(address, error)| RouteFailure { route: address.to_string(), error: error.into() })
         .collect();
     ProbeView::NoAnswer { failures }
+}
+
+fn unusable(errors: &[&Error]) -> ProbeView {
+    if errors.contains(&&Error::Unencrypted) { pair_again(Error::Unencrypted) } else { ProbeView::NoToken }
+}
+
+fn pair_again(error: Error) -> ProbeView {
+    ProbeView::PairAgain { error: error.into() }
 }
 
 #[cfg(test)]

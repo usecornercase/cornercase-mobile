@@ -6,7 +6,7 @@ import { NAME_EMPTY, NAME_TAKEN, NO_CODE } from './machineForm'
 
 vi.mock('svelte', async (actual) => ({ ...(await actual<object>()), untrack: vi.fn((read: () => unknown) => read()) }))
 
-const URL_TEXT = 'ws://100.64.0.3:9000/?code=4f9a'
+const URL_TEXT = 'wss://100.64.0.3:9000/?code=4f9a&fp=q2Ht0dXo3vR1Rr5w8XlJ8ZcT6E4kH7mN0pQwErTyUiO'
 
 const ROUTES = ['ws://studio.lan:9000/', 'ws://192.168.1.20:9000/']
 
@@ -188,7 +188,7 @@ describe('EditMachine adding a route', () => {
   })
 
   it('takes the machine code scanned again whole, for the core to add its addresses and update the token', async () => {
-    const code = 'ws://192.168.1.20:9000/?code=7a8b&also=100.64.0.3&name=Studio'
+    const code = 'wss://192.168.1.20:9000/?code=7a8b&also=100.64.0.3&name=Studio&fp=q2Ht0dXo3vR1Rr5w8XlJ8ZcT6E4kH7mN0pQwErTyUiO'
     const { edit, commands, onchanged } = editor()
     edit.open()
     await edit.fill(code)
@@ -199,7 +199,7 @@ describe('EditMachine adding a route', () => {
   it('refuses a URL without a pairing code under the field, keeping the form open', async () => {
     const { edit, commands } = editor()
     edit.open()
-    edit.url = 'ws://100.64.0.3:9000/'
+    edit.url = 'wss://100.64.0.3:9000/'
     await edit.addRoute()
     expect([edit.urlError, edit.adding]).toEqual([NO_CODE, true])
     expect(commands.machineMerge).not.toHaveBeenCalled()

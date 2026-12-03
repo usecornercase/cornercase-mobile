@@ -1,7 +1,7 @@
 use rstest::rstest;
 
 use super::*;
-use crate::machines::tests::{SECRET, cli};
+use crate::machines::tests::{SECRET, cli, pinned};
 use crate::protocol::AppRoute;
 use crate::transport::fake::FakeTransport;
 
@@ -9,6 +9,8 @@ const LAN: &str = "192.168.1.20";
 const TAILSCALE: &str = "100.101.102.103";
 const TAILSCALE_V6: &str = "fd7a:115c:a1e0::1";
 const TOLD: &str = r#"{"routes":[{"host":"100.101.102.103","port":8765}]}"#;
+const FINGERPRINTED: &str =
+    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/control/app-routes/fingerprint.json"));
 
 fn answer(routes: &[(&str, u16)]) -> AppRoutes {
     let routes = routes.iter().map(|&(host, port)| AppRoute { host: host.to_owned(), port });
@@ -56,6 +58,19 @@ mod learned_routes {
         let learned = learned_routes(&answer(&[(LAN, 8765), (TAILSCALE_V6, 8765)]), &cli(LAN, 8765, Some(SECRET)));
         assert_eq!(learned, [cli(LAN, 8765, Some(SECRET)), cli(TAILSCALE_V6, 8765, Some(SECRET))]);
         assert_eq!(learned[1].address().to_string(), format!("ws://[{TAILSCALE_V6}]:8765/"));
+    }
+
+    #[test]
+    fn gives_every_address_the_winner_s_fingerprint() {
+        let learned = learned_routes(&answer(&[(LAN, 8765), (TAILSCALE, 9000)]), &pinned(LAN, 8765, Some(SECRET)));
+        assert_eq!(learned, [pinned(LAN, 8765, Some(SECRET)), pinned(TAILSCALE, 9000, Some(SECRET))]);
+    }
+
+    #[test]
+    fn reads_the_answer_of_a_cornercase_that_names_its_fingerprint() {
+        let answer: AppRoutes = serde_json::from_str(FINGERPRINTED).expect("the answer of cornercase 0.14.7");
+        let learned = learned_routes(&answer, &pinned(TAILSCALE, 47682, Some(SECRET)));
+        assert_eq!(learned, [pinned(LAN, 47682, Some(SECRET))]);
     }
 
     #[test]

@@ -52,6 +52,9 @@ pub(crate) enum ConnectionView {
         missing: Vec<MissingView>,
     },
     NotPaired,
+    PairAgain {
+        error: CommandError,
+    },
     Incompatible {
         error: CommandError,
     },
@@ -71,6 +74,7 @@ pub(crate) struct MissingView {
 pub(crate) enum ProbeView {
     Answers { route: String },
     NotPaired,
+    PairAgain { error: CommandError },
     NoToken,
     NoAnswer { failures: Vec<RouteFailure> },
 }
@@ -207,6 +211,7 @@ impl From<&Connection> for ConnectionView {
             Connection::Retrying { r#in, error } => Self::Retrying { in_ms: millis(*r#in), error: error.into() },
             Connection::Missing(missing) => Self::Missing { missing: missing.iter().map(MissingView::from).collect() },
             Connection::NotPaired => Self::NotPaired,
+            Connection::PairAgain(error) => Self::PairAgain { error: error.into() },
             Connection::Incompatible(error) => Self::Incompatible { error: error.into() },
             Connection::Offline => Self::Offline,
         }

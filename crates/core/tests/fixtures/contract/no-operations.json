@@ -1,5 +1,5 @@
 {
-  "boot": "67494-1794686479475777000",
+  "boot": "83671-1796216580602037000",
   "contract": 1,
   "features": [
     "boot",
@@ -71,8 +71,49 @@
     "machine-boot",
     "flow-exited",
     "message-failed",
+    "message-flow-exited",
     "bots",
-    "cli-endpoint"
+    "shown-bot",
+    "bot-about",
+    "cli-endpoint",
+    "bot-routines",
+    "bot-reads",
+    "bot-follow",
+    "prompt-unsent",
+    "bot-setup",
+    "bot-about-read",
+    "view-bot",
+    "bot-secrets",
+    "bot-asks",
+    "machine-shown",
+    "machine-hide",
+    "bot-chat-apps",
+    "flow-sync",
+    "tunnel-machine",
+    "flow-personas",
+    "bot-memory",
+    "focus-bot",
+    "persona-catalogue",
+    "memory",
+    "machine-auto",
+    "queue-when-free",
+    "section-folds",
+    "pending-question",
+    "view-no-claim",
+    "mark-seen",
+    "read-messages",
+    "last-message-events",
+    "cli-tls",
+    "status-since",
+    "paste-then-send",
+    "paste-undo",
+    "issue-search",
+    "issue-list-all-projects",
+    "start-issue-prompt",
+    "close-agent-keep",
+    "close-agent-bound",
+    "start-folded",
+    "flow-account"
   ],
   "streams": [
     {
@@ -120,5 +161,5 @@
       "version": 1
     }
   ],
-  "version": "0.13.78"
+  "version": "0.14.15"
 }

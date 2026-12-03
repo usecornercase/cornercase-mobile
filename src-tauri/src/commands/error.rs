@@ -40,6 +40,8 @@ pub(crate) enum ErrorCode {
     Store,
     Secrets,
     NoToken,
+    CertificateChanged,
+    Unencrypted,
     UnknownMachine,
     UnknownRoute,
     LastRoute,
@@ -50,6 +52,7 @@ pub(crate) enum ErrorCode {
     Random,
     RouteNotAUrl,
     RouteScheme,
+    RouteUnencrypted,
     RouteUserInfo,
     RouteNoHost,
     RoutePort,
@@ -62,6 +65,9 @@ pub(crate) enum ErrorCode {
     RouteAlsoInvalid,
     RouteNameEncoding,
     RouteNameTwice,
+    RouteNoFingerprint,
+    RouteFingerprintTwice,
+    RouteFingerprintInvalid,
     NoDataDir,
     MachinesNotLoaded,
     NoIdentity,
@@ -190,6 +196,8 @@ fn core_code(error: &Error) -> ErrorCode {
         Error::Store(_) => ErrorCode::Store,
         Error::Secrets(_) => ErrorCode::Secrets,
         Error::NoToken => ErrorCode::NoToken,
+        Error::CertificateChanged => ErrorCode::CertificateChanged,
+        Error::Unencrypted => ErrorCode::Unencrypted,
         Error::UnknownMachine => ErrorCode::UnknownMachine,
         Error::UnknownRoute => ErrorCode::UnknownRoute,
         Error::LastRoute => ErrorCode::LastRoute,
@@ -205,6 +213,7 @@ fn route_code(error: RouteError) -> ErrorCode {
     match error {
         RouteError::NotAUrl => ErrorCode::RouteNotAUrl,
         RouteError::Scheme => ErrorCode::RouteScheme,
+        RouteError::Unencrypted => ErrorCode::RouteUnencrypted,
         RouteError::UserInfo => ErrorCode::RouteUserInfo,
         RouteError::NoHost => ErrorCode::RouteNoHost,
         RouteError::Port => ErrorCode::RoutePort,
@@ -217,6 +226,9 @@ fn route_code(error: RouteError) -> ErrorCode {
         RouteError::AlsoInvalid => ErrorCode::RouteAlsoInvalid,
         RouteError::NameEncoding => ErrorCode::RouteNameEncoding,
         RouteError::NameTwice => ErrorCode::RouteNameTwice,
+        RouteError::NoFingerprint => ErrorCode::RouteNoFingerprint,
+        RouteError::FingerprintTwice => ErrorCode::RouteFingerprintTwice,
+        RouteError::FingerprintInvalid => ErrorCode::RouteFingerprintInvalid,
     }
 }
 

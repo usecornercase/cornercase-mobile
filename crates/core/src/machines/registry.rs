@@ -87,7 +87,7 @@ impl Machines {
 
     pub fn merge(&mut self, id: MachineId, routes: &[Route]) -> Result<Merged, Error> {
         let Sorted { new, mut changed, skipped } = self.sorted(id, routes.to_vec())?;
-        changed.extend(self.with_new_secret(id, routes));
+        changed.extend(self.with_new_credentials(id, routes));
         let merged = Merged { added: addresses(&new), token_updated: !changed.is_empty(), skipped };
         let routes = [new, changed].concat();
         if !routes.is_empty() {
@@ -208,17 +208,18 @@ impl Machines {
         Ok(sorted)
     }
 
-    fn with_new_secret(&self, id: MachineId, routes: &[Route]) -> Vec<Route> {
+    fn with_new_credentials(&self, id: MachineId, routes: &[Route]) -> Vec<Route> {
         let secret = routes.first().and_then(Route::token);
+        let pin = routes.first().and_then(Route::fingerprint);
         let (Some(secret), Some(machine)) = (secret, self.machine(id)) else {
             return Vec::new();
         };
         machine
             .routes
             .iter()
-            .filter(|saved| saved.token() != Some(secret))
+            .filter(|saved| saved.token() != Some(secret) || saved.fingerprint() != pin)
             .filter(|saved| routes.iter().all(|route| route.address() != saved.address()))
-            .map(|saved| Route::cli(saved.address().clone(), Some(secret.clone())))
+            .map(|saved| Route::cli(saved.address().clone(), Some(secret.clone())).pinned(pin.cloned()))
             .collect()
     }
 
@@ -258,8 +259,8 @@ impl fmt::Debug for Machines {
 fn fill_tokens(secrets: &dyn Secrets, machine: &mut Machine) -> Result<(), Error> {
     for route in &mut machine.routes {
         let value = secrets.get(&key(machine.id, route.address()))?;
-        *route =
-            Route::cli(route.address().clone(), value.and_then(|bytes| String::from_utf8(bytes).ok()).map(Token::new));
+        let token = value.and_then(|bytes| String::from_utf8(bytes).ok()).map(Token::new);
+        *route = route.clone().with_token(token);
     }
     Ok(())
 }

@@ -37,7 +37,9 @@ use crate::view::ConnectionView;
 pub(crate) const TOKEN: &str = "c3R1ZGlvLXNlY3JldA";
 pub(crate) const ADDRESS: &str = "ws://studio.lan:9000/";
 pub(crate) const BOOT: &str = "5151-1770000000";
-pub(crate) const PAIRING: &str = "ws://studio.lan:47682/?code=0f1e2d3c4b5a69788796a5b4c3d2e1f0";
+pub(crate) const PAIRING: &str =
+    "wss://studio.lan:47682/?code=0f1e2d3c4b5a69788796a5b4c3d2e1f0&fp=q2Ht0dXo3vR1Rr5w8XlJ8ZcT6E4kH7mN0pQwErTyUiO";
+pub(crate) const FINGERPRINT: &str = "q2Ht0dXo3vR1Rr5w8XlJ8ZcT6E4kH7mN0pQwErTyUiO";
 pub(crate) const PAIRING_CODE: &str = "0f1e2d3c4b5a69788796a5b4c3d2e1f0";
 pub(crate) const SECRET: &str = "4f2a91c0.9c1e2a7b5d0f";
 pub(crate) const CLI_ADDRESS: &str = "ws://studio.lan:47682/";
@@ -47,7 +49,7 @@ pub(crate) const STATUS: &[&str] = &["status", "--follow", "--json"];
 pub(crate) const APP: &[&str] = &["status", "--app", "--follow", "--json"];
 const REQUESTS: &[&str] = &["requests", "--follow", "-"];
 const REAL_CONTRACT: &str =
-    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../crates/core/tests/fixtures/contract/0.13.78.json"));
+    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../crates/core/tests/fixtures/contract/0.14.15.json"));
 
 #[derive(Clone, Default)]
 pub(crate) struct Recorder(Arc<Mutex<Vec<Emitted>>>);
@@ -180,7 +182,11 @@ impl Studio {
 }
 
 pub(crate) fn route() -> Route {
-    paired_routes(&format!("{ADDRESS}?code={PAIRING_CODE}")).remove(0)
+    paired_routes(&code_at(ADDRESS, PAIRING_CODE)).remove(0)
+}
+
+pub(crate) fn code_at(address: &str, pairing: &str) -> String {
+    format!("{}?code={pairing}&fp={FINGERPRINT}", address.replacen("ws://", "wss://", 1))
 }
 
 pub(crate) fn snapshot(boot: &str, revision: u64, version: &str) -> String {

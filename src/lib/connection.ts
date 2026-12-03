@@ -119,6 +119,8 @@ const failure = (connection: Failed): Told => {
       return lacking(connection.missing)
     case 'not_paired':
       return { text: 'This machine no longer recognizes this phone', detail: SCAN_AGAIN }
+    case 'pair_again':
+      return { text: 'Pair this machine again', detail: connection.error.message }
     case 'incompatible':
       return { text: 'Incompatible with cornercase on the machine', detail: connection.error.message }
     case 'offline':

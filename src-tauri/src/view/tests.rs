@@ -85,6 +85,13 @@ mod a_connection {
         json!({ "state": "missing", "missing": [{ "name": "watch", "kind": "stream", "reason": null, "since": null }] })
     )]
     #[case::not_paired(Connection::NotPaired, json!({ "state": "not_paired" }))]
+    #[case::pair_again(
+        Connection::PairAgain(Error::CertificateChanged),
+        json!({
+            "state": "pair_again",
+            "error": { "code": "certificate_changed", "message": Error::CertificateChanged.to_string() },
+        })
+    )]
     #[case::incompatible(
         Connection::Incompatible(Error::Outdated),
         json!({ "state": "incompatible", "error": { "code": "outdated", "message": Error::Outdated.to_string() } })
@@ -95,12 +102,17 @@ mod a_connection {
     }
 
     #[rstest]
-    #[case::the_cli_endpoint(Kind::Feature, "cli-endpoint")]
-    #[case::the_learned_routes(Kind::Operation, "app-routes")]
-    fn missing_names_the_version_that_brings_what_the_machine_lacks(#[case] kind: Kind, #[case] name: &str) {
+    #[case::the_cli_endpoint(Kind::Feature, "cli-endpoint", "0.13.78")]
+    #[case::the_learned_routes(Kind::Operation, "app-routes", "0.13.78")]
+    #[case::encryption(Kind::Feature, "cli-tls", "0.14.7")]
+    fn missing_names_the_version_that_brings_what_the_machine_lacks(
+        #[case] kind: Kind,
+        #[case] name: &str,
+        #[case] since: &str,
+    ) {
         let lacking = Missing { name: name.to_owned(), kind, reason: None };
         let view = ConnectionView::from(&Connection::Missing(vec![lacking, missing()]));
-        assert_eq!(json_of(&view)["missing"][0]["since"], json!("0.13.78"));
+        assert_eq!(json_of(&view)["missing"][0]["since"], json!(since));
         assert_eq!(json_of(&view)["missing"][1]["since"], Value::Null);
     }
 
@@ -136,6 +148,20 @@ mod a_connection {
     fn retrying_counts_whole_seconds_in_milliseconds() {
         let connection = Connection::Retrying { r#in: Duration::from_secs(30), error: Error::Dropped };
         assert_eq!(json_of(&ConnectionView::from(&connection))["in_ms"], json!(30_000));
+    }
+}
+
+mod a_probe {
+    use super::*;
+
+    #[rstest]
+    #[case::not_paired(ProbeView::NotPaired, json!({ "state": "not_paired" }))]
+    #[case::pair_again(
+        ProbeView::PairAgain { error: Error::Unencrypted.into() },
+        json!({ "state": "pair_again", "error": { "code": "unencrypted", "message": Error::Unencrypted.to_string() } })
+    )]
+    fn carries_its_label_and_its_fields(#[case] probe: ProbeView, #[case] expected: Value) {
+        assert_eq!(json_of(&probe), expected);
     }
 }
 

@@ -9,23 +9,25 @@ use tokio::time::Instant;
 
 use cornercase_core::error::Error;
 use cornercase_core::machines::code::MachineCode;
-use cornercase_core::machines::pick::{PickConfig, pick_route, websocket_transports};
+use cornercase_core::machines::pick::{PickConfig, PickError, pick_route, websocket_transports};
 use cornercase_core::machines::route::{Route, Token};
 use cornercase_core::machines::{Machine, MachineId};
 use cornercase_core::protocol::{LARGEST_MESSAGE, LONGEST_LINE, ServerMessage};
 use cornercase_core::transport::fake::cli::{CLI, Heard, Peer, heard, listening, request, say, serve};
+use cornercase_core::transport::fake::tls::fingerprint;
 use cornercase_core::transport::websocket::{SocketConfig, WebSocketTransport};
 use cornercase_core::transport::{Closed, Exit, Out, OutSink, Stdin, Transport};
 
 const SECRET: &str = "4f2a91c0.9c1e2a7b5d0f";
 const DEADLINE: Duration = Duration::from_millis(200);
+const OTHER_PIN: &str = "q2Ht0dXo3vR1Rr5w8XlJ8ZcT6E4kH7mN0pQwErTyUiO";
 
 async fn within<T>(work: impl Future<Output = T>) -> T {
     tokio::time::timeout(Duration::from_secs(10), work).await.expect("it gets there within ten seconds")
 }
 
 fn transport(url: String, secret: &str) -> WebSocketTransport {
-    WebSocketTransport::new(url, secret.to_owned(), SocketConfig::default())
+    WebSocketTransport::new(url, secret.to_owned(), fingerprint(), SocketConfig::default())
 }
 
 fn argv() -> Vec<String> {
@@ -178,7 +180,7 @@ mod run {
     async fn gives_up_on_a_listener_that_never_answers() {
         let (url, _listener) = listening(CLI).await;
         let config = SocketConfig { connect_timeout: DEADLINE, ..SocketConfig::default() };
-        let transport = WebSocketTransport::new(url, SECRET.to_owned(), config);
+        let transport = WebSocketTransport::new(url, SECRET.to_owned(), fingerprint(), config);
         let started = Instant::now();
         assert_eq!(run(&transport, Vec::new()).await, (Err(Error::Timeout), Vec::new()));
         let waited = started.elapsed();
@@ -198,8 +200,16 @@ mod pick_route {
     use super::*;
 
     fn route(url: &str) -> Route {
-        let code = MachineCode::parse(&format!("{}?code=c", url.trim_end_matches("cli"))).expect("a code");
+        pinned(url, &fingerprint().to_string())
+    }
+
+    fn pinned(url: &str, pin: &str) -> Route {
+        let code = MachineCode::parse(&format!("{}?code=c&fp={pin}", url.trim_end_matches("cli"))).expect("a code");
         code.cli_routes(&Token::fake(SECRET)).remove(0)
+    }
+
+    fn machine(routes: Vec<Route>) -> Machine {
+        Machine { id: MachineId(1), name: "studio".to_owned(), routes, last_route: None }
     }
 
     #[tokio::test]
@@ -210,15 +220,22 @@ mod pick_route {
         let (url, script) =
             answering(|_| vec![ServerMessage::Stdout(r#"{"version":1}"#.to_owned()), ServerMessage::Exit(0)]).await;
         let live = route(&url);
-        let machine = Machine {
-            id: MachineId(1),
-            name: "studio".to_owned(),
-            routes: vec![closed, live.clone()],
-            last_route: None,
-        };
+        let machine = machine(vec![closed, live.clone()]);
         let factory = websocket_transports(SocketConfig::default());
         let picked = within(pick_route(&machine, factory, PickConfig::default())).await.expect("the live route wins");
         assert_eq!((picked.route, picked.contract), (live, json!({ "version": 1 })));
         assert_eq!(within(script).await.expect("the script").argv, ["contract", "--json"]);
+    }
+
+    #[tokio::test]
+    async fn refuses_a_server_whose_certificate_is_not_the_pinned_one() {
+        let (url, _script) = answering(|_| vec![ServerMessage::Exit(0)]).await;
+        let wrong = pinned(&url, OTHER_PIN);
+        let factory = websocket_transports(SocketConfig::default());
+        let failed = within(pick_route(&machine(vec![wrong.clone()]), factory, PickConfig::default())).await;
+        assert_eq!(
+            failed.err(),
+            Some(PickError::AllFailed(vec![(wrong.address().clone(), Error::CertificateChanged)]))
+        );
     }
 }

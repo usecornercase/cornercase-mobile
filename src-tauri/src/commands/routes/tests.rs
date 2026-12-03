@@ -15,16 +15,17 @@ use crate::commands::error::ErrorCode;
 use crate::commands::machines::{add, list};
 use crate::commands::probe::matching;
 use crate::test_util::{
-    ADDRESS, BOOT, CLI_ADDRESS, Ipc, PAIRING, Recorder, SECRET, Studio, changed, connected, pairing, route, serving,
-    settle, snapshot,
+    ADDRESS, BOOT, CLI_ADDRESS, Ipc, PAIRING, Recorder, SECRET, Studio, changed, code_at, connected, pairing, route,
+    serving, settle, snapshot,
 };
 use crate::view::{ConnectionView, RouteView};
 
-const LAPTOP: &str = "ws://laptop.lan:9000/?code=1a2b3c4d";
+const LAPTOP: &str = "wss://laptop.lan:9000/?code=1a2b3c4d&fp=q2Ht0dXo3vR1Rr5w8XlJ8ZcT6E4kH7mN0pQwErTyUiO";
 const LAPTOP_ADDRESS: &str = "ws://laptop.lan:9000/";
-const STUDIO: &str = "ws://studio.lan:9000/?code=5e6f7a8b";
-const WITH_THE_LAPTOP: &str = "ws://studio.lan:9000/?code=9c0d1e2f&also=laptop.lan";
-const TAILSCALE: &str = "ws://100.101.102.103:9000/?code=3a4b5c6d";
+const STUDIO: &str = "wss://studio.lan:9000/?code=5e6f7a8b&fp=q2Ht0dXo3vR1Rr5w8XlJ8ZcT6E4kH7mN0pQwErTyUiO";
+const WITH_THE_LAPTOP: &str =
+    "wss://studio.lan:9000/?code=9c0d1e2f&also=laptop.lan&fp=q2Ht0dXo3vR1Rr5w8XlJ8ZcT6E4kH7mN0pQwErTyUiO";
+const TAILSCALE: &str = "wss://100.101.102.103:9000/?code=3a4b5c6d&fp=q2Ht0dXo3vR1Rr5w8XlJ8ZcT6E4kH7mN0pQwErTyUiO";
 const TAILSCALE_ADDRESS: &str = "ws://100.101.102.103:9000/";
 const NEW_SECRET: &str = "7d3e.8a9b0c";
 
@@ -57,7 +58,7 @@ fn routes_asked(asked: &Asked) -> Vec<Route> {
 }
 
 fn at(address: &str, secret: &str) -> Route {
-    MachineCode::parse(&format!("{address}?code=c")).expect("a code").cli_routes(&Token::fake(secret)).remove(0)
+    MachineCode::parse(&code_at(address, "c")).expect("a code").cli_routes(&Token::fake(secret)).remove(0)
 }
 
 fn laptop() -> Route {
@@ -148,13 +149,14 @@ mod adding_a_route {
     async fn takes_every_route_of_a_code() {
         let studio = Studio::new();
         let (launcher, _asked) = recording();
-        let code = "ws://laptop.lan:9000/?code=1a2b3c4d&also=100.101.102.103";
+        let code =
+            "wss://laptop.lan:9000/?code=1a2b3c4d&also=100.101.102.103&fp=q2Ht0dXo3vR1Rr5w8XlJ8ZcT6E4kH7mN0pQwErTyUiO";
         merge(&studio.state, Recorder::default(), &launcher, studio.id, code).await.expect("added");
         assert_eq!(urls(&studio.reloaded(), studio.id), [ADDRESS, LAPTOP_ADDRESS, TAILSCALE_ADDRESS]);
     }
 
     #[rstest]
-    #[case::without_a_code("ws://laptop.lan:9000/", 0, ErrorCode::RouteNoCode)]
+    #[case::without_a_code("wss://laptop.lan:9000/", 0, ErrorCode::RouteNoCode)]
     #[case::to_an_unknown_machine(LAPTOP, 99, ErrorCode::UnknownMachine)]
     #[tokio::test(start_paused = true)]
     async fn says_why_it_did_not(#[case] url: &str, #[case] id: u64, #[case] code: ErrorCode) {

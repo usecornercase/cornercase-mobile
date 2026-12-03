@@ -21,8 +21,8 @@ use super::*;
 use crate::secrets::{mock_store, on_mock};
 use crate::state::AppState;
 use crate::test_util::{
-    APP, BOOT, CONTRACT, EVENTS, Ipc, PAIRING, PAIRING_CODE, Recorder, STATUS, Studio, TOKEN, changed, connected,
-    contracted, heard, paired_routes, route, serving, settle, snapshot,
+    APP, BOOT, CONTRACT, EVENTS, Ipc, PAIRING, PAIRING_CODE, Recorder, STATUS, Studio, TOKEN, changed, code_at,
+    connected, contracted, heard, paired_routes, route, serving, settle, snapshot,
 };
 
 const RESTARTED: &str = "5152-1770000100";
@@ -114,7 +114,7 @@ fn telling(fake: FakeTransport, hosts: &[&str]) -> FakeTransport {
 }
 
 fn tailscale() -> Route {
-    paired_routes(&format!("{TAILSCALE}?code={PAIRING_CODE}")).remove(0)
+    paired_routes(&code_at(TAILSCALE, PAIRING_CODE)).remove(0)
 }
 
 fn saved_routes(studio: &Studio) -> Vec<Route> {
@@ -320,7 +320,9 @@ mod learning_the_routes {
         let transport: Arc<dyn Transport> =
             Arc::new(FakeTransport::default().answer(APP_ROUTES, &[&told.to_string()], &[], 0));
         learn(studio.id, transport, paired[0].clone(), store, studio.state.shared_machines()).await;
-        let tailscale = paired_routes(&format!("ws://{TAILSCALE_HOST}:47682/?code={PAIRING_CODE}"));
+        let tailscale = paired_routes(&format!(
+            "wss://{TAILSCALE_HOST}:47682/?code={PAIRING_CODE}&fp=q2Ht0dXo3vR1Rr5w8XlJ8ZcT6E4kH7mN0pQwErTyUiO"
+        ));
         assert_eq!(saved_routes(&studio), [vec![route()], paired, tailscale].concat());
     }
 

@@ -3,6 +3,7 @@ use std::net::Ipv6Addr;
 use tokio_tungstenite::tungstenite::http::Uri;
 
 use super::route::{Address, Route, RouteError, Token, address, values};
+use crate::transport::tls::Fingerprint;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MachineCode {
@@ -11,14 +12,23 @@ pub struct MachineCode {
     port: u16,
     code: Token,
     name: Option<String>,
+    fingerprint: Fingerprint,
 }
 
 impl MachineCode {
     pub fn parse(text: &str) -> Result<Self, RouteError> {
         let uri: Uri = text.trim().parse().map_err(|_| RouteError::NotAUrl)?;
-        let Address { host, port } = address(&uri)?;
+        encrypted(&uri)?;
+        let Address { host, port } = address(&uri, "wss")?;
         let query = uri.query();
-        let mut code = Self { first: host, also: Vec::new(), port, code: pairing_code(query)?, name: name(query)? };
+        let mut code = Self {
+            first: host,
+            also: Vec::new(),
+            port,
+            code: pairing_code(query)?,
+            name: name(query)?,
+            fingerprint: fingerprint(query)?,
+        };
         for value in values(query, "also") {
             code.add_also(also(value)?);
         }
@@ -26,7 +36,8 @@ impl MachineCode {
     }
 
     pub fn cli_routes(&self, secret: &Token) -> Vec<Route> {
-        self.addresses().into_iter().map(|address| Route::cli(address, Some(secret.clone()))).collect()
+        let pinned = |address| Route::cli(address, Some(secret.clone())).pinned(Some(self.fingerprint.clone()));
+        self.addresses().into_iter().map(pinned).collect()
     }
 
     pub fn name(&self) -> Option<&str> {
@@ -35,6 +46,10 @@ impl MachineCode {
 
     pub(crate) fn pairing_code(&self) -> &Token {
         &self.code
+    }
+
+    pub(crate) fn fingerprint(&self) -> &Fingerprint {
+        &self.fingerprint
     }
 
     pub(crate) fn addresses(&self) -> Vec<Address> {
@@ -53,6 +68,22 @@ impl MachineCode {
 
     fn address(&self, host: &str) -> Address {
         Address { host: host.to_owned(), port: self.port }
+    }
+}
+
+fn encrypted(uri: &Uri) -> Result<(), RouteError> {
+    if uri.scheme_str().is_some_and(|scheme| scheme.eq_ignore_ascii_case("ws")) {
+        Err(RouteError::Unencrypted)
+    } else {
+        Ok(())
+    }
+}
+
+fn fingerprint(query: Option<&str>) -> Result<Fingerprint, RouteError> {
+    match values(query, "fp").as_slice() {
+        [] => Err(RouteError::NoFingerprint),
+        [value] => Fingerprint::parse(value).ok_or(RouteError::FingerprintInvalid),
+        _ => Err(RouteError::FingerprintTwice),
     }
 }
 

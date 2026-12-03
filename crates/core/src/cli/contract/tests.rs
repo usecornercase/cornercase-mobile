@@ -2,7 +2,7 @@ use rstest::rstest;
 use serde_json::{Value, json};
 
 use super::*;
-use crate::cli::contract::fixtures::{BEFORE_THE_CLI, REAL};
+use crate::cli::contract::fixtures::{BEFORE_THE_CLI, BEFORE_TLS, REAL};
 
 const NO_OPERATIONS: &str =
     include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/contract/no-operations.json"));
@@ -15,12 +15,12 @@ mod reading {
     use super::*;
 
     #[test]
-    fn reads_what_cornercase_0_13_78_says() {
+    fn reads_what_cornercase_0_14_15_says() {
         let descriptor = Descriptor::from_value(real()).expect("the real contract");
-        assert_eq!(descriptor.version, "0.13.78");
+        assert_eq!(descriptor.version, "0.14.15");
         assert_eq!(descriptor.contract, 1);
-        assert_eq!(descriptor.boot, "67494-1794686479475777000");
-        assert_eq!(descriptor.operations.len(), 138);
+        assert_eq!(descriptor.boot, "83671-1796216580602037000");
+        assert_eq!(descriptor.operations.len(), 147);
         let status = Operation { name: "status".to_owned(), available: true, reason: None };
         assert_eq!(descriptor.operations[0], status);
         assert!(descriptor.features.iter().any(|feature| feature == "boot"));
@@ -137,17 +137,30 @@ mod missing {
     }
 
     #[test]
-    fn nothing_is_missing_from_cornercase_0_13_78() {
+    fn nothing_is_missing_from_cornercase_0_14_15() {
         assert_eq!(missing(&Descriptor::from_value(real()).expect("the real contract")), []);
     }
 
     #[test]
-    fn cornercase_0_13_19_lacks_the_cli_and_its_routes_from_0_13_78() {
+    fn cornercase_0_13_78_lacks_only_tls_from_0_14_7() {
+        let descriptor: Descriptor = BEFORE_TLS.parse().expect("the contract of 0.13.78");
+        let lacking = missing(&descriptor);
+        assert_eq!(lacking, [one("cli-tls", Kind::Feature, None)]);
+        assert_eq!(lacking[0].since(), Some("0.14.7"));
+    }
+
+    #[test]
+    fn cornercase_0_13_19_lacks_the_cli_and_its_routes_from_0_13_78_and_tls_from_0_14_7() {
         let descriptor: Descriptor = BEFORE_THE_CLI.parse().expect("the contract of 0.13.19");
         let lacking = missing(&descriptor);
-        let expected = [one("app-routes", Kind::Operation, None), one("cli-endpoint", Kind::Feature, None)];
+        let expected = [
+            one("app-routes", Kind::Operation, None),
+            one("cli-endpoint", Kind::Feature, None),
+            one("cli-tls", Kind::Feature, None),
+        ];
         assert_eq!(lacking, expected);
-        assert!(lacking.iter().all(|missing| missing.since() == Some("0.13.78")), "{lacking:?}");
+        let since: Vec<Option<&str>> = lacking.iter().map(Missing::since).collect();
+        assert_eq!(since, [Some("0.13.78"), Some("0.13.78"), Some("0.14.7")]);
     }
 
     #[test]

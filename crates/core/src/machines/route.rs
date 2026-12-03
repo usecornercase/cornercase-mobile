@@ -5,20 +5,30 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use tokio_tungstenite::tungstenite::http::Uri;
 use tokio_tungstenite::tungstenite::http::uri::Authority;
 
-const DEFAULT_PORT: u16 = 80;
+use crate::transport::tls::Fingerprint;
+
+const DEFAULT_PORT: u16 = 443;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Route {
-    Cli { url: RouteUrl },
+    Cli {
+        url: RouteUrl,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        fingerprint: Option<Fingerprint>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum RouteError {
     #[error("the text is not a machine code")]
     NotAUrl,
-    #[error("the code does not start with ws://")]
+    #[error("the code does not start with wss://")]
     Scheme,
+    #[error(
+        "the code starts with ws://, so cornercase on the machine is older than 0.14.7: update it and show its code again"
+    )]
+    Unencrypted,
     #[error("the code has a user name or a password")]
     UserInfo,
     #[error("the code has no host")]
@@ -43,20 +53,41 @@ pub enum RouteError {
     NameEncoding,
     #[error("the code has more than one name")]
     NameTwice,
+    #[error("the code has no certificate fingerprint (fp=)")]
+    NoFingerprint,
+    #[error("the code has more than one fingerprint")]
+    FingerprintTwice,
+    #[error("the code's fingerprint is not 43 characters of base64url")]
+    FingerprintInvalid,
 }
 
 impl Route {
     pub(crate) fn cli(address: Address, token: Option<Token>) -> Self {
-        Self::Cli { url: RouteUrl { address, token } }
+        Self::Cli { url: RouteUrl { address, token }, fingerprint: None }
+    }
+
+    pub(crate) fn pinned(self, fingerprint: Option<Fingerprint>) -> Self {
+        let Self::Cli { url, .. } = self;
+        Self::Cli { url, fingerprint }
+    }
+
+    pub(crate) fn with_token(self, token: Option<Token>) -> Self {
+        let Self::Cli { url, fingerprint } = self;
+        Self::Cli { url: RouteUrl { address: url.address, token }, fingerprint }
     }
 
     pub fn address(&self) -> &Address {
-        let Self::Cli { url } = self;
+        let Self::Cli { url, .. } = self;
         &url.address
     }
 
+    pub fn fingerprint(&self) -> Option<&Fingerprint> {
+        let Self::Cli { fingerprint, .. } = self;
+        fingerprint.as_ref()
+    }
+
     pub fn connection_url(&self) -> String {
-        format!("{}cli", self.address())
+        format!("{}cli", self.address().tls_url())
     }
 
     pub fn has_token(&self) -> bool {
@@ -64,7 +95,7 @@ impl Route {
     }
 
     pub(crate) fn token(&self) -> Option<&Token> {
-        let Self::Cli { url } = self;
+        let Self::Cli { url, .. } = self;
         url.token.as_ref()
     }
 }
@@ -93,13 +124,23 @@ pub struct Address {
     pub port: u16,
 }
 
+impl Address {
+    pub(crate) fn tls_url(&self) -> String {
+        self.url("wss")
+    }
+
+    fn url(&self, scheme: &str) -> String {
+        if self.host.contains(':') {
+            format!("{scheme}://[{}]:{}/", self.host, self.port)
+        } else {
+            format!("{scheme}://{}:{}/", self.host, self.port)
+        }
+    }
+}
+
 impl fmt::Display for Address {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self.host.contains(':') {
-            write!(formatter, "ws://[{}]:{}/", self.host, self.port)
-        } else {
-            write!(formatter, "ws://{}:{}/", self.host, self.port)
-        }
+        formatter.write_str(&self.url("ws"))
     }
 }
 
@@ -118,11 +159,11 @@ impl<'de> Deserialize<'de> for Address {
 
 pub(super) fn saved_address(text: &str) -> Option<Address> {
     let uri: Uri = text.parse().ok()?;
-    address(&uri).ok().filter(|address| address.to_string() == text)
+    address(&uri, "ws").ok().filter(|address| address.to_string() == text)
 }
 
-pub(super) fn address(uri: &Uri) -> Result<Address, RouteError> {
-    if !uri.scheme_str().is_some_and(|scheme| scheme.eq_ignore_ascii_case("ws")) {
+pub(super) fn address(uri: &Uri, scheme: &str) -> Result<Address, RouteError> {
+    if !uri.scheme_str().is_some_and(|given| given.eq_ignore_ascii_case(scheme)) {
         return Err(RouteError::Scheme);
     }
     let authority = uri.authority().ok_or(RouteError::NotAUrl)?;

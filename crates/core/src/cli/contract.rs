@@ -15,8 +15,11 @@ pub const CONTRACT: u32 = 1;
 
 const OLD_SERVER: &str = "has no `contract` command";
 const OLD_CLI: &str = "unrecognized subcommand 'contract'";
-const SINCE: &[(Kind, &str, &str)] =
-    &[(Kind::Feature, "cli-endpoint", "0.13.78"), (Kind::Operation, "app-routes", "0.13.78")];
+const SINCE: &[(Kind, &str, &str)] = &[
+    (Kind::Feature, "cli-endpoint", "0.13.78"),
+    (Kind::Operation, "app-routes", "0.13.78"),
+    (Kind::Feature, "cli-tls", "0.14.7"),
+];
 
 pub const REQUIRED: Required = Required {
     operations: &[
@@ -64,6 +67,7 @@ pub const REQUIRED: Required = Required {
         "account-switch",
         "close-agent-tabs",
         "cli-endpoint",
+        "cli-tls",
     ],
     streams: &[("events", 1), ("watch", 1), ("app", 1), ("surface", 1), ("view", 1), ("changes", 1), ("files", 1)],
 };

@@ -27,7 +27,8 @@ use crate::test_util::{
 };
 use crate::view::{MachineView, RouteView};
 
-const LAPTOP: &str = "ws://laptop.lan:47682/?code=9c8b7a6d5e4f30211203f4e5d6c7b8a9";
+const LAPTOP: &str =
+    "wss://laptop.lan:47682/?code=9c8b7a6d5e4f30211203f4e5d6c7b8a9&fp=q2Ht0dXo3vR1Rr5w8XlJ8ZcT6E4kH7mN0pQwErTyUiO";
 const LAPTOP_SECRET: &str = "7e3d2c1b.a0f9e8d7c6b5";
 
 static GATE: Mutex<Option<(Sender<()>, Receiver<()>)>> = Mutex::new(None);
@@ -71,7 +72,7 @@ mod adding_a_machine {
     #[rstest]
     #[case::not_a_url("studio.lan c3R1ZGlvLXNlY3JldA", ErrorCode::RouteNotAUrl)]
     #[case::plain_http("http://studio.lan:9000/?code=0f1e2d3c", ErrorCode::RouteScheme)]
-    #[case::no_code("ws://studio.lan:9000/", ErrorCode::RouteNoCode)]
+    #[case::no_code("wss://studio.lan:9000/", ErrorCode::RouteNoCode)]
     fn says_what_is_wrong_with_the_url_without_repeating_it(#[case] url: &str, #[case] code: ErrorCode) {
         let studio = Studio::new();
         let error = add(&studio.state, url, "laptop").expect_err("the url is refused");
@@ -111,7 +112,7 @@ mod adding_a_machine {
 mod adding_a_paired_code {
     use super::*;
 
-    const DESK: &str = "ws://desk.lan:47682/?code=0f1e2d3c4b5a69788796a5b4c3d2e1f0&also=100.64.0.9";
+    const DESK: &str = "wss://desk.lan:47682/?code=0f1e2d3c4b5a69788796a5b4c3d2e1f0&also=100.64.0.9&fp=q2Ht0dXo3vR1Rr5w8XlJ8ZcT6E4kH7mN0pQwErTyUiO";
     const DESK_ROUTES: [&str; 2] = ["ws://desk.lan:47682/", "ws://100.64.0.9:47682/"];
 
     async fn redeemed(state: &AppState) {
@@ -360,7 +361,7 @@ mod over_ipc {
     fn says_why_it_did_not_add_a_machine() {
         let studio = Studio::new();
         let ipc = Ipc::new(studio.reloaded());
-        let refused = ipc.invoke("machine_add", json!({ "code": "ws://laptop.lan:9000/", "name": "laptop" }));
+        let refused = ipc.invoke("machine_add", json!({ "code": "wss://laptop.lan:9000/", "name": "laptop" }));
         assert_eq!(refused.expect_err("the url is refused")["code"], "route_no_code");
     }
 

@@ -207,7 +207,8 @@ mod the_redeemed_secret {
 
     use super::*;
 
-    const DESK: &str = "ws://desk.lan:47682/?code=0f1e2d3c4b5a69788796a5b4c3d2e1f0";
+    const DESK: &str =
+        "wss://desk.lan:47682/?code=0f1e2d3c4b5a69788796a5b4c3d2e1f0&fp=q2Ht0dXo3vR1Rr5w8XlJ8ZcT6E4kH7mN0pQwErTyUiO";
 
     fn redeemed() -> AppState {
         let state = folderless();

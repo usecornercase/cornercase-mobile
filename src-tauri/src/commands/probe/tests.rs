@@ -20,11 +20,11 @@ use crate::test_util::{
     pairing, route, serving, settle, snapshot,
 };
 
-const LAPTOP: &str = "ws://laptop.lan:9000/?code=1a2b3c4d";
+const LAPTOP: &str = "wss://laptop.lan:9000/?code=1a2b3c4d&fp=q2Ht0dXo3vR1Rr5w8XlJ8ZcT6E4kH7mN0pQwErTyUiO";
 const LAPTOP_ADDRESS: &str = "ws://laptop.lan:9000/";
-const STUDIO: &str = "ws://studio.lan:9000/?code=5e6f7a8b";
+const STUDIO: &str = "wss://studio.lan:9000/?code=5e6f7a8b&fp=q2Ht0dXo3vR1Rr5w8XlJ8ZcT6E4kH7mN0pQwErTyUiO";
 const PROBED: &str = "6262-1770000999";
-const TAILSCALE: &str = "ws://100.101.102.103:9000/?code=3a4b5c6d";
+const TAILSCALE: &str = "wss://100.101.102.103:9000/?code=3a4b5c6d&fp=q2Ht0dXo3vR1Rr5w8XlJ8ZcT6E4kH7mN0pQwErTyUiO";
 const NEW_SECRET: &str = "7d3e.8a9b0c";
 const OTHER_SECRET: &str = "2c4e.6a8b0d";
 
@@ -147,6 +147,26 @@ mod probing_a_machine {
         PickError::AllFailed(vec![(route().address().clone(), Error::NotPaired), (cli_route(), Error::Timeout)]),
         ProbeView::NotPaired
     )]
+    #[case::changed_certificate(
+        PickError::AllFailed(vec![(route().address().clone(), Error::CertificateChanged), (cli_route(), Error::Timeout)]),
+        ProbeView::PairAgain { error: Error::CertificateChanged.into() }
+    )]
+    #[case::forgotten_before_a_changed_certificate(
+        PickError::AllFailed(vec![(route().address().clone(), Error::CertificateChanged), (cli_route(), Error::NotPaired)]),
+        ProbeView::NotPaired
+    )]
+    #[case::paired_in_clear(
+        PickError::AllFailed(vec![(route().address().clone(), Error::Unencrypted), (cli_route(), Error::Unencrypted)]),
+        ProbeView::PairAgain { error: Error::Unencrypted.into() }
+    )]
+    #[case::paired_in_clear_beside_a_tokenless_route(
+        PickError::AllFailed(vec![(route().address().clone(), Error::NoToken), (cli_route(), Error::Unencrypted)]),
+        ProbeView::PairAgain { error: Error::Unencrypted.into() }
+    )]
+    #[case::paired_in_clear_beside_an_unreachable_route(
+        PickError::AllFailed(vec![(route().address().clone(), Error::Unencrypted), (cli_route(), Error::Timeout)]),
+        ProbeView::NoAnswer { failures: vec![failure(ADDRESS, &Error::Unencrypted), failure(&cli_route().to_string(), &Error::Timeout)] }
+    )]
     fn reads_a_failed_pick(#[case] error: PickError, #[case] expected: ProbeView) {
         assert_eq!(failed(error), expected);
     }
@@ -165,7 +185,11 @@ mod matching_a_url {
 
     #[rstest]
     #[case::by_address(STUDIO, "desk", SameWhy::Address)]
-    #[case::by_one_lan_address_of_a_code("ws://studio.lan:9000/?code=5e6f7a8b&also=desk.lan", "desk", SameWhy::Address)]
+    #[case::by_one_lan_address_of_a_code(
+        "wss://studio.lan:9000/?code=5e6f7a8b&also=desk.lan&fp=q2Ht0dXo3vR1Rr5w8XlJ8ZcT6E4kH7mN0pQwErTyUiO",
+        "desk",
+        SameWhy::Address
+    )]
     #[case::by_name(LAPTOP, " Studio ", SameWhy::Name)]
     #[tokio::test(start_paused = true)]
     async fn finds_the_same_machine(#[case] url: &str, #[case] name: &str, #[case] why: SameWhy) {
@@ -219,7 +243,10 @@ mod matching_a_url {
     #[rstest]
     #[case::already_saved(STUDIO, NEW_SECRET)]
     #[case::by_a_tailscale_address(TAILSCALE, OTHER_SECRET)]
-    #[case::by_every_address_of_the_code("ws://studio.lan:9000/?code=5e6f7a8b&also=laptop.lan", OTHER_SECRET)]
+    #[case::by_every_address_of_the_code(
+        "wss://studio.lan:9000/?code=5e6f7a8b&also=laptop.lan&fp=q2Ht0dXo3vR1Rr5w8XlJ8ZcT6E4kH7mN0pQwErTyUiO",
+        OTHER_SECRET
+    )]
     #[tokio::test(start_paused = true)]
     async fn merges_into_the_machine_it_surely_is_without_asking_the_url(
         #[case] code: &str,
@@ -264,7 +291,8 @@ mod matching_a_url {
 mod matching_a_pairing_code {
     use super::*;
 
-    const DESK: &str = "ws://desk.lan:47682/?code=0f1e2d3c4b5a69788796a5b4c3d2e1f0";
+    const DESK: &str =
+        "wss://desk.lan:47682/?code=0f1e2d3c4b5a69788796a5b4c3d2e1f0&fp=q2Ht0dXo3vR1Rr5w8XlJ8ZcT6E4kH7mN0pQwErTyUiO";
 
     type Asked = Arc<Mutex<Vec<Route>>>;
 
@@ -368,7 +396,9 @@ mod over_ipc {
     fn refuses_to_match_a_url_without_a_code() {
         let ipc = Ipc::new(Studio::new().state);
         let answer = ipc.invoke("machine_match", json!({ "code": ADDRESS, "name": "desk" })).expect_err("no code");
-        assert_eq!(answer["code"], "route_no_code");
+        assert_eq!(answer["code"], "route_unencrypted");
+        let answer = ipc.invoke("machine_match", json!({ "code": "wss://studio.lan:9000/", "name": "desk" }));
+        assert_eq!(answer.expect_err("no code")["code"], "route_no_code");
     }
 
     #[test]

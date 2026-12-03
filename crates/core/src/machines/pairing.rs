@@ -5,7 +5,6 @@ use futures_util::future::BoxFuture;
 use futures_util::stream::FuturesUnordered;
 use serde::Deserialize;
 use tokio::time::{self, Instant};
-use tokio_tungstenite::connect_async_with_config;
 use tokio_tungstenite::tungstenite::Error as WebSocketError;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
@@ -18,10 +17,12 @@ use tokio_tungstenite::tungstenite::protocol::{CloseFrame, WebSocketConfig};
 use super::code::MachineCode;
 use super::route::{Address, Token};
 use crate::error::Error;
+use crate::transport::tls::{self, Fingerprint};
 use crate::transport::websocket::{Socket, connect_error};
 
 const LARGEST_REPLY: usize = 4096;
-const ANSWERED: [Error; 3] = [Error::PairingFailed, Error::MalformedSecret, Error::PairingRefused];
+const ANSWERED: [Error; 4] =
+    [Error::CertificateChanged, Error::PairingFailed, Error::MalformedSecret, Error::PairingRefused];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PairConfig {
@@ -53,12 +54,13 @@ type Attempt = BoxFuture<'static, (usize, Result<Token, Error>)>;
 
 pub async fn pair(code: &MachineCode, user_agent: &str, config: PairConfig) -> Result<Token, PairError> {
     let pairing = code.pairing_code();
+    let pin = code.fingerprint();
     let addresses = code.addresses();
     let deadline = Instant::now() + config.deadline;
     let mut racing: FuturesUnordered<Attempt> = addresses
         .iter()
         .enumerate()
-        .map(|(index, address)| attempt(index, request(address, pairing, user_agent)))
+        .map(|(index, address)| attempt(index, request(address, pairing, user_agent), pin.clone()))
         .collect();
     let mut failures = vec![None; addresses.len()];
     while let Ok(Some((index, result))) = time::timeout_at(deadline, racing.next()).await {
@@ -71,7 +73,7 @@ pub async fn pair(code: &MachineCode, user_agent: &str, config: PairConfig) -> R
 }
 
 fn request(address: &Address, code: &Token, user_agent: &str) -> Result<Request, Error> {
-    let url = format!("{address}?code={}", code.as_str());
+    let url = format!("{}?code={}", address.tls_url(), code.as_str());
     let mut request = url.into_client_request().map_err(connect_error)?;
     let agent = HeaderValue::from_str(user_agent)
         .map_err(|_| Error::Connect("the app's name cannot go in a header".to_owned()))?;
@@ -79,18 +81,18 @@ fn request(address: &Address, code: &Token, user_agent: &str) -> Result<Request,
     Ok(request)
 }
 
-fn attempt(index: usize, request: Result<Request, Error>) -> Attempt {
+fn attempt(index: usize, request: Result<Request, Error>, pin: Fingerprint) -> Attempt {
     Box::pin(async move {
         let result = match request {
-            Ok(request) => exchange(request).await,
+            Ok(request) => exchange(request, &pin).await,
             Err(error) => Err(error),
         };
         (index, result)
     })
 }
 
-async fn exchange(request: Request) -> Result<Token, Error> {
-    let (mut socket, _) = connect_async_with_config(request, Some(small()), true).await.map_err(refused)?;
+async fn exchange(request: Request, pin: &Fingerprint) -> Result<Token, Error> {
+    let mut socket = tls::open(request, pin, small()).await.map_err(refused)?;
     let secret = secret(next(&mut socket).await)?;
     ended(next(&mut socket).await)?;
     Ok(secret)
@@ -100,8 +102,8 @@ fn small() -> WebSocketConfig {
     WebSocketConfig::default().max_frame_size(Some(LARGEST_REPLY)).max_message_size(Some(LARGEST_REPLY))
 }
 
-fn refused(error: WebSocketError) -> Error {
-    match connect_error(error) {
+fn refused(error: Error) -> Error {
+    match error {
         Error::Rejected { status: 403 } => Error::PairingRefused,
         error => error,
     }

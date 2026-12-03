@@ -99,6 +99,11 @@ describe('status', () => {
       failing('This machine no longer recognizes this phone', 'Scan its code again in Machines'),
     ],
     [
+      'pair_again',
+      { state: 'pair_again', error: error('the certificate changed') },
+      failing('Pair this machine again', 'the certificate changed'),
+    ],
+    [
       'incompatible',
       { state: 'incompatible', error: error('too new') },
       failing('Incompatible with cornercase on the machine', 'too new'),

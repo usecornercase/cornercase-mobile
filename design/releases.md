@@ -54,7 +54,7 @@ Topics, in `design/releases/`:
 
 ## Export compliance
 
-- **`ITSAppUsesNonExemptEncryption` is `false`** (`project.yml` › `info.properties`), so App Store Connect stops asking about encryption for every build before TestFlight. The app carries no encryption that export rules cover: its connection to cornercase is `ws://` in clear, with Tailscale encrypting it on its own when that is the route; ed25519 only signs, to authenticate, which is exempt; secrets at rest are sealed by the system's Keychain and Keystore. Revisit it if the app ever encrypts data with its own code.
+- **`ITSAppUsesNonExemptEncryption` is `false`** (`project.yml` › `info.properties`), so App Store Connect stops asking about encryption for every build before TestFlight. The app carries no encryption that export rules cover: its connection to cornercase is `ws://` in clear, with Tailscale encrypting it on its own when that is the route; ed25519 only signs, to authenticate, which is exempt; secrets at rest are sealed by the system's Keychain and Keystore. Revisit it if the app ever encrypts data with its own code. Since #120 it does: the connection to cornercase is TLS 1.3 through rustls (on `ring`), linked into the app rather than Apple's stack, pinned to the certificate's fingerprint. Whether that is still exempt (standard TLS used only to authenticate and protect the app's own traffic) is a legal and App Store Connect question for the maintainer, to answer before the next TestFlight build; #120 changed neither `project.yml` nor `Info.plist`.
 
 ## App Store Connect
 

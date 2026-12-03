@@ -4,18 +4,20 @@ use futures_util::{SinkExt, StreamExt};
 use serde::Deserialize;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
+use tokio_rustls::server::TlsStream;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::handshake::server::{Callback, ErrorResponse, Request, Response};
 use tokio_tungstenite::tungstenite::http::header::AUTHORIZATION;
 use tokio_tungstenite::tungstenite::http::{self, StatusCode};
 use tokio_tungstenite::{WebSocketStream, accept_hdr_async};
 
+use super::tls;
 use crate::protocol::{ClientMessage, ServerMessage};
 use crate::transport::Stdin;
 
 pub const CLI: &str = "/cli";
 
-pub type Peer = WebSocketStream<TcpStream>;
+pub type Peer = WebSocketStream<TlsStream<TcpStream>>;
 
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Heard {
@@ -34,7 +36,7 @@ enum Sent {
 
 pub async fn listening(path: &str) -> (String, TcpListener) {
     let listener = TcpListener::bind("127.0.0.1:0").await.expect("a listener");
-    let url = format!("ws://{}{path}", listener.local_addr().expect("its address"));
+    let url = format!("wss://{}{path}", listener.local_addr().expect("its address"));
     (url, listener)
 }
 
@@ -48,6 +50,7 @@ where
     tokio::spawn(async move {
         loop {
             let (stream, _) = listener.accept().await.expect("a connection");
+            let Ok(stream) = tls::accept(stream).await else { continue };
             if let Ok(peer) = accept_hdr_async(stream, Bearer(bearer.clone())).await {
                 return script(peer).await;
             }

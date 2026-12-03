@@ -12,6 +12,7 @@ use crate::error::Error;
 
 #[cfg(any(test, feature = "test-util"))]
 pub mod fake;
+pub mod tls;
 pub mod websocket;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

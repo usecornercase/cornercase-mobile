@@ -10,7 +10,8 @@ use tokio_tungstenite::tungstenite::handshake::server::{Callback, ErrorResponse,
 use tokio_tungstenite::tungstenite::http;
 
 use super::*;
-use crate::machines::tests::within;
+use crate::machines::tests::{FINGERPRINT, within};
+use crate::transport::fake::tls::{accept, fingerprint};
 
 const CODE: &str = "0f1e2d3c4b5a69788796a5b4c3d2e1f0";
 const SECRET: &str = "4f2a91c0.9c1e2a7b5d0f";
@@ -69,8 +70,13 @@ impl Server {
     }
 
     fn code(&self, also: &[&str]) -> MachineCode {
+        self.pinned(also, &fingerprint().to_string())
+    }
+
+    fn pinned(&self, also: &[&str], pin: &str) -> MachineCode {
         let also: String = also.iter().flat_map(|host| ["&also=", host]).collect();
-        MachineCode::parse(&format!("ws://127.0.0.1:{}/?code={CODE}{also}", self.port)).expect("a pairing code")
+        let text = format!("wss://127.0.0.1:{}/?code={CODE}{also}&fp={pin}", self.port);
+        MachineCode::parse(&text).expect("a pairing code")
     }
 
     fn address(&self, host: &str) -> Address {
@@ -92,6 +98,7 @@ async fn answer(stream: TcpStream, host: Host, heads: mpsc::UnboundedSender<Head
         return;
     }
     let refusal = if let Host::Refuses(status) = host { Some(status) } else { None };
+    let Ok(stream) = accept(stream).await else { return };
     let Ok(mut socket) = accept_hdr_async(stream, Handshake(refusal, heads)).await else { return };
     let messages = match host {
         Host::Closes(code) => vec![close(code)],
@@ -152,6 +159,13 @@ mod pair {
         let _ = pair_with(&server.code(&[])).await;
         let head = within(server.heads.recv()).await.expect("the head of the upgrade");
         assert_eq!(head, (format!("/?code={CODE}"), Some(AGENT.to_owned())));
+    }
+
+    #[tokio::test]
+    async fn refuses_a_machine_whose_certificate_is_not_the_code_s() {
+        let server = Server::start(&["127.0.0.1"], vec![Host::Answers(REPLY)]).await;
+        let refused = pair_with(&server.pinned(&[], FINGERPRINT)).await;
+        assert_eq!(refused, Err(PairError::Answered(Error::CertificateChanged)));
     }
 
     #[tokio::test]
@@ -283,6 +297,11 @@ mod verdict {
     #[case::refused_and_malformed(vec![Some(Error::PairingRefused), Some(Error::MalformedSecret)], Error::MalformedSecret)]
     #[case::unsaved_and_malformed(vec![Some(Error::MalformedSecret), Some(Error::PairingFailed)], Error::PairingFailed)]
     #[case::pending_and_refused(vec![None, Some(Error::PairingRefused)], Error::PairingRefused)]
+    #[case::changed_and_refused(
+        vec![Some(Error::PairingRefused), Some(Error::CertificateChanged)],
+        Error::CertificateChanged
+    )]
+    #[case::changed_and_unsaved(vec![Some(Error::PairingFailed), Some(Error::CertificateChanged)], Error::CertificateChanged)]
     fn takes_what_the_machine_answered_on_any_route(#[case] failures: Vec<Option<Error>>, #[case] answer: Error) {
         assert_eq!(verdict(vec![address("10.0.0.1"), address("100.64.0.1")], failures), PairError::Answered(answer));
     }
