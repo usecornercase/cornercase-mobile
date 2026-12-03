@@ -119,7 +119,7 @@ fn answer(world: &mut World, argv: &[String]) -> Answer {
             .last_message(pane)
             .map_or_else(|| Answer::unknown(argv), |read| read.map_or_else(Answer::failed, Answer::printed)),
         (Some("read"), Some(pane)) if flagged(argv, "--pending") && flagged(argv, "--json") => {
-            Answer::printed(world.pending(pane))
+            world.pending(pane).map_or_else(Answer::failed, Answer::printed)
         }
         _ => Answer::unknown(argv),
     }

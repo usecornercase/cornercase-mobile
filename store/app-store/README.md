@@ -134,7 +134,7 @@ With other simulators booted, give `simctl` the UDID, never `booted`.
      its stderr.
    - The XCUITest goes through the script: `Try a demo`, the board, the waiting agent, the answer `Round the total`,
      `Terminal`, back, `Leave demo`. Before each tap it waits for the screen to show (`waitForExistence`: the question
-     card, `codex is working…` then `Idle`, the terminal's `✔ Rounding: Round the total`), then a little longer so that
+     card, `claude is working…` then `Idle`, the terminal's `✔ Rounding: Round the total`), then a little longer so that
      the card can be read and the terminal stays a few seconds; without those waits a take can miss them.
    - Look at a frame every half second before keeping it: each step has to be on screen, with nothing still for long.
    - Stop the recording with SIGINT.

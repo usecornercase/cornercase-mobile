@@ -96,7 +96,35 @@ mod the_question {
             transport::json(transport.as_ref(), pending::args(ASKING)).await.expect("the record as JSON");
 
         assert_eq!(record["pane"], ASKING);
-        assert_eq!(record["agent"], "codex");
+        assert_eq!(record["agent"], "claude");
+    }
+
+    #[rstest]
+    #[case::a_shell(
+        10,
+        "Error: pane 10 runs no agent, and cornercase reads what an agent asks only from Claude Code's records; `cornercase read --pane 10` prints its screen"
+    )]
+    #[case::no_pane(99, "Error: there is no pane 99; `cornercase status` lists them")]
+    #[tokio::test]
+    async fn is_refused_as_cornercase_refuses_it(#[case] pane: u64, #[case] stderr: &str) {
+        let answer = transport::output(&DemoTransport::new(), pending::args(pane)).await.expect("the demo answers");
+        assert_eq!(answer, Output { stdout: String::new(), stderr: stderr.to_owned(), code: 1 });
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn is_refused_for_an_agent_other_than_claude_code() {
+        let transport = DemoTransport::new();
+        let argv =
+            ["start", "codex", "--project", "1", "--prompt=Hi", "--placed", "--json"].map(str::to_owned).to_vec();
+        let started: serde_json::Value = transport::json(&transport, argv).await.expect("the agent starts");
+        let pane = started["pane"].as_u64().expect("the pane of the agent");
+
+        let answer = transport::output(&transport, pending::args(pane)).await.expect("the demo answers");
+
+        let refusal = format!(
+            "Error: pane {pane} runs codex, and cornercase reads what an agent asks only from Claude Code's records; `cornercase read --pane {pane}` prints its screen"
+        );
+        assert_eq!((answer.code, answer.stderr), (1, refusal));
     }
 
     #[tokio::test(start_paused = true)]
