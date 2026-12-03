@@ -88,6 +88,18 @@ mod the_question {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn names_the_agent_of_its_pane_in_the_record() {
+        let (store, _heard) = opened().await;
+        let transport = store.transport().expect("the demo's transport");
+
+        let record: serde_json::Value =
+            transport::json(transport.as_ref(), pending::args(ASKING)).await.expect("the record as JSON");
+
+        assert_eq!(record["pane"], ASKING);
+        assert_eq!(record["agent"], "codex");
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn goes_away_once_answered_and_the_agent_works_and_ends_done() {
         let (store, mut heard) = opened().await;
         let asking = status(&store, ASKING);

@@ -249,3 +249,22 @@ mod gives_way_to_the_screen {
         assert_eq!(recorded(&record(&[bare]), &plain(&["❯ 1. Postgres", "  2. SQLite"]), None), None);
     }
 }
+
+mod helpers {
+    use super::*;
+
+    #[test]
+    fn shows_no_question_past_the_last_one() {
+        assert_eq!(shown(2, Some(&screen(Vec::new(), Some(2)))), None);
+        assert_eq!(shown(2, Some(&screen(Vec::new(), Some(1)))), Some(1));
+        assert_eq!(shown(1, Some(&screen(Vec::new(), Some(1)))), None);
+    }
+
+    #[test]
+    fn takes_the_box_off_a_label() {
+        assert_eq!(unboxed("[✔] Red"), "Red");
+        assert_eq!(unboxed("[ ] Red"), "Red");
+        assert_eq!(unboxed("Red"), "Red");
+        assert_eq!(unboxed("[x]Red"), "[x]Red");
+    }
+}
