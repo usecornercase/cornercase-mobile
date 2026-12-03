@@ -203,6 +203,21 @@ mod multi_select {
     }
 
     #[test]
+    fn reads_the_box_of_an_extra_option_as_it_does_the_record_s() {
+        let rows = plain(&["  1. [ ] Lint", "  2. [✔] Tests", "  3. [ ] Audit", "❯ 4. [✔] Type something."]);
+        let card = recorded(&parsed(MULTI_SELECT), &rows, None).expect("a recorded card");
+        let extra = CardOption { checked: Some(true), ..option(4, "Type something.", None, true) };
+        assert_eq!(card.options.last(), Some(&extra));
+    }
+
+    #[test]
+    fn leaves_the_box_of_an_extra_option_in_a_single_choice() {
+        let rows = plain(&["❯ 1. Postgres", "  2. SQLite", "  3. [ ] Type something."]);
+        let card = recorded(&parsed(QUESTION), &rows, None).expect("a recorded card");
+        assert_eq!(card.options.last(), Some(&option(3, "[ ] Type something.", None, false)));
+    }
+
+    #[test]
     fn leaves_the_state_unknown_when_the_screen_draws_no_box() {
         let rows = plain(&["❯ 1. Lint", "  2. Tests", "  3. Audit"]);
         let card = recorded(&parsed(MULTI_SELECT), &rows, None).expect("a recorded card");

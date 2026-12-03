@@ -31,13 +31,17 @@ fn shown(count: usize, screen: Option<&Card>) -> Option<usize> {
 
 fn agrees(asked: &PendingQuestion, listed: &[Numbered]) -> bool {
     let labelled = |number: u8, label: &str| {
-        row_of(listed, number).is_some_and(|row| squeezed(label).starts_with(&squeezed(drawn(asked, row))))
+        row_of(listed, number).is_some_and(|row| squeezed(label).starts_with(&squeezed(drawn(asked.multi_select, row))))
     };
     !asked.options.is_empty() && asked.options.iter().all(|option| labelled(option.number, &option.label))
 }
 
-fn drawn<'a>(asked: &PendingQuestion, row: &'a Numbered) -> &'a str {
-    if asked.multi_select { unboxed(&row.choice.label) } else { &row.choice.label }
+fn drawn(multi_select: bool, row: &Numbered) -> &str {
+    if multi_select { unboxed(&row.choice.label) } else { &row.choice.label }
+}
+
+fn ticked(multi_select: bool, row: &Numbered) -> Option<bool> {
+    multi_select.then(|| boxed(&row.choice.label)).flatten()
 }
 
 fn answers(asked: &PendingQuestion, listed: &[Numbered]) -> Vec<CardOption> {
@@ -46,7 +50,7 @@ fn answers(asked: &PendingQuestion, listed: &[Numbered]) -> Vec<CardOption> {
         label: label.to_owned(),
         detail: detail.cloned(),
         selected: row.selected,
-        checked: asked.multi_select.then(|| boxed(&row.choice.label)).flatten(),
+        checked: ticked(asked.multi_select, row),
     };
     let found = asked.options.iter().filter_map(|option| Some((row_of(listed, option.number)?, option)));
     found.map(|(row, option)| answer(row, &option.label, option.description.as_ref())).collect()
@@ -58,16 +62,17 @@ fn extras<'a>(
     screen: Option<&'a Card>,
 ) -> impl Iterator<Item = CardOption> + 'a {
     let highest = asked.options.iter().map(|option| option.number).max().unwrap_or_default();
+    let multi_select = asked.multi_select;
     let detail = move |number: u8| {
         let options = screen.map(|card| card.options.as_slice()).unwrap_or_default();
         options.iter().find(|option| option.number == number).and_then(|option| option.detail.clone())
     };
     listed.iter().filter(move |row| row.choice.number > highest).map(move |row| CardOption {
         number: row.choice.number,
-        label: row.choice.label.clone(),
+        label: drawn(multi_select, row).to_owned(),
         detail: detail(row.choice.number),
         selected: row.selected,
-        checked: None,
+        checked: ticked(multi_select, row),
     })
 }
 
