@@ -1,4 +1,4 @@
-import type { ConnectionView_Serialize, MachineView_Serialize, ProbeView } from './bindings'
+import type { ConnectionView_Serialize, ErrorCode, MachineView_Serialize, ProbeView } from './bindings'
 import { routeAddress, spaced, status, via, type Status, type Tone } from './connection'
 
 export type Probe = { state: 'checking' } | { state: 'failed'; message: string } | ProbeView
@@ -16,6 +16,11 @@ const row = (text: string, tone: Tone, failures: Failure[] = []): RowStatus => (
   failures,
 })
 
+const WHY_PAIR_AGAIN: Partial<Record<ErrorCode, string>> = {
+  certificate_changed: 'Certificate changed',
+  unencrypted: 'Paired without encryption',
+}
+
 const probed = (probe: Probe): RowStatus => {
   switch (probe.state) {
     case 'checking':
@@ -25,7 +30,7 @@ const probed = (probe: Probe): RowStatus => {
     case 'not_paired':
       return row('Not paired', 'failed')
     case 'pair_again':
-      return { ...row('Pair again', 'failed'), detail: probe.error.message }
+      return { ...row('Pair again', 'failed'), detail: WHY_PAIR_AGAIN[probe.error.code] ?? probe.error.message }
     case 'no_token':
       return row('No secret', 'failed')
     case 'no_answer':

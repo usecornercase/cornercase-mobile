@@ -99,9 +99,19 @@ describe('status', () => {
       failing('This machine no longer recognizes this phone', 'Scan its code again in Machines'),
     ],
     [
-      'pair_again',
-      { state: 'pair_again', error: error('the certificate changed') },
-      failing('Pair this machine again', 'the certificate changed'),
+      'pair_again after a new certificate',
+      { state: 'pair_again', error: { code: 'certificate_changed', message: 'the long reason' } },
+      failing("This machine's certificate changed", 'Pair it again: scan its code in Machines'),
+    ],
+    [
+      'pair_again after a pairing in clear',
+      { state: 'pair_again', error: { code: 'unencrypted', message: 'the long reason' } },
+      failing('This machine was paired without encryption', 'Pair it again: scan its code in Machines'),
+    ],
+    [
+      'pair_again for another reason',
+      { state: 'pair_again', error: error('the long reason') },
+      failing('Pair this machine again', 'Pair it again: scan its code in Machines'),
     ],
     [
       'incompatible',

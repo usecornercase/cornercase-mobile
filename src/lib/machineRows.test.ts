@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ConnectionView_Serialize, MachineView_Serialize } from './bindings'
+import type { ConnectionView_Serialize, ErrorCode, MachineView_Serialize } from './bindings'
 import { status } from './connection'
 import { CHECKING, rescannable, rowStatus, type Probe } from './machineRows'
 
@@ -98,11 +98,15 @@ describe('rowStatus of another machine', () => {
     ])
   })
 
-  it('tells why it must be paired again', () => {
-    const probe: Probe = { state: 'pair_again', error: { code: 'certificate_changed', message: 'new certificate' } }
+  it.each<[ErrorCode, string]>([
+    ['certificate_changed', 'Certificate changed'],
+    ['unencrypted', 'Paired without encryption'],
+    ['timeout', 'the long reason'],
+  ])('tells in a few words why it must be paired again after %s', (code, detail) => {
+    const probe: Probe = { state: 'pair_again', error: { code, message: 'the long reason' } }
     expect(rowStatus(MACHINE, null, probe)).toEqual({
       text: 'Pair again',
-      detail: 'new certificate',
+      detail,
       tone: 'failed',
       pulsing: false,
       failures: [],

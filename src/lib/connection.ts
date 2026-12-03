@@ -1,9 +1,11 @@
 import type {
   AgentRow_Serialize,
+  CommandError,
   AgentsChanged_Serialize,
   ConnectionChanged_Serialize,
   ConnectionState_Serialize,
   ConnectionView_Serialize,
+  ErrorCode,
   MachineList_Serialize,
   MachineView_Serialize,
   MissingView_Serialize,
@@ -100,6 +102,18 @@ type Told = { text: string; detail?: string }
 
 const SCAN_AGAIN = 'Scan its code again in Machines'
 
+const PAIR_AGAIN = 'Pair it again: scan its code in Machines'
+
+const UNPAIRED: Partial<Record<ErrorCode, string>> = {
+  certificate_changed: "This machine's certificate changed",
+  unencrypted: 'This machine was paired without encryption',
+}
+
+const pairAgain = (error: CommandError): Told => ({
+  text: UNPAIRED[error.code] ?? 'Pair this machine again',
+  detail: PAIR_AGAIN,
+})
+
 const lacking = (missing: MissingView_Serialize[]): Told => {
   const since = newest(missing)
   const names = missing.map(({ name }) => name).join(', ')
@@ -120,7 +134,7 @@ const failure = (connection: Failed): Told => {
     case 'not_paired':
       return { text: 'This machine no longer recognizes this phone', detail: SCAN_AGAIN }
     case 'pair_again':
-      return { text: 'Pair this machine again', detail: connection.error.message }
+      return pairAgain(connection.error)
     case 'incompatible':
       return { text: 'Incompatible with cornercase on the machine', detail: connection.error.message }
     case 'offline':

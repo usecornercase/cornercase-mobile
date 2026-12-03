@@ -38,7 +38,7 @@ describe('ConnectionBar', () => {
     [
       'pair_again',
       { state: 'pair_again', error: { code: 'certificate_changed', message: 'another certificate' } },
-      'Pair this machine again',
+      "This machine's certificate changed",
       'failed',
     ],
   ])('shows %s with its text and the dot in its tone', (_, connection, text, tone) => {
