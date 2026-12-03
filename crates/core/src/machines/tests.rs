@@ -1,12 +1,23 @@
 use super::route::Token;
 use super::*;
+use crate::transport::tls::Fingerprint;
 
 pub(super) const TOKEN: &str = "c2VjcmV0LXRva2Vu";
 pub(super) const SECRET: &str = "9c1e2a7b.5d0f3c8e9a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6071";
 
+pub(super) const FINGERPRINT: &str = "q2Ht0dXo3vR1Rr5w8XlJ8ZcT6E4kH7mN0pQwErTyUiO";
+
 pub(super) fn cli(host: &str, port: u16, secret: Option<&str>) -> Route {
     let address = Address { host: host.to_owned(), port };
     Route::cli(address, secret.map(|secret| Token::new(secret.to_owned())))
+}
+
+pub(super) fn fingerprint() -> Fingerprint {
+    Fingerprint::parse(FINGERPRINT).expect("a fingerprint")
+}
+
+pub(super) fn pinned(host: &str, port: u16, secret: Option<&str>) -> Route {
+    cli(host, port, secret).pinned(Some(fingerprint()))
 }
 
 pub(super) async fn within<T>(work: impl Future<Output = T>) -> T {

@@ -71,8 +71,9 @@ where
 pub fn websocket_transports(config: SocketConfig) -> impl Fn(&Route) -> Result<Arc<dyn Transport>, Error> {
     move |route| {
         let secret = route.token().ok_or(Error::NoToken)?;
+        let pin = route.fingerprint().ok_or(Error::Unencrypted)?;
         let transport: Arc<dyn Transport> =
-            Arc::new(WebSocketTransport::new(route.connection_url(), secret.as_str().to_owned(), config));
+            Arc::new(WebSocketTransport::new(route.connection_url(), secret.as_str().to_owned(), pin.clone(), config));
         Ok(transport)
     }
 }

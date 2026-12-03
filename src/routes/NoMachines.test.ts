@@ -16,7 +16,7 @@ import noMachinesSource from './NoMachines.svelte?raw'
 
 type Permission = Awaited<ReturnType<ScannerApi['checkPermissions']>>
 
-const SCANNED = 'ws://studio.lan:9000/?code=4f9a'
+const SCANNED = 'wss://studio.lan:9000/?code=4f9a&fp=q2Ht0dXo3vR1Rr5w8XlJ8ZcT6E4kH7mN0pQwErTyUiO'
 
 const camera = (permission: Permission, scan: ScannerApi['scan']) =>
   new Scanner(

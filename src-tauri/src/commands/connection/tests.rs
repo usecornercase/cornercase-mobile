@@ -72,7 +72,7 @@ mod switching {
     use super::*;
     use crate::commands::machines::add;
 
-    const LAPTOP: &str = "ws://laptop.lan:47682/?code=1a2b3c4d";
+    const LAPTOP: &str = "wss://laptop.lan:47682/?code=1a2b3c4d&fp=q2Ht0dXo3vR1Rr5w8XlJ8ZcT6E4kH7mN0pQwErTyUiO";
 
     fn add_laptop(studio: &Studio) -> MachineId {
         studio.state.redeemed(LAPTOP, Token::fake(SECRET));

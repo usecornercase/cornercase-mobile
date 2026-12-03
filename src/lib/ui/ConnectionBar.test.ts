@@ -35,6 +35,12 @@ describe('ConnectionBar', () => {
     ['retrying', RETRYING, 'Retrying in 2 s', 'failed'],
     ['missing', MISSING, 'Update cornercase on the machine', 'failed'],
     ['not_paired', { state: 'not_paired' }, 'This machine no longer recognizes this phone', 'failed'],
+    [
+      'pair_again',
+      { state: 'pair_again', error: { code: 'certificate_changed', message: 'another certificate' } },
+      "This machine's certificate changed",
+      'failed',
+    ],
   ])('shows %s with its text and the dot in its tone', (_, connection, text, tone) => {
     const body = bar(connection)
     expect(body).toMatch(new RegExp(`<span class="dot ${tone} svelte-[\\w-]+( pulsing)?"></span>`))

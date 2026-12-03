@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ConnectionView_Serialize, MachineView_Serialize } from './bindings'
+import type { ConnectionView_Serialize, ErrorCode, MachineView_Serialize } from './bindings'
 import { status } from './connection'
 import { CHECKING, rescannable, rowStatus, type Probe } from './machineRows'
 
@@ -66,6 +66,11 @@ describe('rowStatus of another machine', () => {
     ],
     ['forgetting this phone', { state: 'not_paired' }, { text: 'Not paired', tone: 'failed', pulsing: false }],
     [
+      'paired with another certificate or in clear',
+      { state: 'pair_again', error: { code: 'unencrypted', message: 'paired without encryption' } },
+      { text: 'Pair again', tone: 'failed', pulsing: false },
+    ],
+    [
       'without a secret',
       { state: 'no_token' },
       { text: 'No secret', tone: 'failed', pulsing: false },
@@ -93,6 +98,21 @@ describe('rowStatus of another machine', () => {
     ])
   })
 
+  it.each<[ErrorCode, string]>([
+    ['certificate_changed', 'Certificate changed'],
+    ['unencrypted', 'Paired without encryption'],
+    ['timeout', 'the long reason'],
+  ])('tells in a few words why it must be paired again after %s', (code, detail) => {
+    const probe: Probe = { state: 'pair_again', error: { code, message: 'the long reason' } }
+    expect(rowStatus(MACHINE, null, probe)).toEqual({
+      text: 'Pair again',
+      detail,
+      tone: 'failed',
+      pulsing: false,
+      failures: [],
+    })
+  })
+
   it('tells why it could not be checked at all', () => {
     expect(rowStatus(MACHINE, null, { state: 'failed', message: 'unknown machine' })).toEqual({
       text: 'No answer',
@@ -116,6 +136,7 @@ describe('rescannable', () => {
   it.each<[string, Probe, boolean]>([
     ['no secret', { state: 'no_token' }, true],
     ['a machine that forgot this phone', { state: 'not_paired' }, true],
+    ['a machine to pair again', { state: 'pair_again', error: { code: 'unencrypted', message: 'in clear' } }, true],
     ['an answer', { state: 'answers', route: 'ws://studio.lan:9000/' }, false],
     ['no answer', { state: 'no_answer', failures: [] }, false],
     ['a probe still running', CHECKING, false],
@@ -125,6 +146,7 @@ describe('rescannable', () => {
 
   it.each<[ConnectionView_Serialize, boolean]>([
     [{ state: 'not_paired' }, true],
+    [{ state: 'pair_again', error: { code: 'certificate_changed', message: 'new certificate' } }, true],
     [{ state: 'connected', route: 'ws://studio.lan:9000/' }, false],
     [{ state: 'offline' }, false],
   ])('follows the connection of the active one, not its last probe (%o)', (connection, expected) => {

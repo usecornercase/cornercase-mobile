@@ -5,9 +5,10 @@ use rstest::rstest;
 
 use super::*;
 use crate::machines::store::JsonFileStore;
-use crate::machines::tests::{SECRET, TOKEN, cli};
+use crate::machines::tests::{SECRET, TOKEN, cli, fingerprint};
 use crate::secrets::memory::MemorySecrets;
 use crate::test_util::TempDir;
+use crate::transport::tls::Fingerprint;
 
 const NEW_TOKEN: &str = "bmV3LXRva2Vu";
 const LAN: &str = "192.168.1.20";
@@ -94,6 +95,14 @@ fn paired(hosts: &[&str], secret: &str) -> Vec<Route> {
     hosts.iter().map(|host| cli(host, PHONE_PORT, Some(secret))).collect()
 }
 
+fn pinned(hosts: &[&str], secret: &str, pin: &Fingerprint) -> Vec<Route> {
+    paired(hosts, secret).into_iter().map(|route| route.pinned(Some(pin.clone()))).collect()
+}
+
+fn new_certificate() -> Fingerprint {
+    Fingerprint::of(b"the certificate after config pair app --new-certificate")
+}
+
 fn phone_address(host: &str) -> Address {
     Address { host: host.to_owned(), port: PHONE_PORT }
 }
@@ -123,6 +132,17 @@ mod load {
         phone.secrets.delete(&key(id, &address(LAN))).expect("forget the token");
         let routes = phone.open().machine(id).expect("the studio").routes.clone();
         assert_eq!(routes, [cli(LAN, 8765, None), route(TAILNET, TOKEN)]);
+    }
+
+    #[test]
+    fn keeps_the_saved_fingerprint_while_filling_the_tokens() {
+        let phone = Phone::new();
+        let id = phone.open().add("studio", &pinned(&[LAN, TAILNET], SECRET, &fingerprint())).expect("add the studio");
+        assert_eq!(
+            phone.open().machine(id).expect("the studio").routes,
+            pinned(&[LAN, TAILNET], SECRET, &fingerprint())
+        );
+        assert!(!phone.text().contains(SECRET), "{}", phone.text());
     }
 
     #[test]
@@ -375,6 +395,34 @@ mod merge {
     }
 
     #[test]
+    fn puts_a_new_certificate_on_every_route_the_code_listed_or_not() {
+        let phone = Phone::new();
+        let id = phone.open().add("studio", &pinned(&[LAN], SECRET, &fingerprint())).expect("add the studio");
+        phone.open().learn(id, &pinned(&[TAILNET], SECRET, &fingerprint())).expect("learn the tailnet");
+        let result = phone.open().merge(id, &pinned(&[LAN], SECRET, &new_certificate()));
+        assert_eq!(result, Ok(merged(&[], true, &[])));
+        assert_eq!(routes(&phone, id), pinned(&[LAN, TAILNET], SECRET, &new_certificate()));
+    }
+
+    #[test]
+    fn pins_every_route_of_a_machine_paired_in_clear() {
+        let phone = Phone::new();
+        let id = phone.open().add("studio", &paired(&[LAN, TAILNET], SECRET)).expect("add the studio");
+        let result = phone.open().merge(id, &pinned(&[LAN], NEW_SECRET, &fingerprint()));
+        assert_eq!(result, Ok(merged(&[], true, &[])));
+        assert_eq!(routes(&phone, id), pinned(&[LAN, TAILNET], NEW_SECRET, &fingerprint()));
+    }
+
+    #[test]
+    fn pins_a_route_the_code_left_out_even_when_its_secret_stays() {
+        let phone = Phone::new();
+        let id = phone.open().add("studio", &paired(&[LAN, TAILNET], SECRET)).expect("add the studio");
+        let result = phone.open().merge(id, &pinned(&[LAN], SECRET, &fingerprint()));
+        assert_eq!(result, Ok(merged(&[], true, &[])));
+        assert_eq!(routes(&phone, id), pinned(&[LAN, TAILNET], SECRET, &fingerprint()));
+    }
+
+    #[test]
     fn writes_nothing_when_there_is_nothing_to_add() {
         let phone = Phone::new();
         let (mut machines, id) = phone.studio();
@@ -464,6 +512,14 @@ mod learn {
         let (mut machines, id) = phone.studio();
         let result = machines.learn(MachineId(id.0 + 1), &[route(NEW_TAILNET, TOKEN)]);
         assert_eq!(result, Err(Error::UnknownMachine));
+    }
+
+    #[test]
+    fn saves_the_fingerprint_of_a_learned_route() {
+        let phone = Phone::new();
+        let id = phone.open().add("studio", &pinned(&[LAN], SECRET, &fingerprint())).expect("add the studio");
+        phone.open().learn(id, &pinned(&[TAILNET], SECRET, &fingerprint())).expect("learn the tailnet");
+        assert_eq!(routes(&phone.open(), id), pinned(&[LAN, TAILNET], SECRET, &fingerprint()));
     }
 
     #[test]

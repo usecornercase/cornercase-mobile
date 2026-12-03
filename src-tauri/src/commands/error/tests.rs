@@ -7,6 +7,7 @@ use super::*;
 
 const TOKEN: &str = "c3R1ZGlvLXNlY3JldA";
 const PAIRING_CODE: &str = "0123456789abcdef0123456789abcdef";
+const FINGERPRINT: &str = "q2Ht0dXo3vR1Rr5w8XlJ8ZcT6E4kH7mN0pQwErTyUiO";
 const SECRET: &str = "9c1e2a7b.5d0f3c8e9a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6071";
 
 fn json_of(error: &CommandError) -> serde_json::Value {
@@ -44,6 +45,8 @@ mod from_a_core_error {
     #[case::store(Error::Store("read-only".into()), "store")]
     #[case::secrets(Error::Secrets("locked".into()), "secrets")]
     #[case::no_token(Error::NoToken, "no_token")]
+    #[case::certificate_changed(Error::CertificateChanged, "certificate_changed")]
+    #[case::unencrypted(Error::Unencrypted, "unencrypted")]
     #[case::unknown_machine(Error::UnknownMachine, "unknown_machine")]
     #[case::unknown_route(Error::UnknownRoute, "unknown_route")]
     #[case::last_route(Error::LastRoute, "last_route")]
@@ -99,19 +102,29 @@ mod from_a_route_error {
     #[rstest]
     #[case::not_a_url("studio lan c0de", "route_not_a_url")]
     #[case::scheme("http://studio.lan:9000/?code=c0de", "route_scheme")]
-    #[case::user_info("ws://me@studio.lan:9000/?code=c0de", "route_user_info")]
-    #[case::no_host("ws://:9000/?code=c0de", "route_no_host")]
-    #[case::port("ws://studio.lan:99999/?code=c0de", "route_port")]
-    #[case::path("ws://studio.lan:9000/cli?code=c0de", "route_path")]
-    #[case::also_empty("ws://studio.lan:9000/?code=c0de&also=", "route_also_empty")]
-    #[case::also_invalid("ws://studio.lan:9000/?code=c0de&also=[::1]", "route_also_invalid")]
-    #[case::name_encoding("ws://studio.lan:9000/?code=c0de&name=%FF", "route_name_encoding")]
-    #[case::name_twice("ws://studio.lan:9000/?code=c0de&name=a&name=b", "route_name_twice")]
-    #[case::no_code("ws://studio.lan:9000/?also=10.0.0.2", "route_no_code")]
-    #[case::empty_code("ws://studio.lan:9000/?code=", "route_empty_code")]
-    #[case::code_twice("ws://studio.lan:9000/?code=c0de&code=c0de", "route_code_twice")]
-    #[case::code_characters("ws://studio.lan:9000/?code=C0DE", "route_code_characters")]
+    #[case::unencrypted("ws://studio.lan:9000/?code=c0de", "route_unencrypted")]
+    #[case::user_info("wss://me@studio.lan:9000/?code=c0de", "route_user_info")]
+    #[case::no_host("wss://:9000/?code=c0de", "route_no_host")]
+    #[case::port("wss://studio.lan:99999/?code=c0de", "route_port")]
+    #[case::path("wss://studio.lan:9000/cli?code=c0de", "route_path")]
+    #[case::also_empty("wss://studio.lan:9000/?code=c0de&also=", "route_also_empty")]
+    #[case::also_invalid("wss://studio.lan:9000/?code=c0de&also=[::1]", "route_also_invalid")]
+    #[case::name_encoding("wss://studio.lan:9000/?code=c0de&name=%FF", "route_name_encoding")]
+    #[case::name_twice("wss://studio.lan:9000/?code=c0de&name=a&name=b", "route_name_twice")]
+    #[case::no_code("wss://studio.lan:9000/?also=10.0.0.2", "route_no_code")]
+    #[case::empty_code("wss://studio.lan:9000/?code=", "route_empty_code")]
+    #[case::code_twice("wss://studio.lan:9000/?code=c0de&code=c0de", "route_code_twice")]
+    #[case::code_characters("wss://studio.lan:9000/?code=C0DE", "route_code_characters")]
+    #[case::fingerprint_twice(&format!("wss://studio.lan:9000/?code=c0de&fp={FINGERPRINT}"), "route_fingerprint_twice")]
     fn carries_the_code_of_a_machine_code_error(#[case] text: &str, #[case] code: &str) {
+        let text = format!("{text}&fp={FINGERPRINT}");
+        assert_carries(MachineCode::parse(&text).expect_err("a code that does not parse"), code);
+    }
+
+    #[rstest]
+    #[case::no_fingerprint("wss://studio.lan:9000/?code=c0de", "route_no_fingerprint")]
+    #[case::fingerprint_invalid("wss://studio.lan:9000/?code=c0de&fp=abc", "route_fingerprint_invalid")]
+    fn carries_the_code_of_a_fingerprint_error(#[case] text: &str, #[case] code: &str) {
         assert_carries(MachineCode::parse(text).expect_err("a code that does not parse"), code);
     }
 

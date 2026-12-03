@@ -18,9 +18,11 @@ use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 use super::*;
 use crate::protocol::{ClientMessage, ServerMessage};
 use crate::transport::fake::cli::{CLI, Peer, closed_cleanly, heard, listening, say, serve};
+use crate::transport::fake::tls::{accept, fingerprint};
 use crate::transport::{Out, listen};
 
-const URL: &str = "ws://studio.example:7777/cli";
+const URL: &str = "wss://studio.example:7777/cli";
+const OTHER_PIN: &str = "q2Ht0dXo3vR1Rr5w8XlJ8ZcT6E4kH7mN0pQwErTyUiO";
 const UNRESOLVED: &str = "the address could not be resolved or reached";
 const SECRET: &str = "4f2a91c0.9c1e2a7b5d0f";
 
@@ -50,7 +52,9 @@ impl Callback for Answer {
 
 async fn upgrade(listener: TcpListener, answer: Option<u16>, head: oneshot::Sender<Head>) {
     let (stream, _) = listener.accept().await.expect("a connection");
-    let _ = accept_hdr_async(stream, Answer(answer, head)).await;
+    if let Ok(stream) = accept(stream).await {
+        let _ = accept_hdr_async(stream, Answer(answer, head)).await;
+    }
 }
 
 async fn connect_with(answer: Option<u16>) -> (Result<Socket, Error>, Head) {
@@ -62,7 +66,7 @@ async fn connect_with(answer: Option<u16>) -> (Result<Socket, Error>, Head) {
 }
 
 fn cli(url: String) -> WebSocketTransport {
-    WebSocketTransport::new(url, SECRET.to_owned(), SocketConfig::default())
+    WebSocketTransport::new(url, SECRET.to_owned(), fingerprint(), SocketConfig::default())
 }
 
 mod config {
@@ -114,7 +118,7 @@ mod connect {
     #[tokio::test]
     async fn refuses_a_secret_that_cannot_go_in_a_header() {
         let (url, _listener) = listening(CLI).await;
-        let transport = WebSocketTransport::new(url, "a\nb".to_owned(), SocketConfig::default());
+        let transport = WebSocketTransport::new(url, "a\nb".to_owned(), fingerprint(), SocketConfig::default());
         let refused = Some(Error::Secrets("the saved secret cannot go in a header".to_owned()));
         assert_eq!(transport.connect().await.err(), refused);
     }
@@ -123,7 +127,18 @@ mod connect {
     async fn gives_up_when_the_upgrade_does_not_come_in_time() {
         let (url, _listener) = listening(CLI).await;
         let config = SocketConfig { connect_timeout: Duration::from_millis(100), ..SocketConfig::default() };
-        assert_eq!(WebSocketTransport::new(url, SECRET.to_owned(), config).connect().await.err(), Some(Error::Timeout));
+        let transport = WebSocketTransport::new(url, SECRET.to_owned(), fingerprint(), config);
+        assert_eq!(transport.connect().await.err(), Some(Error::Timeout));
+    }
+
+    #[tokio::test]
+    async fn refuses_a_certificate_other_than_the_pinned_one() {
+        let (url, listener) = listening(CLI).await;
+        let (sender, _receiver) = oneshot::channel();
+        tokio::spawn(upgrade(listener, None, sender));
+        let pin = Fingerprint::parse(OTHER_PIN).expect("a fingerprint");
+        let transport = WebSocketTransport::new(url, SECRET.to_owned(), pin, SocketConfig::default());
+        assert_eq!(transport.connect().await.err(), Some(Error::CertificateChanged));
     }
 }
 
@@ -144,7 +159,7 @@ mod connect_error {
     )]
     #[case::url(
         WebSocketError::Url(UrlError::UnableToConnect(URL.to_owned())),
-        Error::Connect("not a ws:// address".to_owned())
+        Error::Connect("not a wss:// address".to_owned())
     )]
     #[case::protocol(
         WebSocketError::Protocol(ProtocolError::SecWebSocketAcceptKeyMismatch),
@@ -211,7 +226,7 @@ mod run {
         F::Output: Send + 'static,
     {
         let (url, listener) = listening(CLI).await;
-        (WebSocketTransport::new(url, SECRET.to_owned(), config), serve(listener, SECRET, script))
+        (WebSocketTransport::new(url, SECRET.to_owned(), fingerprint(), config), serve(listener, SECRET, script))
     }
 
     async fn answer(messages: Vec<ServerMessage>) -> (Result<Exit, Error>, Vec<Out>, (Vec<String>, bool)) {

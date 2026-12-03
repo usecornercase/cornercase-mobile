@@ -58,6 +58,14 @@ pub enum Error {
     Secrets(String),
     #[error("the route has no saved secret; scan its code again in Machines")]
     NoToken,
+    #[error(
+        "the machine's certificate is not the one its code named; scan a new code from cornercase's Settings › Remote"
+    )]
+    CertificateChanged,
+    #[error(
+        "this machine was paired without encryption; scan a new code from cornercase's Settings › Remote to pair it again"
+    )]
+    Unencrypted,
     #[error("no saved machine has that id")]
     UnknownMachine,
     #[error("the machine has no route at that address")]

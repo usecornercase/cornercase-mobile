@@ -4,7 +4,7 @@ import { OpenScanner, openScanner, pageClasses, Scanner, type ScannerApi } from 
 
 type PermissionState = Awaited<ReturnType<ScannerApi['checkPermissions']>>
 
-const URL_TEXT = 'ws://studio.lan:9000/?code=4f9a'
+const URL_TEXT = 'wss://studio.lan:9000/?code=4f9a&fp=q2Ht0dXo3vR1Rr5w8XlJ8ZcT6E4kH7mN0pQwErTyUiO'
 
 const read = (content: string): Scanned => ({ content, format: Format.QRCode, bounds: null })
 

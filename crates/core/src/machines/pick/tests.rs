@@ -14,6 +14,7 @@ use super::*;
 use crate::machines::MachineId;
 use crate::machines::tests::{SECRET, cli, within};
 use crate::transport::fake::FakeTransport;
+use crate::transport::fake::tls::{accept, fingerprint};
 use crate::transport::{Closed, Exit, Out};
 
 const CONTRACT: &[&str] = &["contract", "--json"];
@@ -328,6 +329,7 @@ mod websocket_transports {
         let server = tokio::spawn(async move {
             let (stream, _) = listener.accept().await.expect("a connection");
             let mut head = None;
+            let stream = accept(stream).await.expect("a TLS connection");
             let _ = accept_hdr_async(stream, |request: &Request, response: Response| {
                 let authorization = request.headers().get(AUTHORIZATION).and_then(|value| value.to_str().ok());
                 head = Some((request.uri().to_string(), authorization.map(str::to_owned)));
@@ -343,7 +345,7 @@ mod websocket_transports {
 
     #[tokio::test]
     async fn takes_a_route_to_cli_with_its_secret_in_a_header() {
-        let head = head_heard_by(|port| cli("127.0.0.1", port, Some(SECRET))).await;
+        let head = head_heard_by(|port| cli("127.0.0.1", port, Some(SECRET)).pinned(Some(fingerprint()))).await;
         assert_eq!(head, Some(("/cli".to_owned(), Some(format!("Bearer {SECRET}")))));
     }
 
@@ -351,5 +353,11 @@ mod websocket_transports {
     fn needs_the_secret_of_the_route() {
         let made = websocket_transports(SocketConfig::default())(&cli("mac.local", 7700, None));
         assert_eq!(made.err(), Some(Error::NoToken));
+    }
+
+    #[test]
+    fn makes_no_transport_for_a_route_paired_in_clear() {
+        let made = websocket_transports(SocketConfig::default())(&cli("127.0.0.1", 1, Some(SECRET)));
+        assert_eq!(made.err(), Some(Error::Unencrypted));
     }
 }

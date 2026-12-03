@@ -49,6 +49,7 @@ pub enum Connection {
     },
     Missing(Vec<Missing>),
     NotPaired,
+    PairAgain(Error),
     Incompatible(Error),
     Offline,
 }

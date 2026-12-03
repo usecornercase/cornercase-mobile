@@ -48,8 +48,15 @@ fn classify(error: PickError) -> Failure {
     if errors.contains(&Error::NotPaired) {
         return Failure::Stop(Connection::NotPaired);
     }
-    match errors.into_iter().find(|error| *error != Error::NoToken) {
-        Some(error) => Failure::Retry(error),
-        None => Failure::Stop(Connection::NotPaired),
+    if errors.contains(&Error::CertificateChanged) {
+        return Failure::Stop(Connection::PairAgain(Error::CertificateChanged));
     }
+    match errors.iter().find(|error| !matches!(error, Error::NoToken | Error::Unencrypted)) {
+        Some(error) => Failure::Retry(error.clone()),
+        None => Failure::Stop(unusable(&errors)),
+    }
+}
+
+fn unusable(errors: &[Error]) -> Connection {
+    if errors.contains(&Error::Unencrypted) { Connection::PairAgain(Error::Unencrypted) } else { Connection::NotPaired }
 }

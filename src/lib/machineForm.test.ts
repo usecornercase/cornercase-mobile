@@ -2,27 +2,32 @@ import { describe, expect, it } from 'vitest'
 import type { ErrorCode, MergeView, SameWhy } from './bindings'
 import * as form from './machineForm'
 
-const URL_TEXT = 'ws://studio.lan:47682/?code=4f9a0c1d2e3b'
+const FP = 'fp=q2Ht0dXo3vR1Rr5w8XlJ8ZcT6E4kH7mN0pQwErTyUiO'
 
-const CODE = 'ws://192.168.1.20:47682/?code=4f9a0c1d2e3b&also=100.101.102.103&also=fd7a:115c:a1e0::1'
+const URL_TEXT = `wss://studio.lan:47682/?code=4f9a0c1d2e3b&${FP}`
 
-const named = (name: string) => `${CODE}&name=${name}`
+const CODE = 'wss://192.168.1.20:47682/?code=4f9a0c1d2e3b&also=100.101.102.103&also=fd7a:115c:a1e0::1'
 
-const PAIRING = 'ws://192.168.1.20:47682/?code=4f9a0c1d2e3b&also=[fd7a:115c:a1e0::1]:47682&name=Studio'
+const named = (name: string) => `${CODE}&name=${name}&${FP}`
+
+const PAIRING = `wss://192.168.1.20:47682/?code=4f9a0c1d2e3b&also=fd7a:115c:a1e0::1&name=Studio&${FP}`
 
 describe('checkUrl', () => {
   it.each<[string, string, string]>([
     ['nothing', '', form.EMPTY],
     ['only blanks', ' \n\t ', form.EMPTY],
-    ['no scheme', 'studio.lan:47682/?code=4f9a', form.NO_SCHEME],
-    ['plain http', 'http://studio.lan:47682/?code=4f9a', form.NO_SCHEME],
-    ['a secure scheme cornercase does not serve', 'wss://studio.lan:47682/?code=4f9a', form.NO_SCHEME],
-    ['no host', 'ws://', form.NOT_A_URL],
-    ['a space in the host', 'ws://studio lan:47682/?code=4f9a', form.NOT_A_URL],
-    ['no pairing code', 'ws://studio.lan:47682/', form.NO_CODE],
-    ['another parameter', 'ws://studio.lan:47682/?codes=4f9a', form.NO_CODE],
-    ['an empty pairing code', 'ws://studio.lan:47682/?code=&name=Studio', form.NO_CODE],
-    ['a token without a pairing code', 'ws://studio.lan:9000/?token=c3R1ZGlvLXNlY3JldA', form.NO_CODE],
+    ['no scheme', `studio.lan:47682/?code=4f9a&${FP}`, form.NO_SCHEME],
+    ['plain http', `http://studio.lan:47682/?code=4f9a&${FP}`, form.NO_SCHEME],
+    ['a code from cornercase before encryption', 'ws://studio.lan:47682/?code=4f9a', form.OLD_CODE],
+    ['such a code in capitals', 'WS://studio.lan:47682/?code=4f9a', form.OLD_CODE],
+    ['no host', 'wss://', form.NOT_A_URL],
+    ['a space in the host', `wss://studio lan:47682/?code=4f9a&${FP}`, form.NOT_A_URL],
+    ['no pairing code', 'wss://studio.lan:47682/', form.NO_CODE],
+    ['another parameter', `wss://studio.lan:47682/?codes=4f9a&${FP}`, form.NO_CODE],
+    ['an empty pairing code', `wss://studio.lan:47682/?code=&name=Studio&${FP}`, form.NO_CODE],
+    ['a token without a pairing code', `wss://studio.lan:9000/?token=c3R1ZGlvLXNlY3JldA&${FP}`, form.NO_CODE],
+    ['no fingerprint', 'wss://studio.lan:47682/?code=4f9a', form.NO_CODE],
+    ['an empty fingerprint', 'wss://studio.lan:47682/?code=4f9a&fp=', form.NO_CODE],
   ])('refuses %s', (_, raw, error) => {
     expect(form.checkUrl(raw)).toEqual({ ok: false, error })
   })
@@ -45,11 +50,11 @@ describe('checkUrl', () => {
   })
 
   it('accepts a pairing code beside a token, which the app leaves aside', () => {
-    expect(form.checkUrl('ws://studio.lan:47682/?code=4f9a&token=abc').ok).toBe(true)
+    expect(form.checkUrl(`wss://studio.lan:47682/?code=4f9a&token=abc&${FP}`).ok).toBe(true)
   })
 
   it('accepts the scheme in capitals', () => {
-    expect(form.checkUrl('WS://studio.lan:47682/?code=4f9a').ok).toBe(true)
+    expect(form.checkUrl(`WSS://studio.lan:47682/?code=4f9a&${FP}`).ok).toBe(true)
   })
 })
 
@@ -109,9 +114,10 @@ describe('nameFor', () => {
 describe('placeholderName', () => {
   it.each<[string, string, string]>([
     ['a valid URL', URL_TEXT, 'studio.lan'],
-    ['an IPv6 address', 'ws://[fd7a::1]:47682/?code=4f9a', '[fd7a::1]'],
+    ['an IPv6 address', `wss://[fd7a::1]:47682/?code=4f9a&${FP}`, '[fd7a::1]'],
     ['nothing yet', '', 'Name'],
-    ['a URL without its pairing code', 'ws://studio.lan:47682/', 'Name'],
+    ['a URL without its pairing code', 'wss://studio.lan:47682/', 'Name'],
+    ['a code from cornercase before encryption', 'ws://studio.lan:47682/?code=4f9a', 'Name'],
   ])('shows the host for %s', (_, url, shown) => {
     expect(form.placeholderName(url)).toBe(shown)
   })
@@ -208,14 +214,15 @@ describe('mergedText', () => {
 
 describe('the texts of adding a machine', () => {
   it('speak of the machine and its code, never of routes, URLs or the bridge', () => {
-    const texts = [form.EMPTY, form.NO_SCHEME, form.NOT_A_URL, form.NO_CODE, form.UNCHECKED]
+    const texts = [form.EMPTY, form.OLD_CODE, form.NO_SCHEME, form.NOT_A_URL, form.NO_CODE, form.UNCHECKED]
     const offers = (['address', 'boot', 'name'] as const).map((why) => form.offerText({ saved: 'Studio', why }))
     const all = [...texts, form.NEW_MACHINE, ...offers.flatMap(({ reason, keep }) => [reason, keep])]
     expect(all.filter((text) => /route|url/i.test(text))).toEqual([])
     expect(all.filter((text) => /bridge/i.test(text))).toEqual([])
-    expect([form.EMPTY, form.NO_SCHEME, form.NOT_A_URL, form.NO_CODE]).toEqual([
+    expect([form.EMPTY, form.OLD_CODE, form.NO_SCHEME, form.NOT_A_URL, form.NO_CODE]).toEqual([
       'Paste the code from cornercase › Settings › Remote › Phone app',
-      'The code starts with ws://',
+      'This code comes from cornercase before 0.14.7: update cornercase on the machine',
+      'The code starts with wss://',
       'This is not a machine code',
       'The code is cut short: paste it whole',
     ])
