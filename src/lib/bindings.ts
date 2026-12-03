@@ -230,6 +230,7 @@ export type CardOption_Deserialize = {
 	label: string,
 	detail?: string | null,
 	selected: boolean,
+	checked?: boolean | null,
 };
 
 export type CardOption_Serialize = {
@@ -237,6 +238,7 @@ export type CardOption_Serialize = {
 	label: string,
 	detail: string | null,
 	selected: boolean,
+	checked: boolean | null,
 };
 
 export type Card_Deserialize = {
@@ -245,6 +247,7 @@ export type Card_Deserialize = {
 	blocks: Block[],
 	options: CardOption_Deserialize[],
 	help: string[],
+	multi_select: boolean,
 };
 
 export type Card_Serialize = {
@@ -253,6 +256,7 @@ export type Card_Serialize = {
 	blocks: Block[],
 	options: CardOption_Serialize[],
 	help: string[],
+	multi_select: boolean,
 };
 
 export type ChangedFile = ChangedFile_Serialize | ChangedFile_Deserialize;

@@ -19,6 +19,8 @@ const SINCE: &[(Kind, &str, &str)] = &[
     (Kind::Feature, "cli-endpoint", "0.13.78"),
     (Kind::Operation, "app-routes", "0.13.78"),
     (Kind::Feature, "cli-tls", "0.14.7"),
+    (Kind::Operation, "pending-question", "0.14.2"),
+    (Kind::Feature, "pending-question", "0.14.2"),
 ];
 
 pub const REQUIRED: Required = Required {
@@ -53,6 +55,7 @@ pub const REQUIRED: Required = Required {
         "flow-run",
         "close-agent",
         "app-routes",
+        "pending-question",
     ],
     features: &[
         "boot",
@@ -68,6 +71,7 @@ pub const REQUIRED: Required = Required {
         "close-agent-tabs",
         "cli-endpoint",
         "cli-tls",
+        "pending-question",
     ],
     streams: &[("events", 1), ("watch", 1), ("app", 1), ("surface", 1), ("view", 1), ("changes", 1), ("files", 1)],
 };

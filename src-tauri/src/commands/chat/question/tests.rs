@@ -23,8 +23,8 @@ fn question(label: &str) -> Asked {
 }
 
 fn card(label: &str) -> Card {
-    let options = vec![CardOption { number: 1, label: label.to_owned(), detail: None, selected: true }];
-    Card { tabs: Vec::new(), open: None, blocks: Vec::new(), options, help: Vec::new() }
+    let options = vec![CardOption { number: 1, label: label.to_owned(), detail: None, selected: true, checked: None }];
+    Card { tabs: Vec::new(), open: None, blocks: Vec::new(), options, help: Vec::new(), multi_select: false }
 }
 
 fn batched(said: Vec<Asked>) -> Vec<Emitted> {

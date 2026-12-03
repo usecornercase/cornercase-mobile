@@ -105,6 +105,7 @@ mod a_connection {
     #[case::the_cli_endpoint(Kind::Feature, "cli-endpoint", "0.13.78")]
     #[case::the_learned_routes(Kind::Operation, "app-routes", "0.13.78")]
     #[case::encryption(Kind::Feature, "cli-tls", "0.14.7")]
+    #[case::the_pending_question(Kind::Operation, "pending-question", "0.14.2")]
     fn missing_names_the_version_that_brings_what_the_machine_lacks(
         #[case] kind: Kind,
         #[case] name: &str,

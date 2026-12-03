@@ -13,6 +13,7 @@ pub struct Card {
     pub blocks: Vec<Block>,
     pub options: Vec<CardOption>,
     pub help: Vec<String>,
+    pub multi_select: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -37,6 +38,7 @@ pub struct CardOption {
     pub label: String,
     pub detail: Option<String>,
     pub selected: bool,
+    pub checked: Option<bool>,
 }
 
 const TICKS: &str = "☐✔☒✓";
@@ -75,7 +77,7 @@ pub fn card(rows: &[Line], cols: u16) -> Option<Card> {
     let tabs = tabbed.as_ref().map(|(_, chips)| chips.iter().map(|chip| chip.tab.clone()).collect());
     let blocks = blocks(head, tabbed.map(|(row, _)| row), cols)?;
     let help = help(rows.get(foot..)?, cols)?;
-    Some(Card { tabs: tabs.unwrap_or_default(), open, blocks, options, help })
+    Some(Card { tabs: tabs.unwrap_or_default(), open, blocks, options, help, multi_select: false })
 }
 
 fn footer(rows: &[Line], last: &Numbered, cols: u16) -> usize {
@@ -102,6 +104,7 @@ fn answer(rows: &[Line], numbered: &Numbered, end: usize, cols: u16) -> Option<C
         label: numbered.choice.label.clone(),
         detail: (!detail.is_empty()).then(|| detail.join(" ")),
         selected: numbered.selected,
+        checked: None,
     })
 }
 

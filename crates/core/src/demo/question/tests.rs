@@ -4,8 +4,8 @@ use rstest::rstest;
 use tokio::sync::mpsc::{self, UnboundedReceiver};
 use tokio::time;
 
-use crate::cli::keys;
 use crate::cli::surface::{Size, on_tab};
+use crate::cli::{keys, pending};
 use crate::demo::DemoTransport;
 use crate::demo::tests::{entered, status};
 use crate::queue::Outcome;
@@ -69,6 +69,22 @@ mod the_question {
         let asked = "How should the cart round its totals when several discounts apply?";
         assert_eq!(card.blocks, [Block::Text(asked.to_owned())]);
         assert_eq!(card.help.len(), 1);
+        assert!(!card.multi_select && card.options.iter().all(|option| option.checked.is_none()));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn is_recorded_as_data_until_answered() {
+        let (store, _heard) = opened().await;
+        let transport = store.transport().expect("the demo's transport");
+        let before = pending::read(transport.as_ref(), ASKING).await.expect("the open question as data");
+
+        pressed(&store, "1").await;
+
+        let asked = before.questions.first().expect("one question");
+        let labels: Vec<&str> = asked.options.iter().map(|option| option.label.as_str()).collect();
+        assert_eq!(asked.header.as_deref(), Some("Rounding"));
+        assert_eq!(labels, ["Round each line", "Round the total", "Keep both"]);
+        assert_eq!(pending::read(transport.as_ref(), ASKING).await, None);
     }
 
     #[tokio::test(start_paused = true)]

@@ -27,8 +27,9 @@ const tabbed = (open: number | null): Card => ({
   tabs: ['Colour', 'Size', 'Shape', 'Submit'].map((label) => ({ label, answered: false })),
   open,
   blocks: [{ kind: 'text', text: 'Which colour?' }],
-  options: [{ number: 1, label: 'Red', detail: null, selected: true }],
+  options: [{ number: 1, label: 'Red', detail: null, selected: true, checked: null }],
   help: ['Enter to select'],
+  multi_select: false,
 })
 
 const watching = async (status: string | null = 'waiting', calls: Parameters<typeof fresh>[0] = {}) => {

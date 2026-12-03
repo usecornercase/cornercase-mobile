@@ -1,8 +1,11 @@
 use serde::Deserialize;
+use serde_json::{Value, json};
 
 use super::chat::DONE;
+use super::dispatch;
 use super::surface::{Row, Tone, row};
 use super::world::World;
+use crate::board::places;
 
 const RULE: char = '─';
 const OPEN: char = '☐';
@@ -53,6 +56,31 @@ impl Question {
         rows
     }
 
+    fn record(&self, agent: Option<&str>) -> Value {
+        let options: Vec<Value> = (1..)
+            .zip(&self.options)
+            .map(|(number, choice): (u8, &Choice)| {
+                json!({ "number": number, "label": choice.label, "description": choice.detail, "selected": null })
+            })
+            .collect();
+        let asked = json!({
+            "header": self.topic,
+            "question": self.asked,
+            "multi_select": false,
+            "free_text": true,
+            "options": options,
+        });
+        json!({
+            "pane": self.pane,
+            "agent": agent,
+            "source": "question",
+            "tool": null,
+            "command": null,
+            "questions": [asked],
+            "open": null,
+        })
+    }
+
     fn option(&self, key: &str) -> Option<usize> {
         let at = key.parse::<usize>().ok()?.checked_sub(1)?;
         (at < self.options.len()).then_some(at)
@@ -69,6 +97,13 @@ impl World {
             question.chosen = Some(at);
             self.worked(pane, DONE);
         }
+    }
+
+    pub(super) fn pending(&self, pane: u64) -> String {
+        let open = self.questions.iter().find(|question| question.pane == pane && question.chosen.is_none());
+        let agent =
+            places(&self.session).find(|place| place.pane.id == pane).and_then(|place| place.pane.agent.as_deref());
+        open.map_or_else(|| "null".to_owned(), |question| dispatch::json(&question.record(agent)))
     }
 
     pub(super) fn asked(&self, pane: u64, cols: u16) -> Option<Vec<Row>> {
