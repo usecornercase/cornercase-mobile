@@ -12,6 +12,7 @@ use super::*;
 use crate::cli::paste_file::{self, Pasted, Unpasted};
 use crate::cli::{keys, mark, send};
 use crate::demo::DemoTransport;
+use crate::demo::world::BOOT;
 use crate::queue::{Outcome, Queue};
 use crate::transport::Transport;
 
@@ -63,11 +64,11 @@ fn started() -> Started {
 }
 
 fn keys_one() -> Vec<String> {
-    keys::args(ASKING, &["1"]).expect("1 is a key")
+    keys::args(ASKING, BOOT, &["1"]).expect("1 is a key")
 }
 
 fn sent() -> (Vec<String>, Option<Stdin>) {
-    (send::args(4, &[]), Some(Stdin::Text("Use the sandbox keys".to_owned())))
+    (send::args(4, BOOT, &[]), Some(Stdin::Text("Use the sandbox keys".to_owned())))
 }
 
 mod the_requests {
@@ -75,9 +76,9 @@ mod the_requests {
 
     #[rstest]
     #[case::a_message(sent())]
-    #[case::a_message_after_its_pastes((send::args(4, &[1, 2]), Some(Stdin::Text("Go on".to_owned()))))]
+    #[case::a_message_after_its_pastes((send::args(4, BOOT, &[1, 2]), Some(Stdin::Text("Go on".to_owned()))))]
     #[case::a_key((keys_one(), None))]
-    #[case::a_seen_mark((mark::seen_args(17), None))]
+    #[case::a_seen_mark((mark::seen_args(17, BOOT), None))]
     #[tokio::test(start_paused = true)]
     async fn are_confirmed_by_the_demo(#[case] (args, stdin): (Vec<String>, Option<Stdin>)) {
         let mut started = started();
@@ -95,7 +96,7 @@ mod the_requests {
 
         started.queue.ask(args, stdin).await.expect("the message is sent");
         started.queue.ask(keys_one(), None).await.expect("the key is pressed");
-        started.queue.ask(mark::seen_args(17), None).await.expect("the agent is reviewed");
+        started.queue.ask(mark::seen_args(17, BOOT), None).await.expect("the agent is reviewed");
 
         assert_eq!(started.seen.runs(), vec!["requests --follow -".to_owned()]);
     }
@@ -119,7 +120,7 @@ mod the_input {
 
         started.queue.input(4, json!({ "text": "yes" }));
         started.queue.input(4, json!({ "key": { "code": "enter" } }));
-        started.queue.ask(mark::seen_args(17), None).await.expect("the typist settled first");
+        started.queue.ask(mark::seen_args(17, BOOT), None).await.expect("the typist settled first");
         time::sleep(Duration::from_secs(30)).await;
 
         assert_eq!(started.notices(), Vec::new());

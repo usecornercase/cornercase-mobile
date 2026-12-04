@@ -183,14 +183,15 @@ pub fn follow_args(workspace: u64, mode: Mode) -> Vec<String> {
     words(&["changes", "list", "--follow", "--workspace", &workspace.to_string(), "--mode", mode.arg()])
 }
 
-pub fn file_args(workspace: u64, path: &str, mode: Mode) -> Vec<String> {
-    let mut argv = words(&["changes", "file", "--workspace", &workspace.to_string(), "--mode", mode.arg()]);
+pub fn file_args(workspace: u64, boot: &str, path: &str, mode: Mode) -> Vec<String> {
+    let mut argv =
+        words(&["changes", "file", "--workspace", &workspace.to_string(), "--boot", boot, "--mode", mode.arg()]);
     argv.extend(words(&["--json", "--", path]));
     argv
 }
 
-pub fn viewed_args(workspace: u64, path: &str, mark: &Mark) -> Vec<String> {
-    let mut argv = words(&["changes", "viewed", "--workspace", &workspace.to_string()]);
+pub fn viewed_args(workspace: u64, boot: &str, path: &str, mark: &Mark) -> Vec<String> {
+    let mut argv = words(&["changes", "viewed", "--workspace", &workspace.to_string(), "--boot", boot]);
     match mark {
         Mark::Seen { digest } => argv.push(format!("--digest={digest}")),
         Mark::Clear { mode } => argv.extend(words(&["--clear", "--mode", mode.arg()])),

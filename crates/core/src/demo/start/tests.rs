@@ -7,6 +7,7 @@ use crate::cli::agents::{self, Login, StartAgents};
 use crate::cli::messages::{self, Messages, Page, Role};
 use crate::cli::start::{self, Place, StartAgent, StartIssue, Started};
 use crate::demo::tests::{entered, status};
+use crate::demo::world::BOOT;
 use crate::error::Error;
 use crate::queue::Outcome;
 use crate::store::Store;
@@ -106,7 +107,7 @@ mod a_launch {
 
     async fn conversation(store: &Store, pane: u64) -> Messages {
         let transport = store.transport().expect("the demo is connected");
-        transport::json(transport.as_ref(), messages::args(pane, Page::Last)).await.expect("a conversation")
+        transport::json(transport.as_ref(), messages::args(pane, BOOT, Page::Last)).await.expect("a conversation")
     }
 
     fn said(read: &Messages) -> Vec<(Role, &str)> {

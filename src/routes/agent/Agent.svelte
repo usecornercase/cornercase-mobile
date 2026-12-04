@@ -50,8 +50,8 @@
     onfailed: (reason: string) => void
     ontoast: (toast: Toast) => void
     onterminal: (row: AgentRow) => void
-    onchanges: (workspace: number, title: string) => void
-    onfiles: (workspace: number, title: string) => void
+    onchanges: (workspace: number, title: string, boot: string) => void
+    onfiles: (workspace: number, title: string, boot: string) => void
     onstart: (workspace: number) => void
   } = $props()
 

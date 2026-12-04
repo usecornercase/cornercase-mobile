@@ -4,6 +4,7 @@ import type { AgentRow_Serialize as AgentRow, Messages_Serialize as Messages } f
 import { Chat, INTERRUPT_WINDOW_MS, read, timers, touches, whileShown, type PressKey } from './chat.svelte'
 import {
   MACHINE,
+  BOOT,
   PANE,
   row,
   ok,
@@ -37,14 +38,14 @@ const texts = (chat: Chat) => chat.conversation.messages.map((message) => messag
 
 describe('read', () => {
   it('hands the page over', async () => {
-    expect(await read(() => Promise.resolve(one('Done.')), PANE, { kind: 'last' })).toEqual({
+    expect(await read(() => Promise.resolve(one('Done.')), PANE, BOOT, { kind: 'last' })).toEqual({
       kind: 'page',
       page: page([said(1, 'assistant', 'Done.')]),
     })
   })
 
   it("tells cornercase's refusal as unreadable, with its reason", async () => {
-    expect(await read(() => Promise.resolve(refused('pane 12 runs no agent')), PANE, { kind: 'last' })).toEqual({
+    expect(await read(() => Promise.resolve(refused('pane 12 runs no agent')), PANE, BOOT, { kind: 'last' })).toEqual({
       kind: 'unreadable',
       reason: 'pane 12 runs no agent',
     })
@@ -55,13 +56,18 @@ describe('read', () => {
     ['no machine', () => Promise.resolve(refused('no machine is connected', 'not_connected')), 'no machine is connected'],
     ['a rejected call', () => Promise.reject(new Error('IPC is gone')), 'IPC is gone'],
   ])('tells %s as lost on the way, with its reason', async (_, history, reason) => {
-    expect(await read(history, PANE, { kind: 'last' })).toEqual({ kind: 'lost', reason })
+    expect(await read(history, PANE, BOOT, { kind: 'last' })).toEqual({ kind: 'lost', reason })
+  })
+
+  it('tells a refusal for a stale boot as gone', async () => {
+    const stale = () => Promise.resolve(refused('the cornercase server restarted since the command was prepared', 'stale_boot'))
+    expect(await read(stale, PANE, BOOT, { kind: 'last' })).toEqual({ kind: 'gone' })
   })
 
   it('asks for the pane and the page given', async () => {
     const history = fakeHistory()
-    await read(history, PANE, { kind: 'before', id: 41 })
-    expect(history.mock.calls).toEqual([[PANE, { kind: 'before', id: 41 }]])
+    await read(history, PANE, BOOT, { kind: 'before', id: 41 })
+    expect(history.mock.calls).toEqual([[PANE, BOOT, { kind: 'before', id: 41 }]])
   })
 })
 
@@ -118,7 +124,7 @@ describe('Chat, its field', () => {
     const chat = ready(sendText)
     chat.draft = '- not a flag\n'
     await chat.send()
-    expect(sendText.mock.calls).toEqual([[PANE, '- not a flag\n', []]])
+    expect(sendText.mock.calls).toEqual([[PANE, BOOT, '- not a flag\n', []]])
     expect([chat.draft, chat.sending]).toEqual(['', false])
   })
 
@@ -188,7 +194,7 @@ describe('Chat, its attachments', () => {
     const chat = await attached(sendText)
     chat.draft = 'what is wrong here?'
     await chat.send()
-    expect(sendText.mock.calls).toEqual([[PANE, 'what is wrong here?', [101]]])
+    expect(sendText.mock.calls).toEqual([[PANE, BOOT, 'what is wrong here?', [101]]])
     expect([chat.draft, chat.attachments.chips]).toEqual(['', []])
   })
 
@@ -197,7 +203,7 @@ describe('Chat, its attachments', () => {
     const chat = await attached(sendText)
     expect(chat.canSend).toBe(true)
     await chat.send()
-    expect(sendText.mock.calls).toEqual([[PANE, '', [101]]])
+    expect(sendText.mock.calls).toEqual([[PANE, BOOT, '', [101]]])
   })
 
   it('gives the chip back when the send fails', async () => {
@@ -259,7 +265,7 @@ describe('Chat, while an image is being attached', () => {
     const pressKey = vi.fn(pressedOk)
     const { chat } = await attachingAnother({ pressKey })
     await chat.press(key)
-    expect(pressKey.mock.calls).toEqual([[PANE, [key]]])
+    expect(pressKey.mock.calls).toEqual([[PANE, BOOT, [key]]])
   })
 
   it('sends again once the image is attached, with every chip', async () => {
@@ -269,7 +275,7 @@ describe('Chat, while an image is being attached', () => {
     await attached()
     expect(chat.canSend).toBe(true)
     await chat.send()
-    expect(sendText.mock.calls).toEqual([[PANE, 'and these?', [101, 101]]])
+    expect(sendText.mock.calls).toEqual([[PANE, BOOT, 'and these?', [101, 101]]])
     expect(chat.attachments.chips).toEqual([])
   })
 
@@ -427,6 +433,14 @@ describe('Chat, its row', () => {
     expect([chat.gone, chat.row]).toEqual([true, null])
   })
 
+  it('is gone for good when a row of its pane comes with another boot', () => {
+    const chat = ready()
+    chat.see(MACHINE, [{ ...row(PANE, 'done'), boot: 'b2' }])
+    const left = [chat.gone, chat.row]
+    chat.see(MACHINE, [row(PANE, 'done')])
+    expect([...left, chat.gone, chat.row]).toEqual([true, null, true, null])
+  })
+
   it('stays gone when a row with its pane comes back', () => {
     const chat = ready()
     chat.see(MACHINE, null)
@@ -441,7 +455,7 @@ describe('Chat, its keys', () => {
   it('sends a key to its pane, and gives no reason once sent', async () => {
     const pressKey = vi.fn(pressedOk)
     expect(await seen({ pressKey }).press('down')).toBeNull()
-    expect(pressKey.mock.calls).toEqual([[PANE, ['down']]])
+    expect(pressKey.mock.calls).toEqual([[PANE, BOOT, ['down']]])
   })
 
   it('sends keys pressed quickly in the order pressed, without waiting for an answer', async () => {
@@ -451,9 +465,9 @@ describe('Chat, its keys', () => {
     const chat = seen({ pressKey })
     const pressed = [chat.press('down'), chat.press('down'), chat.press('enter')]
     expect(pressKey.mock.calls).toEqual([
-      [PANE, ['down']],
-      [PANE, ['down']],
-      [PANE, ['enter']],
+      [PANE, BOOT, ['down']],
+      [PANE, BOOT, ['down']],
+      [PANE, BOOT, ['enter']],
     ])
     answers[2].open(ok(null))
     answers[0].open(refused('nothing was sent', 'not_sent'))
@@ -469,7 +483,7 @@ describe('Chat, its keys', () => {
     const sent = chat.send()
     expect([chat.sending, chat.canPress]).toEqual([true, true])
     expect(await chat.press('enter')).toBeNull()
-    expect(pressKey.mock.calls).toEqual([[PANE, ['enter']]])
+    expect(pressKey.mock.calls).toEqual([[PANE, BOOT, ['enter']]])
     answer.open(ok(null))
     await sent
   })
@@ -529,7 +543,7 @@ describe('Chat, its keys', () => {
     const pressKey = vi.fn(pressedOk)
     const chat = seen({ pressKey, haptics: { impactFeedback: () => Promise.reject(new Error('no plugin')) } })
     expect(await chat.press('tab')).toBeNull()
-    expect(pressKey.mock.calls).toEqual([[PANE, ['tab']]])
+    expect(pressKey.mock.calls).toEqual([[PANE, BOOT, ['tab']]])
   })
 })
 
@@ -552,7 +566,7 @@ describe('Chat, its Ctrl-C', () => {
     await chat.press('ctrl+c')
     tick(INTERRUPT_WINDOW_MS - 1)
     expect(await chat.press('ctrl+c')).toBeNull()
-    expect([chat.interrupting, pressKey.mock.calls]).toEqual([false, [[PANE, ['ctrl+c']]]])
+    expect([chat.interrupting, pressKey.mock.calls]).toEqual([false, [[PANE, BOOT, ['ctrl+c']]]])
   })
 
   it('gives the reason when the confirmed ctrl+c fails', async () => {
@@ -574,7 +588,7 @@ describe('Chat, its Ctrl-C', () => {
     const { chat, pressKey } = armed()
     await chat.press('ctrl+c')
     expect(await chat.press('down')).toBeNull()
-    expect([chat.interrupting, pressKey.mock.calls]).toEqual([false, [[PANE, ['down']]]])
+    expect([chat.interrupting, pressKey.mock.calls]).toEqual([false, [[PANE, BOOT, ['down']]]])
   })
 
   it.each<[string, KeyName]>([
@@ -598,7 +612,7 @@ describe('Chat, its Ctrl-C', () => {
     await chat.press('ctrl+c')
     await chat.press('ctrl+c')
     await chat.press('ctrl+c')
-    expect([chat.interrupting, pressKey.mock.calls]).toEqual([true, [[PANE, ['ctrl+c']]]])
+    expect([chat.interrupting, pressKey.mock.calls]).toEqual([true, [[PANE, BOOT, ['ctrl+c']]]])
   })
 })
 
@@ -637,7 +651,7 @@ describe('Chat, while it is followed', () => {
   it('reads once when its row is seen and the screen starts following, not once more for the start', async () => {
     const { history } = followed('working')
     await settle()
-    expect(history).toHaveBeenCalledExactlyOnceWith(PANE, { kind: 'last' })
+    expect(history).toHaveBeenCalledExactlyOnceWith(PANE, BOOT, { kind: 'last' })
   })
 
   it('reads nothing as it first starts following', async () => {

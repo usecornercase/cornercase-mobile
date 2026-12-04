@@ -232,10 +232,10 @@ mod pasting_an_attached_image {
         let (ipc, lines) = in_line().await;
         let state = ipc.state();
         let id = stored(&state);
-        let (pressed, pasted) = tokio::join!(press_key(&state, 543, &["enter"]), paste_image(&state, 543, id));
+        let (pressed, pasted) = tokio::join!(press_key(&state, 543, "b1", &["enter"]), paste_image(&state, 543, id));
         assert_eq!(pressed, Ok(()));
         assert!(pasted.is_ok(), "{pasted:?}");
-        let keys = json!({ "args": ["keys", "--pane", "543", "enter"] });
+        let keys = json!({ "args": ["keys", "--pane", "543", "--boot", "b1", "enter"] });
         assert_eq!(written(&lines), [keys, json!({ "args": PASTE, "stdin": true })]);
     }
 
@@ -331,10 +331,11 @@ mod taking_back_a_paste {
     async fn goes_through_the_queue_behind_a_key_pressed_before() {
         let (ipc, lines) = queueing(Some(printed(UNDONE))).await;
         let state = ipc.state();
-        let (pressed, taken) = tokio::join!(press_key(&state, 543, &["enter"]), take_back(&state, 543, PASTED_PATH));
+        let (pressed, taken) =
+            tokio::join!(press_key(&state, 543, "b1", &["enter"]), take_back(&state, 543, PASTED_PATH));
         assert_eq!(pressed, Ok(()));
         assert!(taken.is_ok(), "{taken:?}");
-        let keys = json!({ "args": ["keys", "--pane", "543", "enter"] });
+        let keys = json!({ "args": ["keys", "--pane", "543", "--boot", "b1", "enter"] });
         assert_eq!(written(&lines), [keys, json!({ "args": UNDO })]);
     }
 }

@@ -15,6 +15,8 @@ export type Asker = {
   listen: (heard: (changed: QuestionChanged) => void) => Promise<() => void>
 }
 
+export type Wanted = { tab: number; boot: string }
+
 type Opened = { tab: number; unlisten: Promise<() => void> }
 
 const quietly = () => {}
@@ -33,23 +35,23 @@ export class Questions {
     this.#asker = asker
   }
 
-  want(tab: number | null) {
-    if (this.#opened !== null && this.#opened.tab !== tab) {
+  want(wanted: Wanted | null) {
+    if (this.#opened !== null && this.#opened.tab !== wanted?.tab) {
       this.#close(this.#opened)
     }
-    if (tab !== null && this.#opened === null) {
-      this.#open(tab)
+    if (wanted !== null && this.#opened === null) {
+      this.#open(wanted)
     }
   }
 
-  #open(tab: number) {
+  #open({ tab, boot }: Wanted) {
     const unlisten = this.#asker.listen((changed) => this.#hear(opened, changed))
     const opened = { tab, unlisten }
     this.#opened = opened
     this.#queue(async () => {
       await unlisten
       if (this.#opened === opened) {
-        await this.#asker.open(tab, this.#pane)
+        await this.#asker.open(tab, this.#pane, boot)
       }
     })
   }

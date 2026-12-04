@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentRow_Serialize as AgentRow } from './bindings'
 import { whileShown, type MarkSeen } from './chat.svelte'
-import { FakePage, MACHINE, PANE, fakeMarker, fresh, refused, row, settle } from './chatFakes'
+import { BOOT, FakePage, MACHINE, PANE, fakeMarker, fresh, refused, row, settle } from './chatFakes'
 
 const OTHER_MACHINE = 2
 
@@ -11,7 +11,7 @@ const opened = (status: string | null, answer?: () => ReturnType<MarkSeen>) => {
   const marker = fakeMarker(answer)
   const chat = fresh({ markSeen: marker.markSeen })
   chat.see(MACHINE, [row(3, 'done'), row(PANE, status)])
-  return { chat, marked: marker.marked }
+  return { chat, marked: marker.marked, boots: marker.boots }
 }
 
 const watched = (status: string | null, answer?: () => ReturnType<MarkSeen>) => {
@@ -29,10 +29,10 @@ const arrived = (chat: ReturnType<typeof fresh>, since: string) => {
 }
 
 describe('Chat, marking a done agent seen while it is in view', () => {
-  it('marks the pane once when its screen opens on a done row', () => {
-    const { marked } = watched('done')
+  it('marks the pane once when its screen opens on a done row, with the boot of the row', () => {
+    const { marked, boots } = watched('done')
 
-    expect(marked).toEqual([PANE])
+    expect([marked, boots]).toEqual([[PANE], [BOOT]])
   })
 
   it('marks it once when the same done row is seen twice', () => {
@@ -193,6 +193,13 @@ describe('Chat, a mark that fails', () => {
     arrived(chat, '2026-11-10T10:05:00Z')
 
     expect(marked).toEqual([PANE, PANE])
+  })
+
+  it('leaves when the server restarted since its row was seen', async () => {
+    const { chat } = watched('done', () => Promise.resolve(refused('the cornercase server restarted since the command was prepared', 'stale_boot')))
+    await settle()
+
+    expect([chat.gone, chat.row]).toEqual([true, null])
   })
 })
 

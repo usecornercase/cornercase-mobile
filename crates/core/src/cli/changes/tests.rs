@@ -237,8 +237,10 @@ mod arguments {
     #[case::commits(Mode::Commits, "commits")]
     #[case::all(Mode::All, "all")]
     fn reads_a_file_in_each_mode(#[case] mode: Mode, #[case] expected: &str) {
-        let argv = file_args(7, "src/a.rs", mode);
-        assert_eq!(argv, ["changes", "file", "--workspace", "7", "--mode", expected, "--json", "--", "src/a.rs"]);
+        let argv = file_args(7, "b1", "src/a.rs", mode);
+        let rest = [expected, "--json", "--", "src/a.rs"];
+        assert_eq!(argv[..7], ["changes", "file", "--workspace", "7", "--boot", "b1", "--mode"]);
+        assert_eq!(argv[7..], rest);
     }
 
     #[rstest]
@@ -246,9 +248,9 @@ mod arguments {
     #[case::two_dashes("--help")]
     #[case::spaces("my notes/a file.md")]
     fn keeps_a_path_whole_after_the_options(#[case] path: &str) {
-        let read = file_args(7, path, Mode::Uncommitted);
-        let seen = viewed_args(7, path, &Mark::Seen { digest: "00c0ffee12345678".to_owned() });
-        let cleared = viewed_args(7, path, &Mark::Clear { mode: Mode::All });
+        let read = file_args(7, "b1", path, Mode::Uncommitted);
+        let seen = viewed_args(7, "b1", path, &Mark::Seen { digest: "00c0ffee12345678".to_owned() });
+        let cleared = viewed_args(7, "b1", path, &Mark::Clear { mode: Mode::All });
         for argv in [read, seen, cleared] {
             assert_eq!(argv[argv.len() - 2..], ["--", path], "the arguments: {argv:?}");
         }
@@ -256,14 +258,16 @@ mod arguments {
 
     #[test]
     fn marks_a_file_seen_with_its_digest_and_no_mode() {
-        let argv = viewed_args(7, "Cargo.lock", &Mark::Seen { digest: "00c0ffee12345678".to_owned() });
-        assert_eq!(argv, ["changes", "viewed", "--workspace", "7", "--digest=00c0ffee12345678", "--", "Cargo.lock"]);
+        let argv = viewed_args(7, "b1", "Cargo.lock", &Mark::Seen { digest: "00c0ffee12345678".to_owned() });
+        let expected =
+            ["changes", "viewed", "--workspace", "7", "--boot", "b1", "--digest=00c0ffee12345678", "--", "Cargo.lock"];
+        assert_eq!(argv, expected);
     }
 
     #[test]
     fn sends_the_digest_as_it_came() {
-        let argv = viewed_args(7, "a", &Mark::Seen { digest: "-0C0FFEE 1".to_owned() });
-        assert_eq!(argv[4], "--digest=-0C0FFEE 1");
+        let argv = viewed_args(7, "b1", "a", &Mark::Seen { digest: "-0C0FFEE 1".to_owned() });
+        assert_eq!(argv[6], "--digest=-0C0FFEE 1");
     }
 
     #[rstest]
@@ -271,8 +275,10 @@ mod arguments {
     #[case::commits(Mode::Commits, "commits")]
     #[case::all(Mode::All, "all")]
     fn clears_a_mark_with_its_mode_and_no_digest(#[case] mode: Mode, #[case] expected: &str) {
-        let argv = viewed_args(7, "Cargo.lock", &Mark::Clear { mode });
-        assert_eq!(argv, ["changes", "viewed", "--workspace", "7", "--clear", "--mode", expected, "--", "Cargo.lock"]);
+        let argv = viewed_args(7, "b1", "Cargo.lock", &Mark::Clear { mode });
+        let rest = ["--clear", "--mode", expected, "--", "Cargo.lock"];
+        assert_eq!(argv[..6], ["changes", "viewed", "--workspace", "7", "--boot", "b1"]);
+        assert_eq!(argv[6..], rest);
     }
 
     #[rstest]

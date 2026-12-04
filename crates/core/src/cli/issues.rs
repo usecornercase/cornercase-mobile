@@ -132,37 +132,37 @@ pub struct ListFilter {
     pub query: String,
 }
 
-pub fn sources_args(project: u64) -> Vec<String> {
-    let mut argv = command("sources", project);
+pub fn sources_args(project: u64, boot: &str) -> Vec<String> {
+    let mut argv = command("sources", project, boot);
     argv.push("--json".to_owned());
     argv
 }
 
-pub fn list_args(filter: &ListFilter) -> Vec<String> {
-    let mut argv: Vec<String> = ["issue", "list", "--all-projects"].map(str::to_owned).into();
+pub fn list_args(boot: &str, filter: &ListFilter) -> Vec<String> {
+    let mut argv: Vec<String> = ["issue", "list", "--all-projects", "--boot", boot].map(str::to_owned).into();
     argv.extend(filters(filter));
     argv.extend(filter.cached.then(|| "--cached".to_owned()));
     argv.push("--json".to_owned());
     argv
 }
 
-pub fn page_args(project: u64, filter: &ListFilter, after: &str) -> Vec<String> {
-    let mut argv = command("list", project);
+pub fn page_args(project: u64, boot: &str, filter: &ListFilter, after: &str) -> Vec<String> {
+    let mut argv = command("list", project, boot);
     argv.extend(filters(filter));
     argv.push(format!("--after={}", after.trim()));
     argv.push("--json".to_owned());
     argv
 }
 
-pub fn read_args(project: u64, source_id: &str, key: &str) -> Vec<String> {
-    let mut argv = command("read", project);
+pub fn read_args(project: u64, boot: &str, source_id: &str, key: &str) -> Vec<String> {
+    let mut argv = command("read", project, boot);
     argv.extend(source(source_id));
     argv.extend(["--json", "--", key.trim()].map(str::to_owned));
     argv
 }
 
-fn command(action: &str, project: u64) -> Vec<String> {
-    ["issue", action, "--project", &project.to_string()].map(str::to_owned).into()
+fn command(action: &str, project: u64, boot: &str) -> Vec<String> {
+    ["issue", action, "--project", &project.to_string(), "--boot", boot].map(str::to_owned).into()
 }
 
 fn filters(filter: &ListFilter) -> Vec<String> {

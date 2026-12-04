@@ -14,10 +14,11 @@ const TEXT: &str =
     include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../crates/core/tests/fixtures/control/files/v1/text.json"));
 const SEARCH: &str =
     include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../crates/core/tests/fixtures/control/files/v1/search.json"));
-const LIST: [&str; 8] = ["files", "list", "--workspace", "2", "--json", "--", ".", "./src"];
-const READ: [&str; 7] = ["files", "read", "--workspace", "2", "--json", "--", "./src/main.rs"];
-const SOUGHT: [&str; 8] = ["files", "search", "--names", "--workspace", "2", "--json", "--", "main"];
-const SOUGHT_BEFORE: [&str; 8] = ["files", "search", "--names", "--workspace", "2", "--json", "--", "mai"];
+const LIST: [&str; 10] = ["files", "list", "--workspace", "2", "--boot", BOOT, "--json", "--", ".", "./src"];
+const READ: [&str; 9] = ["files", "read", "--workspace", "2", "--boot", BOOT, "--json", "--", "./src/main.rs"];
+const SOUGHT: [&str; 10] = ["files", "search", "--names", "--workspace", "2", "--boot", BOOT, "--json", "--", "main"];
+const SOUGHT_BEFORE: [&str; 10] =
+    ["files", "search", "--names", "--workspace", "2", "--boot", BOOT, "--json", "--", "mai"];
 
 async fn invoked(argv: &[&str], answer: (&str, &str, i32), command: &str, input: Value) -> Result<Value, Value> {
     let (stdout, stderr, code) = answer;
@@ -28,7 +29,7 @@ async fn invoked(argv: &[&str], answer: (&str, &str, i32), command: &str, input:
 }
 
 async fn reading(answer: (&str, &str, i32)) -> Result<Value, Value> {
-    invoked(&READ, answer, "files_read", json!({ "workspace": 2, "path": "src/main.rs" })).await
+    invoked(&READ, answer, "files_read", json!({ "workspace": 2, "boot": BOOT, "path": "src/main.rs" })).await
 }
 
 fn found() -> Found {
@@ -51,7 +52,7 @@ mod listing {
     #[case::with_a_folder_that_failed(3)]
     #[tokio::test(start_paused = true)]
     async fn answers_each_folder_asked_in_one_call(#[case] code: i32) {
-        let args = json!({ "workspace": 2, "paths": ["", "src"] });
+        let args = json!({ "workspace": 2, "boot": BOOT, "paths": ["", "src"] });
         let listed = invoked(&LIST, (LISTING, "", code), "files_list", args).await.expect("a listing");
         let printed: Listing = serde_json::from_str(LISTING).expect("the fixture parses");
         assert_eq!(serde_json::from_value::<Listing>(listed).expect("the answer is a listing"), printed);
@@ -59,7 +60,7 @@ mod listing {
 
     #[tokio::test(start_paused = true)]
     async fn fails_with_the_reason_cornercase_gave_without_json() {
-        let args = json!({ "workspace": 2, "paths": ["", "src"] });
+        let args = json!({ "workspace": 2, "boot": BOOT, "paths": ["", "src"] });
         let refused = invoked(&LIST, ("", "Error: no workspace 2\n", 1), "files_list", args).await;
         assert_eq!(refused, Err(json!({ "code": "failed", "message": "no workspace 2" })));
     }
@@ -95,6 +96,12 @@ mod reading_a_file {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn says_the_server_restarted_on_exit_4() {
+        let refused = reading(("", "Error: stale boot: the server restarted\n", 4)).await;
+        assert_eq!(refused.expect_err("a stale boot")["code"], "stale_boot");
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn holds_back_a_text_past_the_limit_of_the_phone() {
         let long = format!(r#"{{ "kind": "text", "text": "{}" }}"#, "x".repeat(MOST_BYTES + 1));
         let shown = reading((&long, "", 0)).await.expect("a file");
@@ -107,7 +114,7 @@ mod searching {
 
     #[tokio::test(start_paused = true)]
     async fn answers_the_names_cornercase_found() {
-        let args = json!({ "workspace": 2, "query": "main" });
+        let args = json!({ "workspace": 2, "boot": BOOT, "query": "main" });
         let searched = invoked(&SOUGHT, (SEARCH, "", 0), "files_search", args).await.expect("a search");
         assert_eq!(searched, serde_json::to_value(Searched::Found { found: found() }).expect("a search serializes"));
         assert_eq!(searched["searched"], "found");
@@ -115,7 +122,7 @@ mod searching {
 
     #[tokio::test(start_paused = true)]
     async fn fails_with_the_reason_cornercase_gave_without_json() {
-        let args = json!({ "workspace": 2, "query": "main" });
+        let args = json!({ "workspace": 2, "boot": BOOT, "query": "main" });
         let refused = invoked(&SOUGHT, ("", "Error: no workspace 2\n", 1), "files_search", args).await;
         assert_eq!(refused, Err(json!({ "code": "failed", "message": "no workspace 2" })));
     }
@@ -130,9 +137,9 @@ mod searching {
         let next = async {
             settle().await;
             assert_eq!(streams.running(), 1);
-            search(&studio.state, spawned, 2, "main").await
+            search(&studio.state, spawned, 2, BOOT, "main").await
         };
-        let both = async { tokio::join!(search(&studio.state, spawned, 2, "mai"), next) };
+        let both = async { tokio::join!(search(&studio.state, spawned, 2, BOOT, "mai"), next) };
         let (before, next) = time::timeout(Duration::from_secs(600), both).await.expect("both searches end");
         assert_eq!((before, next), (Ok(Searched::Cancelled), Ok(Searched::Found { found: found() })));
         assert_eq!(streams.running(), 0);
@@ -150,7 +157,7 @@ mod searching {
             assert_eq!(streams.running(), 1);
             stop_search(&studio.state, 2);
         };
-        let both = async { tokio::join!(search(&studio.state, spawned, 2, "mai"), left) };
+        let both = async { tokio::join!(search(&studio.state, spawned, 2, BOOT, "mai"), left) };
         let (before, ()) = time::timeout(Duration::from_secs(600), both).await.expect("the search ends");
         assert_eq!(before, Ok(Searched::Cancelled));
         assert_eq!(streams.running(), 0);
@@ -171,7 +178,7 @@ mod searching {
             settle().await;
             *studio.state.active() = None;
         };
-        let both = async { tokio::join!(search(&studio.state, spawned, 2, "mai"), gone) };
+        let both = async { tokio::join!(search(&studio.state, spawned, 2, BOOT, "mai"), gone) };
         let (before, ()) = time::timeout(Duration::from_secs(600), both).await.expect("the search ends");
         assert_eq!(before, Ok(Searched::Cancelled));
         assert_eq!(streams.running(), 0);
@@ -207,9 +214,9 @@ mod without_a_connection {
     use super::*;
 
     #[rstest]
-    #[case::listing("files_list", json!({ "workspace": 2, "paths": [""] }))]
-    #[case::reading_a_file("files_read", json!({ "workspace": 2, "path": "src/main.rs" }))]
-    #[case::searching("files_search", json!({ "workspace": 2, "query": "main" }))]
+    #[case::listing("files_list", json!({ "workspace": 2, "boot": BOOT, "paths": [""] }))]
+    #[case::reading_a_file("files_read", json!({ "workspace": 2, "boot": BOOT, "path": "src/main.rs" }))]
+    #[case::searching("files_search", json!({ "workspace": 2, "boot": BOOT, "query": "main" }))]
     fn says_it_is_not_connected_rather_than_asking(#[case] command: &str, #[case] args: Value) {
         let ipc = Ipc::new(Studio::new().reloaded());
         let refused = ipc.invoke(command, args).expect_err("no machine");

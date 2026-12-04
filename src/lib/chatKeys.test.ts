@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Chat } from './chat.svelte'
-import { MACHINE, PANE, row, pressedOk, fakeClock, fresh, seen } from './chatFakes'
+import { MACHINE, PANE, row, pressedOk, fakeClock, fresh, refused, seen } from './chatFakes'
 
 const turned = (chat: Chat, ...statuses: (string | null)[]) => {
   const open: boolean[] = []
@@ -93,5 +93,21 @@ describe('Chat, closing its keys', () => {
     const { chat } = await armed()
     turned(chat, 'waiting', 'done')
     expect([chat.keysOpen, chat.interrupting]).toEqual([true, true])
+  })
+})
+
+describe('Chat, a key and the boot of its row', () => {
+  it('sends the key with the boot its row came with', async () => {
+    const pressKey = vi.fn(pressedOk)
+    const chat = fresh({ pressKey })
+    chat.see(MACHINE, [{ ...row(PANE, 'waiting'), boot: 'b7' }])
+    await chat.press('down')
+    expect(pressKey.mock.calls).toEqual([[PANE, 'b7', ['down']]])
+  })
+
+  it('leaves without a reason to show when the server restarted since', async () => {
+    const chat = seen({ pressKey: () => Promise.resolve(refused('the cornercase server restarted since the command was prepared', 'stale_boot')) }, 'waiting')
+    expect(await chat.press('down')).toBeNull()
+    expect([chat.gone, chat.row]).toEqual([true, null])
   })
 })

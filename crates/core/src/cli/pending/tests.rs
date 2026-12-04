@@ -4,7 +4,7 @@ use super::fixtures::{MULTI_SELECT, PERMISSION, QUESTION, QUESTIONS, parsed};
 use super::*;
 use crate::transport::fake::FakeTransport;
 
-const READ: &[&str] = &["read", "--pending", "--pane", "7", "--json"];
+const READ: &[&str] = &["read", "--pending", "--pane", "7", "--boot", "b1", "--json"];
 const ANOTHER_AGENT: &str =
     "Error: pane 7 runs codex, and cornercase reads what an agent asks only from Claude Code's records";
 
@@ -63,7 +63,7 @@ mod argv {
     #[test]
     fn reads_one_pane_as_json() {
         let expected: Vec<String> = READ.iter().map(|word| (*word).to_owned()).collect();
-        assert_eq!(args(7), expected);
+        assert_eq!(args(7, "b1"), expected);
     }
 }
 
@@ -74,7 +74,7 @@ mod over_a_transport {
     async fn gives_what_cornercase_prints() {
         let lines: Vec<&str> = QUESTION.lines().collect();
         let fake = FakeTransport::default().answer(READ, &lines, &[], 0);
-        assert_eq!(read(&fake, 7).await, Some(parsed(QUESTION)));
+        assert_eq!(read(&fake, 7, "b1").await, Some(parsed(QUESTION)));
     }
 
     #[rstest]
@@ -84,11 +84,11 @@ mod over_a_transport {
     #[tokio::test]
     async fn gives_none_when_nothing_is_read(#[case] stdout: &[&str], #[case] stderr: &[&str], #[case] code: i32) {
         let fake = FakeTransport::default().answer(READ, stdout, stderr, code);
-        assert_eq!(read(&fake, 7).await, None);
+        assert_eq!(read(&fake, 7, "b1").await, None);
     }
 
     #[tokio::test]
     async fn gives_none_when_the_command_is_not_there() {
-        assert_eq!(read(&FakeTransport::default(), 7).await, None);
+        assert_eq!(read(&FakeTransport::default(), 7, "b1").await, None);
     }
 }

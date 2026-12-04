@@ -64,7 +64,8 @@ export const childOf = (folder: string, name: string) => (folder === ROOT ? name
 
 const inside = (path: string, folder: string) => path === folder || path.startsWith(`${folder}/`)
 
-const closedBy = (workspace: number, message: string) =>
+const closedBy = (workspace: number, { code, message }: CommandError) =>
+  code === 'stale_boot' ||
   message.startsWith(`there is no workspace ${workspace};`) ||
   message === `workspace ${workspace} is closing` ||
   message === `workspace ${workspace} is being removed`
@@ -74,6 +75,7 @@ const listedOf = (folder: Folder): Listed => ({ entries: folder.entries, more: f
 export class FilesState {
   readonly machine: number
   readonly workspace: number
+  readonly boot: string
   gone = $state(false)
   query = $state('')
   results = $state.raw<Results | null>(null)
@@ -89,9 +91,10 @@ export class FilesState {
   #timer: ReturnType<typeof setTimeout> | undefined
   #reads = 0
 
-  constructor(machine: number, workspace: number, calls: Calls, tell: (toast: Toast) => void) {
+  constructor(machine: number, workspace: number, boot: string, calls: Calls, tell: (toast: Toast) => void) {
     this.machine = machine
     this.workspace = workspace
+    this.boot = boot
     this.#calls = calls
     this.#tell = tell
   }
@@ -194,7 +197,7 @@ export class FilesState {
     const number = ++this.#generation
     paths.forEach((path) => (this.#asked[path] = number))
     this.#update(paths, (shown) => ({ listed: shown?.listed ?? null, loading: true }))
-    const answer = await this.#ask(() => this.#calls.list(this.workspace, paths))
+    const answer = await this.#ask(() => this.#calls.list(this.workspace, this.boot, paths))
     if (!this.#usable()) {
       return
     }
@@ -202,18 +205,18 @@ export class FilesState {
     if (answer.status === 'ok') {
       this.#adopt(paths, mine, answer.data)
     } else {
-      this.#failed(mine, answer.error.message)
+      this.#failed(mine, answer.error)
     }
   }
 
   async #search(query: string, number: number) {
-    const answer = await this.#ask(() => this.#calls.search(this.workspace, query))
+    const answer = await this.#ask(() => this.#calls.search(this.workspace, this.boot, query))
     if (number !== this.#searches || !this.#usable()) {
       return
     }
     const found = this.results?.found ?? null
     if (answer.status === 'error') {
-      this.results = { found, loading: false, error: this.#shownError(answer.error.message) }
+      this.results = { found, loading: false, error: this.#shownError(answer.error) }
       return
     }
     const searched = answer.data
@@ -222,7 +225,7 @@ export class FilesState {
 
   async #read(path: string) {
     const number = ++this.#reads
-    const answer = await this.#ask(() => this.#calls.read(this.workspace, path))
+    const answer = await this.#ask(() => this.#calls.read(this.workspace, this.boot, path))
     if (number !== this.#reads || !this.#usable()) {
       return
     }
@@ -234,7 +237,7 @@ export class FilesState {
   }
 
   #unread(error: CommandError) {
-    return error.code === 'too_large_here' ? error.message : this.#shownError(error.message)
+    return error.code === 'too_large_here' ? error.message : this.#shownError(error)
   }
 
   async #ask<T>(call: () => Promise<Answer<T>>): Promise<Answer<T>> {
@@ -252,25 +255,25 @@ export class FilesState {
     })
   }
 
-  #failed(mine: string[], message: string) {
-    if (this.#refused(message)) {
+  #failed(mine: string[], error: CommandError) {
+    if (this.#refused(error)) {
       return
     }
-    const failed: Listed = { entries: [], more: false, error: message }
+    const failed: Listed = { entries: [], more: false, error: error.message }
     this.#update(mine, (shown) => ({ listed: shown?.listed ?? failed, loading: false }))
   }
 
-  #shownError(message: string) {
-    return this.#refused(message) ? CLOSED : message
+  #shownError(error: CommandError) {
+    return this.#refused(error) ? CLOSED : error.message
   }
 
-  #refused(message: string) {
-    if (closedBy(this.workspace, message)) {
+  #refused(error: CommandError) {
+    if (closedBy(this.workspace, error)) {
       this.gone = true
       this.#tell({ level: 'info', message: CLOSED })
       return true
     }
-    this.#tell({ level: 'error', message })
+    this.#tell({ level: 'error', message: error.message })
     return false
   }
 

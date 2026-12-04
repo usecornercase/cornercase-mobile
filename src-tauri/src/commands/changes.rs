@@ -15,6 +15,7 @@ use crate::state::AppState;
 pub(crate) struct ViewedFile {
     #[specta(type = u32)]
     pub(crate) workspace: u64,
+    pub(crate) boot: String,
     pub(crate) path: String,
     pub(crate) viewed: bool,
     pub(crate) digest: Option<String>,
@@ -28,7 +29,7 @@ impl ViewedFile {
             (true, None) => return Err(CommandError::no_digest()),
             (false, _) => Mark::Clear { mode: self.mode },
         };
-        Ok(changes::viewed_args(self.workspace, &self.path, &mark))
+        Ok(changes::viewed_args(self.workspace, &self.boot, &self.path, &mark))
     }
 }
 
@@ -37,10 +38,11 @@ impl ViewedFile {
 pub(crate) async fn changes_file(
     state: State<'_, AppState>,
     workspace: u64,
+    boot: String,
     path: String,
     mode: Mode,
 ) -> Result<Patch, CommandError> {
-    read_file(&state, workspace, &path, mode).await
+    read_file(&state, workspace, &boot, &path, mode).await
 }
 
 #[tauri::command(async)]
@@ -98,9 +100,15 @@ fn told(machine: u64, changes: Changes, seen: Seen) -> Emitted {
     }
 }
 
-pub(crate) async fn read_file(state: &AppState, workspace: u64, path: &str, mode: Mode) -> Result<Patch, CommandError> {
+pub(crate) async fn read_file(
+    state: &AppState,
+    workspace: u64,
+    boot: &str,
+    path: &str,
+    mode: Mode,
+) -> Result<Patch, CommandError> {
     let transport = connected(state)?;
-    let argv = changes::file_args(workspace, path, mode);
+    let argv = changes::file_args(workspace, boot, path, mode);
     transport::json(transport.as_ref(), argv).await.map_err(|error| CommandError::reason(&error))
 }
 

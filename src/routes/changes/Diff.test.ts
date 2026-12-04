@@ -23,7 +23,7 @@ const PATCH = {
 const reading = (patch: Partial<Patch> = {}): Reading => ({ kind: 'patch', patch: { ...PATCH, ...patch } })
 
 const stateWith = (shown: Reading | null, path = PATH) => {
-  const state = new ChangesState(1, 2, { follow: never, unfollow: never, read: never, mark: never }, () => {})
+  const state = new ChangesState(1, 2, 'b1', { follow: never, unfollow: never, read: never, mark: never }, () => {})
   state.diff = shown === null ? null : { path, reading: shown }
   return state
 }

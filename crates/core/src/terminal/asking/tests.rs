@@ -10,7 +10,7 @@ use crate::follow::fake::{
 
 const SIZE: Size = Size { cols: 80, rows: 24 };
 const RED: &str = "941: ❯ 1. Red (5)";
-const PENDING: [&str; 5] = ["read", "--pending", "--pane", "941", "--json"];
+const PENDING: [&str; 7] = ["read", "--pending", "--pane", "941", "--boot", BOOT, "--json"];
 const WARM: &str = "A warm, bold colour associated with energy and passion.";
 const RECORDED: &str = "Warm and bold, the colour of the shop's sale banners.";
 
@@ -57,7 +57,7 @@ impl Read {
     }
 
     async fn of_pane(pane: u64, host: Host) -> Self {
-        let asking = Asking { tab: 3, pane, size: SIZE };
+        let asking = Asking { tab: 3, pane, boot: BOOT.to_owned(), size: SIZE };
         Self(Watched::after_a_minute(host, move |store, sink| asking.run(store, sink)).await)
     }
 

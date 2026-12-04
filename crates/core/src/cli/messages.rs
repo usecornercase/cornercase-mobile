@@ -51,8 +51,9 @@ pub enum Page {
 
 const PAGE: u32 = 20;
 
-pub fn args(pane: u64, asked: Page) -> Vec<String> {
-    let mut args: Vec<String> = ["read", "--messages", "--pane", &pane.to_string()].map(str::to_owned).into();
+pub fn args(pane: u64, boot: &str, asked: Page) -> Vec<String> {
+    let mut args: Vec<String> =
+        ["read", "--messages", "--pane", &pane.to_string(), "--boot", boot].map(str::to_owned).into();
     match asked {
         Page::Last => {}
         Page::Before { id } => args.extend(["--before".to_owned(), id.to_string()]),

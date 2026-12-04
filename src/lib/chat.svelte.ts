@@ -21,11 +21,12 @@ import {
 import { digitOf, type KeyName } from './keys'
 import { Questions, type Asker, type Question } from './question.svelte'
 import { arrowsTo } from './questionTabs'
+import { watched, type Answered } from './stale'
 import { deliver, messageOf } from './toasts'
 
 export type SendText = typeof commands.send
 
-export type PressKey = (pane: number, keys: KeyName[]) => ReturnType<typeof commands.keys>
+export type PressKey = (pane: number, boot: string, keys: KeyName[]) => ReturnType<typeof commands.keys>
 
 export type MarkSeen = typeof commands.markSeen
 
@@ -54,25 +55,31 @@ export type Outgoing = {
   reason: string | null
 }
 
-type Answer =
-  | { kind: 'page'; page: Messages }
-  | { kind: 'unreadable'; reason: string }
-  | { kind: 'lost'; reason: string }
+type Unread = { kind: 'unreadable'; reason: string } | { kind: 'lost'; reason: string }
 
-export const read = async (history: History, pane: number, page: Asked): Promise<Answer> => {
+type Answer = { kind: 'page'; page: Messages } | Unread | { kind: 'gone' }
+
+const unreadKind = (code: string) => {
+  if (code === 'stale_boot') {
+    return 'gone'
+  }
+  return code === 'failed' ? 'unreadable' : 'lost'
+}
+
+export const read = async (history: History, pane: number, boot: string, page: Asked): Promise<Answer> => {
   try {
-    const answer = await history(pane, page)
+    const answer = await history(pane, boot, page)
     if (answer.status === 'ok') {
       return { kind: 'page', page: answer.data }
     }
-    const kind = answer.error.code === 'failed' ? 'unreadable' : 'lost'
-    return { kind, reason: answer.error.message }
+    const kind = unreadKind(answer.error.code)
+    return kind === 'gone' ? { kind } : { kind, reason: answer.error.message }
   } catch (error) {
     return { kind: 'lost', reason: messageOf(error) }
   }
 }
 
-const kept = (shown: Reading, answer: Answer): Reading => {
+const kept = (shown: Reading, answer: Exclude<Answer, { kind: 'gone' }>): Reading => {
   if (answer.kind === 'page') {
     return { kind: 'read' }
   }
@@ -222,7 +229,7 @@ export class Chat {
     this.#starting ||= starting
     const elsewhere = machine !== this.machine
     const row = elsewhere ? null : this.#rowIn(agents)
-    if (row === null && this.#missing(elsewhere, agents, closing)) {
+    if ((row === null && this.#missing(elsewhere, agents, closing)) || this.#rebooted(row)) {
       return
     }
     this.#hear(row)
@@ -266,7 +273,8 @@ export class Chat {
   }
 
   async refresh() {
-    if (this.gone || this.row === null) {
+    const row = this.row
+    if (this.gone || row === null) {
       return
     }
     if (this.#busy) {
@@ -278,7 +286,7 @@ export class Chat {
       this.#again = false
       const number = ++this.#asked
       const page = this.#fresh ? LAST : followFrom(this.conversation)
-      const answer = await read(this.#history, this.pane, page)
+      const answer = await read(this.#history, this.pane, row.boot, page)
       if (number === this.#asked) {
         this.#received(answer, page)
       }
@@ -288,7 +296,7 @@ export class Chat {
 
   #received(answer: Answer, page: Asked) {
     if (answer.kind !== 'page') {
-      this.reading = kept(this.reading, answer)
+      this.#unread(answer)
       return
     }
     const next = applied(this.conversation, answer.page, page)
@@ -307,18 +315,31 @@ export class Chat {
     this.reading = kept(this.reading, answer)
   }
 
+  #unread(answer: Exclude<Answer, { kind: 'page' }>) {
+    if (answer.kind === 'gone') {
+      this.leave()
+    } else {
+      this.reading = kept(this.reading, answer)
+    }
+  }
+
   async readEarlier() {
-    const first = this.conversation.messages[0]
-    if (this.gone || !this.conversation.moreBefore || first === undefined || this.earlier.kind !== 'idle') {
+    const [first, row] = [this.conversation.messages[0], this.row]
+    if (row === null || !this.conversation.moreBefore || first === undefined || this.earlier.kind !== 'idle') {
       return
     }
     this.earlier = { kind: 'loading' }
-    const answer = await read(this.#history, this.pane, { kind: 'before', id: first.id })
-    if (this.gone) {
-      return
+    const answer = await read(this.#history, this.pane, row.boot, { kind: 'before', id: first.id })
+    if (!this.gone) {
+      this.#tookEarlier(answer, first.id)
     }
-    if (answer.kind === 'page') {
-      this.conversation = withEarlier(this.conversation, answer.page, first.id)
+  }
+
+  #tookEarlier(answer: Answer, before: number) {
+    if (answer.kind === 'gone') {
+      this.leave()
+    } else if (answer.kind === 'page') {
+      this.conversation = withEarlier(this.conversation, answer.page, before)
       this.earlier = { kind: 'idle' }
     } else {
       this.earlier = { kind: 'failed', reason: answer.reason }
@@ -361,7 +382,7 @@ export class Chat {
 
   #ask() {
     const row = this.row
-    this.#questions.want(this.#questioning && row?.status === 'waiting' ? row.tab : null)
+    this.#questions.want(this.#questioning && row?.status === 'waiting' ? { tab: row.tab, boot: row.boot } : null)
   }
 
   watchDone() {
@@ -382,23 +403,25 @@ export class Chat {
         this.#marked === undefined || (this.#marked !== null && row.since !== null && row.since !== this.#marked)
       this.#marked = row.since ?? this.#marked ?? null
       if (again) {
-        void deliver(() => this.#markSeen(this.pane))
+        void deliver(() => this.#watched(this.#markSeen(this.pane, row.boot)))
       }
     }
   }
 
   async send() {
-    if (!this.canSend) {
+    const row = this.row
+    if (!this.canSend || row === null) {
       return
     }
     const text = this.draft
     this.draft = ''
-    await this.#deliver(text)
+    await this.#deliver(text, row.boot)
   }
 
   async retry() {
-    if (this.canRetry && this.outgoing !== null) {
-      await this.#deliver(this.outgoing.text)
+    const row = this.row
+    if (this.canRetry && this.outgoing !== null && row !== null) {
+      await this.#deliver(this.outgoing.text, row.boot)
     }
   }
 
@@ -410,12 +433,12 @@ export class Chat {
     this.outgoing = null
   }
 
-  async #deliver(text: string) {
+  async #deliver(text: string, boot: string) {
     const chips = this.attachments.take()
     const bubble: Outgoing = { text, chips, state: 'sending', reason: null }
     this.outgoing = bubble
     this.#given = false
-    const failed = await this.#handOver(text, chips)
+    const failed = await this.#handOver(text, chips, boot)
     if (this.gone) {
       void this.attachments.release(chips)
       return
@@ -431,7 +454,7 @@ export class Chat {
     this.outgoing = { ...bubble, state: 'failed', reason: failed }
   }
 
-  async #handOver(text: string, chips: Chip[]): Promise<string | null> {
+  async #handOver(text: string, chips: Chip[], boot: string): Promise<string | null> {
     for (const chip of chips.filter((chip) => chip.pasted === null)) {
       const failed = await this.attachments.paste(chip)
       if (failed !== null || this.gone) {
@@ -439,7 +462,11 @@ export class Chat {
       }
     }
     const afterPaste = [...this.#leftPastes, ...chips.flatMap((chip) => (chip.pasted === null ? [] : [chip.pasted.paste]))]
-    return deliver(() => this.#sendText(this.pane, text, afterPaste))
+    return deliver(() => this.#watched(this.#sendText(this.pane, boot, text, afterPaste)))
+  }
+
+  #watched<T extends Answered>(answer: Promise<T>) {
+    return watched(answer, () => this.leave())
   }
 
   async attach(): Promise<string | null> {
@@ -486,6 +513,14 @@ export class Chat {
     return closing
   }
 
+  #rebooted(row: AgentRow | null) {
+    if (this.row !== null && row !== null && row.boot !== this.row.boot) {
+      this.leave()
+      return true
+    }
+    return false
+  }
+
   #lost(agents: AgentRow[] | null) {
     return (agents !== null && !this.#starting) || this.row !== null
   }
@@ -527,10 +562,15 @@ export class Chat {
     return tabbed !== null && tabbed.question === question && this.#clock.now() - tabbed.at < TAB_HOLD_MS
   }
 
-  #send(keys: KeyName[]): Promise<string | null> {
+  async #send(keys: KeyName[]): Promise<string | null> {
+    const row = this.row
+    if (row === null) {
+      return null
+    }
     void tap(this.#haptics)
     this.#disarm()
-    return deliver(() => this.#pressKey(this.pane, keys))
+    const failed = await deliver(() => this.#watched(this.#pressKey(this.pane, row.boot, keys)))
+    return this.gone ? null : failed
   }
 
   #arm() {

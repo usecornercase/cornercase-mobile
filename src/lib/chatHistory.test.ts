@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Messages_Serialize as Messages } from './bindings'
-import { MACHINE, PANE, fakeHistory, fresh, gate, ok, page, refused, row, said, settle } from './chatFakes'
+import { BOOT, MACHINE, PANE, fakeHistory, fresh, gate, ok, page, refused, row, said, settle } from './chatFakes'
 import type { History } from './history'
 
 const FIRST = page([said(41, 'user', 'Fix the login'), said(42, 'assistant', 'Looking.')], true)
@@ -22,7 +22,7 @@ describe('Chat, opening the conversation', () => {
   it('reads the newest page once its row is seen and shows it', async () => {
     const history = fakeHistory({ last: answering(FIRST) })
     const chat = await opened(history)
-    expect(history).toHaveBeenCalledExactlyOnceWith(PANE, { kind: 'last' })
+    expect(history).toHaveBeenCalledExactlyOnceWith(PANE, BOOT, { kind: 'last' })
     expect(texts(chat)).toEqual(['Fix the login', 'Looking.'])
     expect(chat.conversation.moreBefore).toBe(true)
     expect(chat.reading).toEqual({ kind: 'read' })
@@ -41,7 +41,7 @@ describe('Chat, reading again', () => {
     const history = fakeHistory({ last: answering(FIRST), after: answering(grown) })
     const chat = await opened(history)
     await chat.refresh()
-    expect(history).toHaveBeenLastCalledWith(PANE, { kind: 'after', id: 41 })
+    expect(history).toHaveBeenLastCalledWith(PANE, BOOT, { kind: 'after', id: 41 })
     expect(texts(chat)).toEqual(['Fix the login', 'Looking. Found it.', 'Fixed.'])
     expect(chat.conversation.moreBefore).toBe(true)
   })
@@ -51,7 +51,7 @@ describe('Chat, reading again', () => {
     const history = fakeHistory({ last: answering(FIRST, cleared), after: answering(cleared) })
     const chat = await opened(history)
     await chat.refresh()
-    expect(history.mock.calls.map(([, asked]) => asked.kind)).toEqual(['last', 'after', 'last'])
+    expect(history.mock.calls.map(([, , asked]) => asked.kind)).toEqual(['last', 'after', 'last'])
     expect(texts(chat)).toEqual(['Start over'])
     expect(chat.conversation.conversation).toBe('c2')
   })
@@ -94,7 +94,7 @@ describe('Chat, earlier messages', () => {
     const history = fakeHistory({ last: answering(FIRST), before: answering(EARLIER) })
     const chat = await opened(history)
     await chat.readEarlier()
-    expect(history).toHaveBeenLastCalledWith(PANE, { kind: 'before', id: 41 })
+    expect(history).toHaveBeenLastCalledWith(PANE, BOOT, { kind: 'before', id: 41 })
     expect(texts(chat)).toEqual(['Hello', 'Hi.', 'Fix the login', 'Looking.'])
     expect(chat.conversation.moreBefore).toBe(false)
     expect(chat.earlier).toEqual({ kind: 'idle' })
@@ -179,5 +179,28 @@ describe('Chat, earlier messages', () => {
     await reading
     await settle()
     expect(texts(chat)).toEqual(['Start over'])
+  })
+})
+
+describe('Chat, a read after the server restarted', () => {
+  const STALE = () => Promise.resolve(refused('the cornercase server restarted since the command was prepared', 'stale_boot'))
+
+  it('leaves when the newest page is refused', async () => {
+    const chat = await opened(fakeHistory({ last: STALE }))
+    expect([chat.gone, chat.row, chat.reading]).toEqual([true, null, { kind: 'loading' }])
+  })
+
+  it('leaves when the earlier page is refused', async () => {
+    const chat = await opened(fakeHistory({ last: answering(FIRST), before: STALE }))
+    await chat.readEarlier()
+    expect([chat.gone, chat.row]).toEqual([true, null])
+  })
+
+  it('reads with the boot its row came with', async () => {
+    const history = fakeHistory()
+    const chat = fresh({ history })
+    chat.see(MACHINE, [{ ...row(PANE, 'done'), boot: 'b7' }])
+    await chat.refresh()
+    expect(history).toHaveBeenCalledExactlyOnceWith(PANE, 'b7', { kind: 'last' })
   })
 })

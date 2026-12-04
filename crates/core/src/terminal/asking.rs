@@ -55,10 +55,11 @@ impl Notice for Asked {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Asking {
     pub tab: u64,
     pub pane: u64,
+    pub boot: String,
     pub size: Size,
 }
 
@@ -68,6 +69,7 @@ impl Asking {
             transport: Arc::clone(&reached.transport),
             watching: Watching::open(reached.transport, reached.queue, self.tab, self.size, false),
             pane: self.pane,
+            boot: self.boot.clone(),
             pending: None,
             recalled: false,
             last: None,
@@ -80,6 +82,7 @@ struct Reading {
     transport: Arc<dyn Transport>,
     watching: Watching,
     pane: u64,
+    boot: String,
     pending: Option<Pending>,
     recalled: bool,
     last: Option<Question>,
@@ -88,7 +91,7 @@ struct Reading {
 impl Reading {
     async fn recall(&mut self) {
         if !self.recalled {
-            self.pending = pending::read(self.transport.as_ref(), self.pane).await;
+            self.pending = pending::read(self.transport.as_ref(), self.pane, &self.boot).await;
             self.recalled = true;
         }
     }

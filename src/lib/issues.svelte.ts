@@ -33,15 +33,15 @@ export type Filters = { closed: boolean; mine: boolean; source: string | null }
 
 export type Failure = { source: string; name: string; error: string }
 
-export type WantedIssue = { project: number; source: string; key: string }
+export type WantedIssue = { project: number; source: string; key: string; boot: string }
 
 export type IssueReading = { kind: 'reading' } | { kind: 'read'; read: ReadIssue } | { kind: 'failed'; reason: string }
 
-type Read = { projects: ProjectChoice[]; answers: Sources[] }
+type Read = { boot: string | null; projects: ProjectChoice[]; answers: Sources[] }
 
 type Asked = Filters & { query: string; cached: boolean }
 
-type Round = { asked: number; filter: Asked }
+type Round = { asked: number; boot: string; filter: Asked }
 
 type Refused = { ok: false; error: string }
 
@@ -76,6 +76,7 @@ export class IssuesState {
   loading = $state(false)
   error = $state<string | null>(null)
   loadingMore = $state(false)
+  boot = $state<string | null>(null)
   #projects = $state.raw<ProjectChoice[]>([])
   #nexts = $state.raw<Next[]>([])
   #live = $state(false)
@@ -171,6 +172,7 @@ export class IssuesState {
       this.#unread(reply.error)
       return
     }
+    this.#rebooted(reply.data.boot)
     this.#projects = reply.data.projects
     this.places = placesIn(reply.data.answers)
     this.trackers = { kind: 'ready', sources: standing(reply.data.answers) }
@@ -217,19 +219,20 @@ export class IssuesState {
   }
 
   async list() {
-    if (this.#left || this.connected.length === 0) {
+    const boot = this.boot
+    if (this.#left || this.connected.length === 0 || boot === null) {
       return
     }
     const filter = this.#asking()
     const asked = ++this.#listsAsked
-    this.#round = { asked, filter }
+    this.#round = { asked, boot, filter }
     this.#nexts = []
     this.loading = true
     this.loadingMore = false
     this.error = null
     this.#pageFailures = []
-    await this.#listed(asked, { ...filter, cached: true })
-    await this.#listed(asked, filter)
+    await this.#listed(asked, boot, { ...filter, cached: true })
+    await this.#listed(asked, boot, filter)
     if (asked === this.#listsAsked) {
       this.loading = false
     }
@@ -254,12 +257,22 @@ export class IssuesState {
     if (!chosen.ok) {
       return chosen
     }
-    const { projects } = chosen.data
-    const replies = await limited(
-      projects.map(({ id }) => () => ask(() => this.#calls.issueSources(id), CHOICES_UNANSWERED)),
-    )
+    const { boot, projects } = chosen.data
+    const replies = boot === null ? [] : await this.#sourcesOf(projects, boot)
     const answers = replies.flatMap((reply) => (reply.ok ? [reply.data] : []))
-    return refusedIn(replies) ?? { ok: true, data: { projects, answers } }
+    return refusedIn(replies) ?? { ok: true, data: { boot, projects, answers } }
+  }
+
+  #sourcesOf(projects: ProjectChoice[], boot: string) {
+    return limited(projects.map(({ id }) => () => ask(() => this.#calls.issueSources(id, boot), CHOICES_UNANSWERED)))
+  }
+
+  #rebooted(boot: string | null) {
+    if (this.boot !== null && boot !== this.boot) {
+      this.pages = null
+      this.#nexts = []
+    }
+    this.boot = boot
   }
 
   #asking(): Asked {
@@ -275,11 +288,11 @@ export class IssuesState {
     await this.list()
   }
 
-  async #listed(asked: number, filter: Asked) {
+  async #listed(asked: number, boot: string, filter: Asked) {
     if (asked !== this.#listsAsked) {
       return
     }
-    const reply = await ask(() => this.#calls.issueList(filter), CHOICES_UNANSWERED)
+    const reply = await ask(() => this.#calls.issueList(boot, filter), CHOICES_UNANSWERED)
     if (asked === this.#listsAsked && !this.#left) {
       this.#adopt(reply, filter.cached)
     }
@@ -302,7 +315,10 @@ export class IssuesState {
 
   async #page(round: Round, next: Next) {
     const filter = { ...round.filter, source: next.source, cached: false }
-    const reply = await ask(() => this.#calls.issuePage(next.project, filter, next.after), CHOICES_UNANSWERED)
+    const reply = await ask(
+      () => this.#calls.issuePage(next.project, round.boot, filter, next.after),
+      CHOICES_UNANSWERED,
+    )
     if (round.asked !== this.#listsAsked || this.#left) {
       return
     }
@@ -347,6 +363,7 @@ export class IssueState {
   readonly project: number
   readonly source: string
   readonly key: string
+  readonly boot: string
   reading = $state.raw<IssueReading>({ kind: 'reading' })
   #calls: ReadCalls
   #left = false
@@ -358,6 +375,7 @@ export class IssueState {
     this.project = wanted.project
     this.source = wanted.source
     this.key = wanted.key
+    this.boot = wanted.boot
     this.#calls = calls
   }
 
@@ -388,7 +406,8 @@ export class IssueState {
       return
     }
     const asked = ++this.#asked
-    const reply = await ask(() => this.#calls.issueRead(this.project, this.source, this.key), CHOICES_UNANSWERED)
+    const read = () => this.#calls.issueRead(this.project, this.boot, this.source, this.key)
+    const reply = await ask(read, CHOICES_UNANSWERED)
     if (asked !== this.#asked || this.#left) {
       return
     }

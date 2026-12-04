@@ -25,12 +25,12 @@ pub(crate) struct PendingOption {
     pub(crate) description: Option<String>,
 }
 
-pub(crate) fn args(pane: u64) -> Vec<String> {
-    ["read", "--pending", "--pane", &pane.to_string(), "--json"].map(str::to_owned).into()
+pub(crate) fn args(pane: u64, boot: &str) -> Vec<String> {
+    ["read", "--pending", "--pane", &pane.to_string(), "--boot", boot, "--json"].map(str::to_owned).into()
 }
 
-pub(crate) async fn read(transport: &dyn Transport, pane: u64) -> Option<Pending> {
-    transport::json::<Option<Pending>>(transport, args(pane)).await.ok().flatten()
+pub(crate) async fn read(transport: &dyn Transport, pane: u64, boot: &str) -> Option<Pending> {
+    transport::json::<Option<Pending>>(transport, args(pane, boot)).await.ok().flatten()
 }
 
 #[cfg(test)]

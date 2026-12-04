@@ -22,7 +22,7 @@ const FIXTURE = {
 } as Summary
 
 const stateWith = (summary: Summary | null, mode: Mode = 'commits') => {
-  const state = new ChangesState(1, WORKSPACE, { follow: never, unfollow: never, read: never, mark: never }, () => {})
+  const state = new ChangesState(1, WORKSPACE, 'b1', { follow: never, unfollow: never, read: never, mark: never }, () => {})
   state.mode = mode
   state.summary = summary
   return state

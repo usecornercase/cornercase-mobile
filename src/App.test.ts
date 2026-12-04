@@ -317,7 +317,7 @@ describe('App wiring', () => {
     expect(source).toContain(
       "const start = () => { if (current.machine !== null) { side({ name: 'start', machine: current.machine }) } }",
     )
-    expect(source).not.toContain('boot')
+    expect(source).not.toContain('agents?.[0]?.boot')
     expect(source).toContain(
       "{:else if route.name === 'start'} <Start connection={current.connection} issue={route.issue} workspace={route.workspace} {backTo} onback={goBack} onstarted={started} onissues={listIssues} /> {:else if route.name === 'issues'}",
     )
@@ -334,7 +334,7 @@ describe('App wiring', () => {
       "const listIssues = () => { const at = router.current if (at.name === 'start') { router.go({ name: 'issues', machine: at.machine }) } }",
     )
     expect(source).toContain(
-      "const openIssue = (row: Found) => { if (issues !== null) { const { project, repository, key, source } = row router.go({ name: 'issue', machine: issues.machine, project, repository, key, source }) } }",
+      "const openIssue = (row: Found) => { if (issues !== null && issues.boot !== null) { const { project, repository, key, source } = row router.go({ name: 'issue', machine: issues.machine, project, repository, key, source, boot: issues.boot }) } }",
     )
     expect(source).toContain(
       "const whereOf = (shown: Extract<Route, { name: 'issue' }>): Where => issues?.whereOf(shown, router.latest('start')?.workspace) ?? { project: null, places: [] }",
@@ -405,7 +405,7 @@ describe('App wiring', () => {
 
   it("opens the changes of an agent's workspace on top of it, on the active machine, and their diff above them", () => {
     expect(source).toContain(
-      "const review = (workspace: number, title: string) => { if (current.machine !== null) { router.go({ name: 'changes', machine: current.machine, workspace, title }) } }",
+      "const review = (workspace: number, title: string, boot: string) => { if (current.machine !== null) { router.go({ name: 'changes', machine: current.machine, workspace, boot, title }) } }",
     )
     expect(source).toContain(
       "{:else if route.name === 'changes'} {#if changes !== null} <Changes title={route.title} {changes} {backTo} onback={goBack} onopen={change} /> {/if} {:else if route.name === 'change'} {#if changes !== null} <Diff path={route.path} {changes} {backTo} onback={goBack} onfile={whole} /> {/if} {:else if route.name === 'files'}",
@@ -414,7 +414,7 @@ describe('App wiring', () => {
 
   it("reads a file of the list and opens its diff in the list's mode", () => {
     expect(source).toContain(
-      "const change = (path: string) => { if (changes !== null) { void changes.open(path) router.go({ name: 'change', machine: changes.machine, workspace: changes.workspace, path }) } }",
+      "const change = (path: string) => { if (changes !== null) { void changes.open(path) const { machine, workspace, boot } = changes router.go({ name: 'change', machine, workspace, boot, path }) } }",
     )
   })
 
@@ -430,6 +430,7 @@ describe('App wiring', () => {
   it('keeps one state of the reviewed workspace under its list and its diff, following it once it listens and leaving it after', () => {
     expect(source).toContain('const reviewedMachine = $derived(reviewed?.machine ?? null)')
     expect(source).toContain('const reviewedWorkspace = $derived(reviewed?.workspace ?? null)')
+    expect(source).toContain('const reviewedBoot = $derived(reviewed?.boot ?? null)')
     expect(source).toContain(
       'follow: commands.changesFollow, unfollow: commands.changesUnfollow, read: commands.changesFile, mark: commands.changesViewed, }, (toast) => toasts.push(toast),',
     )
@@ -440,7 +441,7 @@ describe('App wiring', () => {
 
   it("opens the files of an agent's workspace on top of it, on the active machine, and a file above them", () => {
     expect(source).toContain(
-      "const browse = (workspace: number, title: string) => { if (current.machine !== null) { router.go({ name: 'files', machine: current.machine, workspace, title }) } }",
+      "const browse = (workspace: number, title: string, boot: string) => { if (current.machine !== null) { router.go({ name: 'files', machine: current.machine, workspace, boot, title }) } }",
     )
     expect(source).toContain(
       "{:else if route.name === 'files'} {#if files !== null} <Files title={route.title} {files} {backTo} onback={goBack} onopen={read} /> {/if} {:else if route.name === 'file'} {#if files !== null} <File path={route.path} {files} {backTo} onback={goBack} /> {/if} {:else if route.name === 'start'}",
@@ -449,7 +450,7 @@ describe('App wiring', () => {
 
   it('reads a file of the tree each time it opens it', () => {
     expect(source).toContain(
-      "const read = (path: string) => { if (files !== null) { void files.open(path) router.go({ name: 'file', machine: files.machine, workspace: files.workspace, path }) } }",
+      "const read = (path: string) => { if (files !== null) { void files.open(path) const { machine, workspace, boot } = files router.go({ name: 'file', machine, workspace, boot, path }) } }",
     )
   })
 
@@ -462,13 +463,14 @@ describe('App wiring', () => {
 
   it('opens the whole file of a diff above it, on the same workspace, keeping the diff and its state under it', () => {
     expect(source).toContain(
-      "const whole = (path: string) => { if (changes !== null) { router.go({ name: 'file', machine: changes.machine, workspace: changes.workspace, path }) } }",
+      "const whole = (path: string) => { if (changes !== null) { const { machine, workspace, boot } = changes router.go({ name: 'file', machine, workspace, boot, path }) } }",
     )
   })
 
   it('keeps one state of the browsed workspace under its tree and its file, listing the tree or reading the file it opened on untracked, so its own writes do not stop it, and leaving it after', () => {
     expect(source).toContain('const browsedMachine = $derived(browsed?.machine ?? null)')
     expect(source).toContain('const browsedWorkspace = $derived(browsed?.workspace ?? null)')
+    expect(source).toContain('const browsedBoot = $derived(browsed?.boot ?? null)')
     expect(source).toContain(
       '{ list: commands.filesList, read: commands.filesRead, search: commands.filesSearch, stopSearch: commands.filesSearchStop, }, (toast) => toasts.push(toast),',
     )
