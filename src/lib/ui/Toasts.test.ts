@@ -16,7 +16,7 @@ const CLOSED: Shown = {
 }
 
 const toasts = (items: Shown[], below?: number) =>
-  render(Toasts, { props: { items, ondismiss: () => {}, below } }).body
+  render(Toasts, { props: { items, ondismiss: () => {}, onhold: () => {}, onrelease: () => {}, below } }).body
 
 const flat = (text: string) => text.replace(/\s+/g, ' ')
 
@@ -45,6 +45,12 @@ describe('Toasts', () => {
     expect(body).not.toContain('class="action')
   })
 
+  it('holds a toast with an action while the focus is inside it, and only such a toast', () => {
+    expect(flat(toastsSource)).toContain(
+      'onfocusin={toast.action ? () => onhold(toast.id) : undefined} onfocusout={toast.action ? () => onrelease(toast.id) : undefined}',
+    )
+  })
+
   it('dismisses the toast and then runs its action when the action is tapped', () => {
     expect(toastsSource).toContain('onclick={() => acted(toast.id, action)}')
     expect(flat(toastsSource)).toContain('ondismiss(id) action.run()')
@@ -71,7 +77,8 @@ describe('Toasts', () => {
 
   it('drops each toast in and fades it out', () => {
     expect(toastsSource).toContain('{#each items as toast (toast.id)}')
-    expect(toastsSource).toContain('<div class="toast {toast.level}" in:dropIn out:fadeOut>')
+    expect(flat(toastsSource)).toContain('<div class="toast {toast.level}" onfocusin=')
+    expect(flat(toastsSource)).toContain(': undefined} in:dropIn out:fadeOut > <Glass>')
   })
 
   it.each([
@@ -82,6 +89,8 @@ describe('Toasts', () => {
     '.row { display: flex; align-items: stretch; }',
     'min-width: 44px; min-height: 44px; padding: 0 16px; border: 0; background: none; color: var(--accent);',
     'font-size: 15px; font-weight: 600;',
+    '.action:active { background: var(--hover); }',
+    ':global(html.pointing) .action:hover:not(:active) { background: var(--hover); }',
     'font: inherit; text-align: left;',
     'width: 3px; height: 18px; border-radius: 999px;',
     '.info .bar { background: var(--accent); box-shadow: 0 0 8px rgb(116 163 255 / 0.6); }',

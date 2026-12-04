@@ -1,4 +1,4 @@
-import { dismiss, empty, expire, messageOf, nextExpiry, push, type Stack, type Told } from './toasts'
+import { dismiss, empty, expire, hold, messageOf, nextExpiry, push, release, type Stack, type Told } from './toasts'
 
 export class Toasts {
   #stack: Stack = $state.raw(empty)
@@ -19,6 +19,14 @@ export class Toasts {
 
   dismiss(id: number) {
     this.#set(dismiss(this.#stack, id))
+  }
+
+  hold(id: number) {
+    this.#set(hold(this.#stack, id))
+  }
+
+  release(id: number) {
+    this.#set(release(this.#stack, id, this.#now()))
   }
 
   failed = (error: unknown) => {

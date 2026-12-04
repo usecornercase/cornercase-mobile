@@ -89,6 +89,35 @@ describe('expire', () => {
   })
 })
 
+describe('hold and release', () => {
+  const held = () => toasts.hold(pushed([CLOSED, 0], [INFO, 0]), 1)
+
+  it('keeps a held toast past its end, and lets the others go', () => {
+    expect(messages(toasts.expire(held(), 60_000))).toEqual([CLOSED.message])
+  })
+
+  it('leaves a held toast out of the next expiry', () => {
+    expect(toasts.nextExpiry(held())).toBe(4000)
+    expect(toasts.nextExpiry(toasts.dismiss(held(), 2))).toBeNull()
+  })
+
+  it('gives a released toast its whole time again from the release', () => {
+    const released = toasts.release(held(), 1, 30_000)
+    expect(released.items[0]).toEqual(expect.objectContaining({ held: false, at: 30_000 }))
+    expect(toasts.expire(released, 37_999).items.map((shown) => shown.id)).toEqual([1])
+    expect(toasts.expire(released, 38_000).items).toEqual([])
+  })
+
+  it('changes nothing when releasing a toast that is not held', () => {
+    const stack = pushed([CLOSED, 0], [INFO, 0])
+    expect(toasts.release(stack, 1, 30_000)).toEqual(stack)
+  })
+
+  it('holds and releases only the toast with that id', () => {
+    expect(held().items.map((shown) => shown.held)).toEqual([true, undefined])
+  })
+})
+
 describe('dismiss', () => {
   it('removes only the toast with that id', () => {
     expect(messages(toasts.dismiss(pushed([INFO, 0], [ERROR, 0]), 1))).toEqual([ERROR.message])
@@ -150,6 +179,19 @@ describe('Toasts', () => {
     vi.advanceTimersByTime(1)
     expect(errors(store)).toEqual([ERROR.message])
     vi.advanceTimersByTime(3000)
+    expect(store.items).toEqual([])
+  })
+
+  it('holds a toast while asked, then gives it its time again from the release', () => {
+    const store = new Toasts()
+    store.push(CLOSED)
+    store.hold(store.items[0].id)
+    vi.advanceTimersByTime(20_000)
+    expect(store.items).toHaveLength(1)
+    store.release(store.items[0].id)
+    vi.advanceTimersByTime(7999)
+    expect(store.items).toHaveLength(1)
+    vi.advanceTimersByTime(1)
     expect(store.items).toEqual([])
   })
 

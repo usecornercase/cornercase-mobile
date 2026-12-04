@@ -1,10 +1,12 @@
 use std::collections::HashMap;
 use std::{iter, mem};
 
+use super::chat::IDLE;
 use super::dispatch::{Answer, flagged, json, valued};
 use super::world::World;
 use crate::board::{Place, places};
 use crate::cli::close::{AgentClosing, PaneRef};
+use crate::cli::status::Tab;
 
 mod reopen;
 
@@ -58,6 +60,15 @@ fn named(one: &str, several: &str, ids: &[u64]) -> Option<String> {
     }
 }
 
+fn cut_short(tabs: &mut [Tab], cut: &[u64]) {
+    let idle = Some(IDLE.to_owned());
+    for tab in tabs.iter_mut().filter(|tab| tab.panes.iter().any(|pane| cut.contains(&pane.id))) {
+        let panes = tab.panes.iter_mut().filter(|pane| cut.contains(&pane.id));
+        panes.for_each(|pane| pane.status.clone_from(&idle));
+        tab.status.clone_from(&idle);
+    }
+}
+
 fn reference(place: &Place) -> PaneRef {
     PaneRef {
         agent: place.pane.agent.clone(),
@@ -95,12 +106,15 @@ impl World {
     fn closed(&mut self, tabs: &[u64], keep: bool) {
         let gone: Vec<u64> =
             places(&self.session).filter(|place| tabs.contains(&place.tab.id)).map(|place| place.pane.id).collect();
+        let cut: Vec<u64> = gone.iter().copied().filter(|pane| self.due.contains_key(pane)).collect();
         let workspaces = self.session.projects.iter_mut().flat_map(|project| project.workspaces.iter_mut());
         for workspace in workspaces {
-            let (closing, left) = mem::take(&mut workspace.tabs).into_iter().partition(|tab| tabs.contains(&tab.id));
+            let (mut closing, left): (Vec<Tab>, Vec<Tab>) =
+                mem::take(&mut workspace.tabs).into_iter().partition(|tab| tabs.contains(&tab.id));
             workspace.tabs = left;
             if keep && !closing.is_empty() {
-                self.kept.entry(workspace.id).or_default().extend::<Vec<_>>(closing);
+                cut_short(&mut closing, &cut);
+                self.kept.entry(workspace.id).or_default().extend(closing);
             }
         }
         self.due.retain(|pane, _| !gone.contains(pane));

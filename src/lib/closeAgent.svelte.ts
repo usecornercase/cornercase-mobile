@@ -177,7 +177,9 @@ export class CloseAgent {
 
   async reopen(workspace: number, boot: string) {
     const answer = await asked(() => this.#calls.agentsReopen(workspace, boot))
-    if (!answer.ok) {
+    if (answer.ok) {
+      this.#reopened(workspace, boot)
+    } else {
       this.#tell({ level: 'error', message: answer.code === 'unanswered' ? REOPEN_UNANSWERED : answer.message })
     }
   }
@@ -225,6 +227,14 @@ export class CloseAgent {
       return
     }
     this.#fail(pane, message)
+  }
+
+  #reopened(workspace: number, boot: string) {
+    for (const [pane, entry] of this.#states) {
+      if (entry.kind === 'closing' && entry.plan.workspace === workspace && entry.boot === boot) {
+        this.#states.delete(pane)
+      }
+    }
   }
 
   #lost(pane: number, ticket: number) {

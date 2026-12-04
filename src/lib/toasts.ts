@@ -4,7 +4,7 @@ export type Action = { label: string; run: () => void }
 
 export type Told = Toast & { action?: Action }
 
-export type Shown = Told & { id: number; count: number; at: number }
+export type Shown = Told & { id: number; count: number; at: number; held?: boolean }
 
 export type Stack = { items: Shown[]; next: number }
 
@@ -18,7 +18,7 @@ export const empty: Stack = { items: [], next: 1 }
 
 const endOf = (shown: Shown) => shown.at + (shown.action ? ACTION_LIFETIME : LIFETIME[shown.level])
 
-const alive = (items: Shown[], now: number) => items.filter((shown) => now < endOf(shown))
+const alive = (items: Shown[], now: number) => items.filter((shown) => shown.held === true || now < endOf(shown))
 
 const same = (shown: Shown, toast: Told) =>
   !shown.action && !toast.action && shown.level === toast.level && shown.message === toast.message
@@ -41,8 +41,20 @@ export const dismiss = (stack: Stack, id: number): Stack => ({
   items: stack.items.filter((shown) => shown.id !== id),
 })
 
-export const nextExpiry = (stack: Stack): number | null =>
-  stack.items.length === 0 ? null : Math.min(...stack.items.map(endOf))
+export const hold = (stack: Stack, id: number): Stack => ({
+  ...stack,
+  items: stack.items.map((shown) => (shown.id === id ? { ...shown, held: true } : shown)),
+})
+
+export const release = (stack: Stack, id: number, now: number): Stack => ({
+  ...stack,
+  items: stack.items.map((shown) => (shown.id === id && shown.held === true ? { ...shown, held: false, at: now } : shown)),
+})
+
+export const nextExpiry = (stack: Stack): number | null => {
+  const ends = stack.items.filter((shown) => shown.held !== true).map(endOf)
+  return ends.length === 0 ? null : Math.min(...ends)
+}
 
 const hasMessage = (error: unknown): error is { message: string } =>
   typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string'

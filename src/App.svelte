@@ -631,7 +631,13 @@
       </div>
     {/if}
   {/if}
-  <ToastStack items={toasts.items} ondismiss={(id) => toasts.dismiss(id)} below={toastsBelow} />
+  <ToastStack
+    items={toasts.items}
+    ondismiss={(id) => toasts.dismiss(id)}
+    onhold={(id) => toasts.hold(id)}
+    onrelease={(id) => toasts.release(id)}
+    below={toastsBelow}
+  />
 </main>
 
 <style>

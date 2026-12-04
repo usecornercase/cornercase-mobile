@@ -436,6 +436,40 @@ describe('CloseAgent, reopening', () => {
     expect(made.tell).toHaveBeenCalledTimes(1)
   })
 
+  describe('the Closing… it leaves', () => {
+    const SAME_WORKSPACE = plan({ closed: true, closed_agents: 2 })
+
+    const kept = async (reopen?: () => Reopened) => {
+      const made = await confirmed(closer(undefined, () => replying(SAME_WORKSPACE), reopen))
+      expect(made.closing.closing(PANE)).toBe(true)
+      return made
+    }
+
+    it('drops it once the reopen succeeds, so rows that never left can close again', async () => {
+      const made = await kept()
+      reopenOf(made).run()
+      await vi.waitFor(() => expect(made.closing.closing(PANE)).toBe(false))
+      made.closing.seen(ROWS)
+      expect([made.closing.stateOf(PANE), made.closing.offered(row(PANE, 'working'))]).toEqual([undefined, true])
+      expect(made.onclosed).not.toHaveBeenCalled()
+    })
+
+    it.each<[string, number, string]>([
+      ['another workspace', 9, 'b1'],
+      ['another boot', 8, 'b2'],
+    ])('keeps it after a reopen of %s', async (_, workspace, boot) => {
+      const made = await kept()
+      await made.closing.reopen(workspace, boot)
+      expect(made.closing.closing(PANE)).toBe(true)
+    })
+
+    it('keeps it when the reopen fails', async () => {
+      const made = await kept(() => Promise.resolve(refused('workspace 8 has no closed agents')))
+      await made.closing.reopen(8, 'b1')
+      expect([made.closing.closing(PANE), made.closing.closing(CHILD)]).toEqual([true, true])
+    })
+  })
+
   it.each<[string, () => Reopened, string]>([
     ['the reason cornercase gave', () => Promise.resolve(refused('workspace 7 has no closed agents')), 'workspace 7 has no closed agents'],
     ['that the agents may still reopen when no answer came', () => Promise.resolve(refused(LOST.message, LOST.code)), REOPEN_UNANSWERED],

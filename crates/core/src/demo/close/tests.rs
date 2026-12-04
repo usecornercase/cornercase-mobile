@@ -3,14 +3,17 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use tokio::time;
 
+use std::sync::Mutex;
+
 use super::{answer, reopened};
+use crate::board::places;
 use crate::cli::close::{self, AgentClosing};
 use crate::cli::mark;
 use crate::cli::messages::{self, Page};
 use crate::cli::status::{Pane, Tab};
 use crate::cli::surface::Size;
 use crate::demo::chat::DONE;
-use crate::demo::dispatch::Answer;
+use crate::demo::dispatch::{Answer, answered};
 use crate::demo::surface::Surface;
 use crate::demo::tests::{entered, status};
 use crate::demo::world::World;
@@ -286,6 +289,81 @@ mod a_reopen {
         let again = reopening_in(&mut world, 2, "demo");
 
         assert_eq!((&again["status"], &again["error"]), (&json!(1), &json!("Error: workspace 2 has no closed agents")));
+    }
+
+    fn workspace_of(world: &World, tab: u64) -> Option<u64> {
+        places(&world.session).find(|place| place.tab.id == tab).map(|place| place.workspace.id)
+    }
+
+    fn status_of(world: &World, pane: u64) -> (Option<String>, Option<String>) {
+        let place = places(&world.session).find(|place| place.pane.id == pane).expect("the pane is back");
+        (place.pane.status.clone(), place.tab.status.clone())
+    }
+
+    #[test]
+    fn gives_each_workspace_back_only_its_own_tabs() {
+        let mut world = World::default();
+        closing_in(&mut world, ROOT, &[], &[]);
+        closing_in(&mut world, FINISHED, &[], &[]);
+
+        let reopened = reopening_in(&mut world, 15, "demo");
+
+        assert_eq!(reopened["status"], json!(0));
+        assert_eq!(workspace_of(&world, 16), Some(15));
+        assert_eq!([3, 5, 7].map(|tab| workspace_of(&world, tab)), [None; 3]);
+        assert_eq!((world.kept_agents(2), world.kept_agents(15)), (3, 0));
+    }
+
+    #[test]
+    fn fails_for_a_workspace_that_keeps_nothing() {
+        let mut world = World::default();
+        closing_in(&mut world, ROOT, &[], &[]);
+
+        let refused = reopening_in(&mut world, 99, "demo");
+
+        assert_eq!(
+            (&refused["status"], &refused["error"]),
+            (&json!(1), &json!("Error: workspace 99 has no closed agents"))
+        );
+        assert_eq!(world.kept_agents(2), 3);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn brings_back_a_turn_it_cut_short_idle() {
+        let mut world = World::default();
+        world.worked(FINISHED, DONE);
+        assert_eq!(status_of(&world, FINISHED).0.as_deref(), Some("working"));
+        closing_in(&mut world, FINISHED, &[], &[]);
+
+        reopening_in(&mut world, 15, "demo");
+
+        let idle = Some("idle".to_owned());
+        assert_eq!(status_of(&world, FINISHED), (idle.clone(), idle));
+        assert_eq!(world.next_due(), None);
+    }
+
+    #[test]
+    fn brings_back_an_agent_with_no_turn_as_it_was() {
+        let mut world = World::default();
+        closing_in(&mut world, FINISHED, &[], &[]);
+        reopening_in(&mut world, 15, "demo");
+        assert_eq!(status_of(&world, FINISHED).0.as_deref(), Some("done"));
+    }
+
+    #[test]
+    fn is_answered_only_for_agents_reopen() {
+        let mut world = World::default();
+        closing_in(&mut world, ROOT, &[], &[]);
+        let world = Mutex::new(world);
+
+        let listed = answered(
+            &world,
+            &["agents", "list", "--workspace", "2", "--boot", "demo", "--json"].map(str::to_owned),
+            None,
+        );
+
+        assert_eq!(replied(listed)["status"], json!(2));
+        assert_eq!(world.lock().expect("the world").kept_agents(2), 3);
     }
 
     #[test]

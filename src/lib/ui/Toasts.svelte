@@ -6,10 +6,14 @@
   let {
     items,
     ondismiss,
+    onhold,
+    onrelease,
     below = 0,
   }: {
     items: Shown[]
     ondismiss: (id: number) => void
+    onhold: (id: number) => void
+    onrelease: (id: number) => void
     below?: number
   } = $props()
 
@@ -21,7 +25,13 @@
 
 <div class="toasts" style:--below="{below}px" aria-live="polite">
   {#each items as toast (toast.id)}
-    <div class="toast {toast.level}" in:dropIn out:fadeOut>
+    <div
+      class="toast {toast.level}"
+      onfocusin={toast.action ? () => onhold(toast.id) : undefined}
+      onfocusout={toast.action ? () => onrelease(toast.id) : undefined}
+      in:dropIn
+      out:fadeOut
+    >
       <Glass>
         <div class="row">
           <button class="body" type="button" onclick={() => ondismiss(toast.id)} ontouchstart={() => {}}>
@@ -96,6 +106,14 @@
     font: inherit;
     font-size: 15px;
     font-weight: 600;
+  }
+
+  .action:active {
+    background: var(--hover);
+  }
+
+  :global(html.pointing) .action:hover:not(:active) {
+    background: var(--hover);
   }
 
   .bar {

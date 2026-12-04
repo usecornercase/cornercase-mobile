@@ -538,7 +538,7 @@ describe('Closing an agent from the board', () => {
     const source = flat(rowSource)
     expect(source).toContain("{#if gesture === 'swipe' && closable}")
     expect(source).toContain("tabindex={open ? undefined : -1} aria-hidden={open ? undefined : 'true'} onclick={() => onclose(row, root)}")
-    expect(source).toContain('background: var(--brand); color: var(--glass);')
+    expect(source).toContain('background: var(--brand); color: var(--on-brand);')
     expect(source).toContain('clip-path: inset(0 0 0 calc(100% - var(--reveal)));')
   })
 
