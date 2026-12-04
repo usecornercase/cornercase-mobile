@@ -365,6 +365,15 @@ mod over_ipc {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn turns_the_fit_of_the_terminal_it_shows() {
+        let Opened { studio, mut claims, .. } = Opened::with_tabs(&[3]).await;
+        let ipc = Ipc::new(studio.state);
+        assert_eq!(ipc.invoke("terminal_fit", json!({ "tab": 3, "fit": true })), Ok(Value::Null));
+        settle().await;
+        assert_eq!(claims.try_recv().ok(), Some(CLAIMED.join(" ")));
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn cuts_the_surface_it_showed_when_closing() {
         let studio = Studio::new();
         let state = studio.reloaded();

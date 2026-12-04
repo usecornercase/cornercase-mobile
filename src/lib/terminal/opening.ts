@@ -66,7 +66,14 @@ export class Opening {
     if (this.#left) {
       await this.#calls.close()
     } else if (result.status === 'error') {
+      this.#forget(key)
       this.#calls.failed(result.error)
+    }
+  }
+
+  #forget(key: string) {
+    if (key === this.#wanted) {
+      this.#wanted = ''
     }
   }
 }

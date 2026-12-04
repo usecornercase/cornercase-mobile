@@ -220,6 +220,40 @@ describe('Opening', () => {
     expect(made.failed.mock.calls).toEqual([['not_connected'], ['not_connected']])
   })
 
+  it('opens again with the new fit, rather than turning it, after an open that failed', async () => {
+    const made = calls(() => Promise.resolve({ status: 'error', error: 'not_connected' }))
+    const opening = new Opening(Promise.resolve(), made)
+    opening.open({ cols: 80, rows: 24 }, false)
+    await settled()
+    made.open.mockResolvedValue(OK)
+    opening.open({ cols: 80, rows: 24 }, true)
+    await settled()
+    expect(made.open.mock.calls).toEqual([
+      [{ cols: 80, rows: 24 }, false],
+      [{ cols: 80, rows: 24 }, true],
+    ])
+    expect(made.fit).not.toHaveBeenCalled()
+  })
+
+  it('keeps the size asked while an earlier open fails', async () => {
+    const answer = gate<Opened>()
+    const made = calls(() => answer.promise)
+    const opening = new Opening(Promise.resolve(), made)
+    opening.open({ cols: 80, rows: 24 }, false)
+    await settled()
+    opening.open({ cols: 40, rows: 60 }, false)
+    made.open.mockResolvedValue(OK)
+    answer.open({ status: 'error', error: 'not_connected' })
+    await settled()
+    opening.open({ cols: 40, rows: 60 }, true)
+    await settled()
+    expect(made.open.mock.calls).toEqual([
+      [{ cols: 80, rows: 24 }, false],
+      [{ cols: 40, rows: 60 }, false],
+    ])
+    expect(made.fit.mock.calls).toEqual([[true]])
+  })
+
   it('tells a call that threw and goes on', async () => {
     const made = calls(() => Promise.reject(new Error('gone')))
     const opening = new Opening(Promise.resolve(), made)

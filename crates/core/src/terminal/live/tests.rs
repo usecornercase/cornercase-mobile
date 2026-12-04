@@ -536,6 +536,15 @@ mod a_terminal {
         }
 
         #[tokio::test(start_paused = true)]
+        async fn tells_once_and_lets_go_once_when_the_machine_s_next_line_still_says_taken_back() {
+            let views = vec![vec![claimed(), Said::After(5), taken_back(), taken_back(), viewed(3, false, false)]];
+            let host = fitting(views, vec![vec![drawn()]]).also(&LET_GO, answered(0));
+            let mut watched = OnScreen::fitted_for_a_minute(host).await;
+            assert_eq!(watched.seen(), [(0, "replaced"), (5, "taken back")]);
+            assert_eq!(watched.surfaces(), joined(&[&CLAIM, &ON_THE_VIEW, &LET_GO]));
+        }
+
+        #[tokio::test(start_paused = true)]
         async fn opens_a_view_without_a_claim_when_letting_go_of_a_tab_taken_back_fails() {
             let views = vec![vec![claimed(), Said::After(5), taken_back()]];
             let host = fitting(views, vec![vec![drawn()]]).also(&LET_GO, answered(1));
@@ -604,7 +613,8 @@ mod a_terminal {
             let views = vec![vec![Said::After(5), refused()], granted().concat()];
             let host = Host { sessions, ..fitting(views, vec![vec![drawn()]]) };
             let mut watched = OnScreen::fitted_for_a_minute(host).await;
-            assert!(!watched.seen().contains(&(5, "refused")));
+            let seen = watched.seen();
+            assert!(seen.iter().all(|(at, _)| *at != 5), "{seen:?}");
         }
 
         fn stale() -> Said {

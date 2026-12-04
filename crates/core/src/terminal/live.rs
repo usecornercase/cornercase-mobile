@@ -216,7 +216,8 @@ impl Watched {
                 told.said(on.shown.update(grid, &changes).map(Screen::Update));
             }
             Heard::Warned(error) => told.failed(error),
-            Heard::TakenBack => return self.taken_back(on, told).await,
+            Heard::TakenBack if on.claiming => return self.taken_back(on, told).await,
+            Heard::TakenBack => {}
             Heard::Over(over) => return Some(self.over(on, over, store, told).await),
         }
         None
