@@ -58,7 +58,7 @@ const replying = (answer: AgentClosing | CommandError) =>
   Promise.resolve('code' in answer ? refused(answer.message, answer.code) : ok(answer))
 
 const closer = (
-  check: () => Reply = () => replying(CHECKED),
+  check: (pane: number) => Reply = () => replying(CHECKED),
   close: () => Reply = () => replying(CLOSED),
   reopen: () => Reopened = () => Promise.resolve(ok(null)),
 ) => {
@@ -461,6 +461,27 @@ describe('CloseAgent, reopening', () => {
       const made = await kept()
       await made.closing.reopen(workspace, boot)
       expect(made.closing.closing(PANE)).toBe(true)
+    })
+
+    it('keeps the Closing… of a close still on its way, and ends it once its rows go', async () => {
+      const LATER = 30
+      const held = gate<Awaited<Reply>>()
+      const made = await kept()
+      const alone = (pane: number) => plan({ pane, tabs: [pane + 1], stops: [ref(pane)] })
+      made.calls.closeAgentCheck.mockImplementation((pane: number) => replying(alone(pane)))
+      made.calls.closeAgent.mockImplementation(() => held.promise)
+      await made.closing.ask(row(LATER, 'idle'), 'board')
+      const later = made.closing.confirm(LATER, 'Later')
+      await vi.waitFor(() => expect(made.calls.closeAgent).toHaveBeenCalledTimes(2))
+
+      await made.closing.reopen(8, 'b1')
+
+      expect([made.closing.closing(PANE), made.closing.closing(LATER)]).toEqual([false, true])
+      expect(made.closing.offered(row(LATER, 'idle'))).toBe(false)
+      held.open(ok(plan({ ...alone(LATER), closed: true })))
+      await later
+      made.closing.seen([row(PANE, 'working'), row(CHILD, 'working')])
+      expect(made.onclosed.mock.calls).toEqual([[[LATER]]])
     })
 
     it('keeps it when the reopen fails', async () => {

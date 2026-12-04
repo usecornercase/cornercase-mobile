@@ -16,7 +16,7 @@ export type CloseCalls = Pick<typeof commands, 'closeAgentCheck' | 'closeAgent' 
 export type Closing =
   | { kind: 'checking' }
   | { kind: 'confirming'; plan: AgentClosing }
-  | { kind: 'closing'; panes: number[]; plan: AgentClosing; label: string }
+  | { kind: 'closing'; panes: number[]; plan: AgentClosing; label: string; answered: boolean }
 
 export type Progress = 'checking' | 'closing' | null
 
@@ -172,7 +172,8 @@ export class CloseAgent {
       return
     }
     const { boot, ticket, plan } = entry
-    await this.#close({ kind: 'closing', panes: [pane, ...othersOf(plan)], plan, label, boot, ticket }, pane)
+    const panes = [pane, ...othersOf(plan)]
+    await this.#close({ kind: 'closing', panes, plan, label, answered: false, boot, ticket }, pane)
   }
 
   async reopen(workspace: number, boot: string) {
@@ -200,6 +201,7 @@ export class CloseAgent {
       return
     }
     if (answer.ok) {
+      this.#states.set(pane, { ...entry, answered: true })
       this.#settle()
     } else if (answer.code === 'unanswered') {
       this.#clock.after(UNANSWERED_WAIT_MS, () => this.#lost(pane, entry.ticket))
@@ -231,7 +233,7 @@ export class CloseAgent {
 
   #reopened(workspace: number, boot: string) {
     for (const [pane, entry] of this.#states) {
-      if (entry.kind === 'closing' && entry.plan.workspace === workspace && entry.boot === boot) {
+      if (entry.kind === 'closing' && entry.answered && entry.plan.workspace === workspace && entry.boot === boot) {
         this.#states.delete(pane)
       }
     }
