@@ -9,7 +9,7 @@ use tokio::sync::mpsc;
 use tokio::time;
 
 use super::*;
-use crate::cli::paste_file::{self, Pasted};
+use crate::cli::paste_file::{self, Pasted, Unpasted};
 use crate::cli::{keys, mark, send};
 use crate::demo::DemoTransport;
 use crate::queue::{Outcome, Queue};
@@ -67,7 +67,7 @@ fn keys_one() -> Vec<String> {
 }
 
 fn sent() -> (Vec<String>, Option<Stdin>) {
-    (send::args(4), Some(Stdin::Text("Use the sandbox keys".to_owned())))
+    (send::args(4, &[]), Some(Stdin::Text("Use the sandbox keys".to_owned())))
 }
 
 mod the_requests {
@@ -75,7 +75,7 @@ mod the_requests {
 
     #[rstest]
     #[case::a_message(sent())]
-    #[case::a_forced_message((send::forced_args(4), Some(Stdin::Text("Go on".to_owned()))))]
+    #[case::a_message_after_its_pastes((send::args(4, &[1, 2]), Some(Stdin::Text("Go on".to_owned()))))]
     #[case::a_key((keys_one(), None))]
     #[case::a_seen_mark((mark::seen_args(17), None))]
     #[tokio::test(start_paused = true)]
@@ -141,5 +141,33 @@ mod an_image {
         let pasted: Pasted = serde_json::from_str(&printed).expect("a pasted image");
         assert_eq!((pasted.pane, pasted.bytes), (4, 1024));
         assert!(pasted.path.starts_with("/Users/demo/") && pasted.path.ends_with("/receipt.jpg"), "{}", pasted.path);
+    }
+
+    async fn pasted(started: &Started, name: &str) -> Pasted {
+        let outcome = started.queue.ask(paste_file::args(4, name), Some(Stdin::Bytes(vec![7; 16]))).await;
+        let Ok(Outcome::Done(printed)) = outcome else { panic!("the image is pasted: {outcome:?}") };
+        serde_json::from_str(&printed).expect("a pasted image")
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn gets_a_new_paste_id_each_time() {
+        let started = started();
+
+        let first = pasted(&started, "one.jpg").await;
+        let second = pasted(&started, "two.jpg").await;
+
+        assert!(first.paste > 0 && second.paste > first.paste, "{} then {}", first.paste, second.paste);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn is_always_taken_back() {
+        let started = started();
+        let pasted = pasted(&started, "receipt.jpg").await;
+
+        let outcome = started.queue.ask(paste_file::undo_args(4, &pasted.path), None).await;
+
+        let Ok(Outcome::Done(printed)) = outcome else { panic!("the paste is taken back: {outcome:?}") };
+        let unpasted: Unpasted = serde_json::from_str(&printed).expect("an undo");
+        assert_eq!(unpasted, Unpasted { pane: 4, path: pasted.path, removed: true, why: None });
     }
 }

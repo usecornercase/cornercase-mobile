@@ -51,6 +51,7 @@ macro_rules! app_commands {
             chat::mark_seen,
             chat::attach::attach::<Wry>,
             chat::attach::paste_attached,
+            chat::attach::unpaste,
             chat::attach::discard,
             chat::question::question_open::<Wry>,
             chat::question::question_close,

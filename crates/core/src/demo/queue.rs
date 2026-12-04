@@ -1,4 +1,4 @@
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 
 use futures_util::StreamExt;
 use futures_util::stream::BoxStream;
@@ -35,11 +35,18 @@ pub(super) async fn input(stdin: BoxStream<'static, Stdin>, out: OutSink) -> Res
     answer_lines(stdin, out, |_| json!({ "events": 1 }).to_string()).await
 }
 
-pub(super) async fn pasted(argv: &[String], stdin: BoxStream<'static, Stdin>) -> Answer {
+pub(super) async fn pasted(world: &Mutex<World>, argv: &[String], stdin: BoxStream<'static, Stdin>) -> Answer {
     let bytes = stdin.fold(0, async |bytes, read| bytes + length(&read)).await;
+    let paste = world.lock().unwrap_or_else(PoisonError::into_inner).pasted();
     let pane = dispatch::pane(argv).unwrap_or_default();
     let name = argv.iter().find_map(|word| word.strip_prefix("--name=")).unwrap_or(UNNAMED);
-    Answer::printed(json!({ "pane": pane, "path": format!("{PASTED}/{name}"), "bytes": bytes }).to_string())
+    let path = format!("{PASTED}/{name}");
+    Answer::printed(json!({ "pane": pane, "path": path, "bytes": bytes, "paste": paste }).to_string())
+}
+
+pub(super) fn pasted_back(argv: &[String], pane: u64) -> Answer {
+    let path = dispatch::operands(argv).next().unwrap_or_default();
+    Answer::printed(json!({ "pane": pane, "path": path, "removed": true, "why": null }).to_string())
 }
 
 async fn answer_lines(

@@ -132,6 +132,7 @@ mod anything_else {
     #[case::input_that_does_not_speak_json(&["input", "--follow"])]
     #[case::requests_that_do_not_follow(&["requests"])]
     #[case::a_paste_that_does_not_speak_json(&["paste-file"])]
+    #[case::an_undo_that_does_not_speak_json(&["paste-file", "--undo", "--pane", "4", "--", "/tmp/shot.png"])]
     #[case::events_that_do_not_speak_json(&["events"])]
     #[case::a_close_without_the_agent(&["close", "--pane", "4", "--boot", "demo", "--json"])]
     #[case::messages_without_json(&["read", "--messages", "--pane", "4"])]

@@ -22,11 +22,12 @@ export const commands = {
 	demoLeave: () => typedError<null, CommandError>(__TAURI_INVOKE("demo_leave")),
 	identityFingerprint: () => typedError<string, CommandError>(__TAURI_INVOKE("identity_fingerprint")),
 	messages: (pane: number, asked: Page) => typedError<Messages_Serialize, CommandError>(__TAURI_INVOKE("messages", { pane, asked })),
-	send: (pane: number, text: string, force: boolean) => typedError<null, CommandError>(__TAURI_INVOKE("send", { pane, text, force })),
+	send: (pane: number, text: string, afterPaste: number[]) => typedError<null, CommandError>(__TAURI_INVOKE("send", { pane, text, afterPaste })),
 	keys: (pane: number, keys: string[]) => typedError<null, CommandError>(__TAURI_INVOKE("keys", { pane, keys })),
 	markSeen: (pane: number) => typedError<null, CommandError>(__TAURI_INVOKE("mark_seen", { pane })),
 	attach: (pane: number) => typedError<AttachedImage_Serialize | null, CommandError>(__TAURI_INVOKE("attach", { pane })),
 	pasteAttached: (pane: number, id: number) => typedError<Pasted_Serialize, CommandError>(__TAURI_INVOKE("paste_attached", { pane, id })),
+	unpaste: (pane: number, path: string) => typedError<Unpasted_Serialize, CommandError>(__TAURI_INVOKE("unpaste", { pane, path })),
 	discard: (ids: number[]) => __TAURI_INVOKE<void>("discard", { ids }),
 	questionOpen: (tab: number, pane: number) => typedError<null, CommandError>(__TAURI_INVOKE("question_open", { tab, pane })),
 	questionClose: (tab: number, pane: number) => __TAURI_INVOKE<void>("question_close", { tab, pane }),
@@ -957,12 +958,14 @@ export type Pasted_Deserialize = {
 	pane?: number,
 	path?: string,
 	bytes?: number,
+	paste?: number,
 };
 
 export type Pasted_Serialize = {
 	pane: number,
 	path: string,
 	bytes: number,
+	paste: number,
 };
 
 export type Patch = Patch_Serialize | Patch_Deserialize;
@@ -1268,6 +1271,12 @@ export type Status_Deserialize = "modified" | "added" | "deleted" | "renamed" | 
 
 export type Status_Serialize = "modified" | "added" | "deleted" | "renamed" | "untracked" | "other";
 
+export type Stays = Stays_Serialize | Stays_Deserialize;
+
+export type Stays_Deserialize = "unknown" | "not-draft" | "typed" | "not-last" | "not-alone" | "not-shown" | string;
+
+export type Stays_Serialize = "unknown" | "not-draft" | "typed" | "not-last" | "not-alone" | "not-shown" | "other";
+
 export type Style = Style_Serialize | Style_Deserialize;
 
 export type Style_Deserialize = {
@@ -1373,6 +1382,22 @@ export type UnderlineKind = UnderlineKind_Serialize | UnderlineKind_Deserialize;
 export type UnderlineKind_Deserialize = "double" | "curly" | "dotted" | "dashed" | string;
 
 export type UnderlineKind_Serialize = "double" | "curly" | "dotted" | "dashed" | "other";
+
+export type Unpasted = Unpasted_Serialize | Unpasted_Deserialize;
+
+export type Unpasted_Deserialize = {
+	pane?: number,
+	path?: string,
+	removed?: boolean,
+	why?: Stays_Deserialize | null,
+};
+
+export type Unpasted_Serialize = {
+	pane: number,
+	path: string,
+	removed: boolean,
+	why: Stays_Serialize | null,
+};
 
 export type ViewedFile = ViewedFile_Serialize | ViewedFile_Deserialize;
 

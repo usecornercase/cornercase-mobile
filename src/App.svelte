@@ -63,7 +63,12 @@
   let shift = $state<Shift>(RESTING)
   const router = new Router(routeFor(idle, 0))
   const toasts = new Toasts()
-  const images: Images = { attach: commands.attach, paste: commands.pasteAttached, discard: commands.discard }
+  const images: Images = {
+    attach: commands.attach,
+    paste: commands.pasteAttached,
+    unpaste: commands.unpaste,
+    discard: commands.discard,
+  }
   const asker: Asker = {
     open: commands.questionOpen,
     close: commands.questionClose,

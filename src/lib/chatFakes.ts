@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { AttachImage, Discard, Images, PasteAttached } from './attach.svelte'
+import type { AttachImage, Discard, Images, PasteAttached, Unpaste } from './attach.svelte'
 import type {
   AgentRow_Serialize as AgentRow,
   CommandError,
@@ -100,7 +100,12 @@ export const image = (id: number) => ({ id, name: 'IMG_0042.jpg', bytes: 48213, 
 
 export const attachedOk: AttachImage = () => Promise.resolve(ok(image(1)))
 
-export const pastedOk: PasteAttached = (pane) => Promise.resolve(ok({ pane, path: PASTED_PATH, bytes: 48213 }))
+export const pasteOf = (id: number) => id + 100
+
+export const pastedOk: PasteAttached = (pane, id) =>
+  Promise.resolve(ok({ pane, path: PASTED_PATH, bytes: 48213, paste: pasteOf(id) }))
+
+export const unpastedOk: Unpaste = (pane, path) => Promise.resolve(ok({ pane, path, removed: true, why: null }))
 
 export const discardedOk: Discard = () => Promise.resolve()
 
@@ -176,6 +181,7 @@ export type Calls = {
   markSeen?: MarkSeen
   attachImage?: AttachImage
   pasteAttached?: PasteAttached
+  unpaste?: Unpaste
   discard?: Discard
   haptics?: HapticsApi
   clock?: Clock
@@ -183,9 +189,15 @@ export type Calls = {
   history?: History
 }
 
-const imagesOf = ({ attachImage = attachedOk, pasteAttached = pastedOk, discard = discardedOk }: Calls): Images => ({
+const imagesOf = ({
+  attachImage = attachedOk,
+  pasteAttached = pastedOk,
+  unpaste = unpastedOk,
+  discard = discardedOk,
+}: Calls): Images => ({
   attach: attachImage,
   paste: pasteAttached,
+  unpaste,
   discard,
 })
 

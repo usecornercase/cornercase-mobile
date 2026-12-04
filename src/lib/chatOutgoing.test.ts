@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { AttachImage, PasteAttached } from './attach.svelte'
-import type { Messages_Serialize as Messages } from './bindings'
-import { staysOnTheMachine, type Chat, type SendText } from './chat.svelte'
+import type { Messages_Serialize as Messages, Stays_Serialize as Stays } from './bindings'
+import { staysOnTheMachine, stillOnTheMachine, type Unpaste } from './attach.svelte'
+import type { Chat, SendText } from './chat.svelte'
 import {
   MACHINE,
   PANE,
@@ -15,6 +16,8 @@ import {
   pressedOk,
   attachedOk,
   pastedOk,
+  PASTED_PATH,
+  unpastedOk,
   discardedOk,
   image,
   fakeClock,
@@ -93,7 +96,7 @@ describe('Chat, what you sent', () => {
     await chat.send()
     answer.open(ok(null))
     await sent
-    expect(sendText.mock.calls).toEqual([[PANE, 'first', false]])
+    expect(sendText.mock.calls).toEqual([[PANE, 'first', []]])
     expect([chat.draft, chat.outgoing?.text, chat.canSend]).toEqual(['second', 'first', true])
   })
 
@@ -107,7 +110,7 @@ describe('Chat, what you sent', () => {
 
 type Pasted = Awaited<ReturnType<PasteAttached>>
 
-const PASTE = ok({ pane: PANE, path: '/tmp/IMG_0042.jpg', bytes: 48213 })
+const PASTE = ok({ pane: PANE, path: PASTED_PATH, bytes: 48213, paste: 101 })
 
 const twoImages = (): AttachImage => {
   let last = 0
@@ -122,7 +125,7 @@ const holdingTwo = async (calls: Calls) => {
 }
 
 describe('Chat, the images kept on the phone', () => {
-  it('pastes each one in the order attached, then forces the text past them', async () => {
+  it('pastes each one in the order attached, then sends the text after their pastes', async () => {
     const calls: unknown[][] = []
     const pasteAttached = vi.fn<PasteAttached>((pane, id) => (calls.push(['paste', pane, id]), pastedOk(pane, id)))
     const sendText = vi.fn<SendText>((...args) => (calls.push(['send', ...args]), sentOk(...args)))
@@ -132,7 +135,7 @@ describe('Chat, the images kept on the phone', () => {
     expect(calls).toEqual([
       ['paste', PANE, 1],
       ['paste', PANE, 2],
-      ['send', PANE, 'what is wrong here?', true],
+      ['send', PANE, 'what is wrong here?', [101, 102]],
     ])
     expect([chat.outgoing?.state, chat.outgoing?.chips.length, chat.attachments.chips]).toEqual(['sent', 2, []])
   })
@@ -158,13 +161,15 @@ describe('Chat, the images kept on the phone', () => {
     await chat.attach()
     await chat.send()
     expect(pasteAttached.mock.calls).toEqual([[PANE, 1]])
-    expect(sendText.mock.calls).toEqual([[PANE, '', true]])
+    expect(sendText.mock.calls).toEqual([[PANE, '', [101]]])
   })
 
   it('pastes nothing for text alone', async () => {
     const pasteAttached = vi.fn(pastedOk)
-    const chat = await failedWith(sentOk, 'go on', { pasteAttached })
+    const sendText = vi.fn(sentOk)
+    const chat = await failedWith(sendText, 'go on', { pasteAttached })
     expect([chat.outgoing?.state, pasteAttached.mock.calls]).toEqual(['sent', []])
+    expect(sendText.mock.calls).toEqual([[PANE, 'go on', []]])
   })
 
   it('sends no text once a paste fails, and says why', async () => {
@@ -192,6 +197,11 @@ const halfWay = async (calls: Calls = {}) => {
   return { chat, pasteAttached, sendText }
 }
 
+const keptAs =
+  (why: Stays): Unpaste =>
+  (pane, path) =>
+    Promise.resolve(ok({ pane, path, removed: false, why }))
+
 const pastedMarks = (chat: Chat) => chat.attachments.chips.map((chip) => [chip.id, chip.pasted])
 
 describe('Chat, a send that fails half-way through its images', () => {
@@ -200,12 +210,12 @@ describe('Chat, a send that fails half-way through its images', () => {
     expect(sendText).not.toHaveBeenCalled()
     expect([chat.outgoing?.state, chat.outgoing?.reason]).toEqual(['failed', 'pane 12 is busy'])
     expect(pastedMarks(chat)).toEqual([
-      [1, true],
-      [2, false],
+      [1, { paste: 101, path: PASTED_PATH }],
+      [2, null],
     ])
   })
 
-  it('pastes only the image missing on Retry, then forces the text past both', async () => {
+  it('pastes only the image missing on Retry, then names both pastes', async () => {
     const { chat, pasteAttached, sendText } = await halfWay()
     await chat.retry()
     expect(pasteAttached.mock.calls).toEqual([
@@ -213,7 +223,7 @@ describe('Chat, a send that fails half-way through its images', () => {
       [PANE, 2],
       [PANE, 2],
     ])
-    expect(sendText.mock.calls).toEqual([[PANE, 'look', true]])
+    expect(sendText.mock.calls).toEqual([[PANE, 'look', [101, 102]]])
     expect([chat.outgoing?.state, chat.attachments.chips]).toEqual(['sent', []])
   })
 
@@ -222,13 +232,26 @@ describe('Chat, a send that fails half-way through its images', () => {
     chat.edit()
     expect([chat.draft, chat.outgoing]).toEqual(['look', null])
     expect(pastedMarks(chat)).toEqual([
-      [1, true],
-      [2, false],
+      [1, { paste: 101, path: PASTED_PATH }],
+      [2, null],
     ])
   })
 })
 
 describe('Chat, removing an image', () => {
+  it('asks one undo for a cross tapped twice, and rests Send and Retry until it answers', async () => {
+    const undone = gate<Awaited<ReturnType<Unpaste>>>()
+    const unpaste = vi.fn<Unpaste>(() => undone.promise)
+    const { chat } = await halfWay({ unpaste })
+    const removing = chat.remove(1)
+    expect(await chat.remove(1)).toBeNull()
+    expect(unpaste).toHaveBeenCalledTimes(1)
+    expect([chat.canSend, chat.canRetry]).toEqual([false, false])
+    undone.open(ok({ pane: PANE, path: PASTED_PATH, removed: true, why: null }))
+    expect(await removing).toBeNull()
+    expect([chat.canSend, chat.canRetry, chat.attachments.chips.map((chip) => chip.id)]).toEqual([true, true, [2]])
+  })
+
   it('forgets one not pasted yet, with nothing to tell', async () => {
     const discard = vi.fn(discardedOk)
     const chat = await holdingTwo({ discard })
@@ -242,20 +265,51 @@ describe('Chat, removing an image', () => {
     expect(await chat.remove(1)).toEqual({ level: 'error', message: 'IPC is gone' })
   })
 
-  it("tells one already pasted stays in the agent's input, and forces the next send past it", async () => {
+  it('takes back one already pasted, with nothing to tell, and names its paste no more', async () => {
+    const unpaste = vi.fn(unpastedOk)
     const discard = vi.fn(discardedOk)
-    const { chat, sendText } = await halfWay({ discard })
-    expect(await chat.remove(1)).toEqual({ level: 'info', message: staysOnTheMachine('codex') })
-    expect(staysOnTheMachine('codex')).toBe("The image stays in codex's input on the machine")
+    const { chat, sendText } = await halfWay({ unpaste, discard })
+    expect(await chat.remove(1)).toBeNull()
+    expect(unpaste.mock.calls).toEqual([[PANE, PASTED_PATH]])
     expect(discard).not.toHaveBeenCalled()
-    await chat.remove(2)
+    expect(chat.attachments.chips.map((chip) => chip.id)).toEqual([2])
     await chat.retry()
-    chat.draft = 'and now?'
-    await chat.send()
-    expect(sendText.mock.calls).toEqual([
-      [PANE, 'look', true],
-      [PANE, 'and now?', false],
-    ])
+    expect(sendText.mock.calls).toEqual([[PANE, 'look', [102]]])
+  })
+
+  it.each(['not-last', 'not-shown'] as const)(
+    'keeps the chip of one cornercase kept as %s, and says it is still there',
+    async (why) => {
+      const { chat } = await halfWay({ unpaste: keptAs(why) })
+      expect(await chat.remove(1)).toEqual({ level: 'info', message: stillOnTheMachine('codex', why) })
+      expect(chat.attachments.chips.map((chip) => chip.id)).toEqual([1, 2])
+    },
+  )
+
+  it.each(['typed', 'unknown', 'not-draft', 'not-alone', 'other'] as const)(
+    "drops the chip of one cornercase kept as %s, says it stays in the agent's input, and names it until a send goes",
+    async (why) => {
+      const { chat, sendText } = await halfWay({ unpaste: keptAs(why) })
+      expect(await chat.remove(1)).toEqual({ level: 'info', message: staysOnTheMachine('codex', why) })
+      expect(chat.attachments.chips.map((chip) => chip.id)).toEqual([2])
+      await chat.remove(2)
+      await chat.retry()
+      chat.draft = 'and now?'
+      await chat.send()
+      expect(sendText.mock.calls).toEqual([
+        [PANE, 'look', [101]],
+        [PANE, 'and now?', []],
+      ])
+    },
+  )
+
+  it.each<[string, Unpaste, string]>([
+    ['refused', () => Promise.resolve(refused('pane 12 is busy')), 'pane 12 is busy'],
+    ['rejected', () => Promise.reject(new Error('IPC is gone')), 'IPC is gone'],
+  ])('keeps the chip when the undo is %s, and says why', async (_, unpaste, reason) => {
+    const { chat } = await halfWay({ unpaste })
+    expect(await chat.remove(1)).toEqual({ level: 'error', message: reason })
+    expect(chat.attachments.chips.map((chip) => chip.id)).toEqual([1, 2])
   })
 })
 
@@ -308,13 +362,13 @@ describe('Chat, Retry', () => {
     expect(chat.canRetry).toBe(true)
     await chat.retry()
     expect(sendText.mock.calls).toEqual([
-      [PANE, 'fix thread.ts', false],
-      [PANE, 'fix thread.ts', false],
+      [PANE, 'fix thread.ts', []],
+      [PANE, 'fix thread.ts', []],
     ])
     expect(chat.outgoing).toEqual({ text: 'fix thread.ts', chips: [], state: 'sent', reason: null })
   })
 
-  it('forces the text past the images still in the input, and drops them once sent', async () => {
+  it('names the pastes of the images still in the input, and drops them once sent', async () => {
     const sendText = sentOnce(refused('nothing was sent', 'not_sent'))
     const chat = await opened(sendText)
     await chat.attach()
@@ -322,8 +376,8 @@ describe('Chat, Retry', () => {
     await chat.send()
     await chat.retry()
     expect(sendText.mock.calls).toEqual([
-      [PANE, 'what is wrong here?', true],
-      [PANE, 'what is wrong here?', true],
+      [PANE, 'what is wrong here?', [101]],
+      [PANE, 'what is wrong here?', [101]],
     ])
     expect([chat.outgoing?.state, chat.outgoing?.chips.length, chat.attachments.chips]).toEqual(['sent', 1, []])
   })

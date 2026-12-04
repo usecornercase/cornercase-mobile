@@ -5,7 +5,7 @@ import type {
   Page as Asked,
   Toast,
 } from './bindings'
-import { Attachments, type Chip, type Images } from './attach.svelte'
+import { Attachments, canRetry, type Chip, type Images, type Placed, toldOf } from './attach.svelte'
 import { tap, type HapticsApi } from './haptics'
 import {
   applied,
@@ -34,8 +34,6 @@ export type Clock = { after: (ms: number, then: () => void) => () => void; now: 
 export const INTERRUPT_WINDOW_MS = 3000
 
 export const TAB_HOLD_MS = 1500
-
-export const staysOnTheMachine = (agent: string) => `The image stays in ${agent}'s input on the machine`
 
 export const timers: Clock = {
   after: (ms, then) => {
@@ -150,7 +148,7 @@ export class Chat {
   #again = false
   #starting = false
   #heard: string | null | undefined = undefined
-  #leftOnTheMachine = false
+  #leftPastes: number[] = []
   #keysByWaiting = false
 
   constructor(
@@ -209,7 +207,8 @@ export class Chat {
   }
 
   #free() {
-    return !this.sending && !this.attachments.attaching && this.row !== null && !this.asking
+    const attachments = this.attachments
+    return !this.sending && !attachments.attaching && attachments.untaking && this.row !== null && !this.asking
   }
 
   get canPress() {
@@ -422,7 +421,7 @@ export class Chat {
       return
     }
     if (failed === null) {
-      this.#leftOnTheMachine = false
+      this.#leftPastes = []
       this.lastNews = this.#clock.now()
       this.outgoing = { ...bubble, state: 'sent' }
       void this.refresh()
@@ -433,14 +432,14 @@ export class Chat {
   }
 
   async #handOver(text: string, chips: Chip[]): Promise<string | null> {
-    for (const chip of chips.filter((chip) => !chip.pasted)) {
+    for (const chip of chips.filter((chip) => chip.pasted === null)) {
       const failed = await this.attachments.paste(chip)
       if (failed !== null || this.gone) {
         return failed
       }
     }
-    const forced = chips.length > 0 || this.#leftOnTheMachine
-    return deliver(() => this.#sendText(this.pane, text, forced))
+    const afterPaste = [...this.#leftPastes, ...chips.flatMap((chip) => (chip.pasted === null ? [] : [chip.pasted.paste]))]
+    return deliver(() => this.#sendText(this.pane, text, afterPaste))
   }
 
   async attach(): Promise<string | null> {
@@ -455,13 +454,24 @@ export class Chat {
   }
 
   async remove(id: number): Promise<Toast | null> {
-    const pasted = this.attachments.chips.some((chip) => chip.id === id && chip.pasted)
-    const failed = await this.attachments.remove(id)
-    if (failed !== null) {
-      return { level: 'error', message: failed }
+    if (this.attachments.takingBack.includes(id)) {
+      return null
     }
-    this.#leftOnTheMachine ||= pasted
-    return pasted ? { level: 'info', message: staysOnTheMachine(this.row?.agent ?? 'the agent') } : null
+    const placed = this.attachments.chips.find((chip) => chip.id === id)?.pasted ?? null
+    if (placed !== null) {
+      return this.#takeBack(id, placed)
+    }
+    const failed = await this.attachments.remove(id)
+    return failed === null ? null : { level: 'error', message: failed }
+  }
+
+  async #takeBack(id: number, placed: Placed): Promise<Toast | null> {
+    const taken = await this.attachments.takeBack(id, placed)
+    if (taken.kind === 'kept' && !canRetry(taken.why)) {
+      this.attachments.drop(id)
+      this.#leftPastes = [...this.#leftPastes, placed.paste]
+    }
+    return toldOf(taken, this.row?.agent ?? 'the agent')
   }
 
   #rowIn(agents: AgentRow[] | null) {

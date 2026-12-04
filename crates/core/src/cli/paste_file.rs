@@ -21,6 +21,33 @@ pub struct Pasted {
     pub path: String,
     #[cfg_attr(feature = "specta", specta(type = u32))]
     pub bytes: u64,
+    #[cfg_attr(feature = "specta", specta(type = u32))]
+    pub paste: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "kebab-case")]
+pub enum Stays {
+    Unknown,
+    NotDraft,
+    Typed,
+    NotLast,
+    NotAlone,
+    NotShown,
+    #[serde(other)]
+    Other,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(default)]
+pub struct Unpasted {
+    #[cfg_attr(feature = "specta", specta(type = u32))]
+    pub pane: u64,
+    pub path: String,
+    pub removed: bool,
+    pub why: Option<Stays>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -67,6 +94,10 @@ impl Kind {
 
 pub fn args(pane: u64, name: &str) -> Vec<String> {
     ["paste-file", "--pane", &pane.to_string(), &format!("--name={name}"), "--json", "-"].map(str::to_owned).into()
+}
+
+pub fn undo_args(pane: u64, path: &str) -> Vec<String> {
+    ["paste-file", "--undo", "--pane", &pane.to_string(), "--json", "--", path].map(str::to_owned).into()
 }
 
 pub fn checked(bytes: Vec<u8>) -> Result<Vec<u8>, Error> {

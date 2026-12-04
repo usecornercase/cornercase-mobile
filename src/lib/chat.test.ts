@@ -118,7 +118,7 @@ describe('Chat, its field', () => {
     const chat = ready(sendText)
     chat.draft = '- not a flag\n'
     await chat.send()
-    expect(sendText.mock.calls).toEqual([[PANE, '- not a flag\n', false]])
+    expect(sendText.mock.calls).toEqual([[PANE, '- not a flag\n', []]])
     expect([chat.draft, chat.sending]).toEqual(['', false])
   })
 
@@ -162,7 +162,7 @@ describe('Chat, its attachments', () => {
     expect(await chat.attach()).toBeNull()
     expect(attachImage.mock.calls).toEqual([[PANE]])
     expect(chat.attachments.chips).toEqual([
-      { id: 1, name: 'IMG_0042.jpg', size: '47 KiB', thumbnail: THUMBNAIL, pasted: false },
+      { id: 1, name: 'IMG_0042.jpg', size: '47 KiB', thumbnail: THUMBNAIL, pasted: null },
     ])
   })
 
@@ -183,12 +183,12 @@ describe('Chat, its attachments', () => {
     expect(attachImage).not.toHaveBeenCalled()
   })
 
-  it('forces the text past the pasted image, and drops the chip once sent', async () => {
+  it('sends the text after the pasted image, and drops the chip once sent', async () => {
     const sendText = vi.fn(sentOk)
     const chat = await attached(sendText)
     chat.draft = 'what is wrong here?'
     await chat.send()
-    expect(sendText.mock.calls).toEqual([[PANE, 'what is wrong here?', true]])
+    expect(sendText.mock.calls).toEqual([[PANE, 'what is wrong here?', [101]]])
     expect([chat.draft, chat.attachments.chips]).toEqual(['', []])
   })
 
@@ -197,7 +197,7 @@ describe('Chat, its attachments', () => {
     const chat = await attached(sendText)
     expect(chat.canSend).toBe(true)
     await chat.send()
-    expect(sendText.mock.calls).toEqual([[PANE, '', true]])
+    expect(sendText.mock.calls).toEqual([[PANE, '', [101]]])
   })
 
   it('gives the chip back when the send fails', async () => {
@@ -269,7 +269,7 @@ describe('Chat, while an image is being attached', () => {
     await attached()
     expect(chat.canSend).toBe(true)
     await chat.send()
-    expect(sendText.mock.calls).toEqual([[PANE, 'and these?', true]])
+    expect(sendText.mock.calls).toEqual([[PANE, 'and these?', [101, 101]]])
     expect(chat.attachments.chips).toEqual([])
   })
 

@@ -1,4 +1,4 @@
-Cornercase remote controls the cornercase app running on the user's computer (Linux or macOS), so a real session needs a computer with cornercase 0.14.7 or later that the phone can reach, on the same network or through Tailscale. There is no account and no sign-in.
+Cornercase remote controls the cornercase app running on the user's computer (Linux or macOS), so a real session needs a computer with cornercase 0.14.10 or later that the phone can reach, on the same network or through Tailscale. There is no account and no sign-in.
 
 To try the app without such a computer:
 1. Open the app. Under the card on the first screen, tap the Try a demo link.

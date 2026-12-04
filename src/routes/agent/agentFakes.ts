@@ -42,14 +42,15 @@ export const unmarked: MarkSeen = () => new Promise(() => {})
 export const unattached: Images = {
   attach: () => new Promise(() => {}),
   paste: () => new Promise(() => {}),
+  unpaste: (pane, path) => Promise.resolve({ status: 'ok', data: { pane, path, removed: false, why: 'typed' } }),
   discard: () => Promise.resolve(),
 }
 
 export const unasked = fakeAsker().asker
 
 export const CHIPS: Chip[] = [
-  { id: 1, name: 'IMG_0042.jpg', size: '47 KiB', thumbnail: null, pasted: false },
-  { id: 2, name: 'pasted.png', size: '900 B', thumbnail: null, pasted: false },
+  { id: 1, name: 'IMG_0042.jpg', size: '47 KiB', thumbnail: null, pasted: null },
+  { id: 2, name: 'pasted.png', size: '900 B', thumbnail: null, pasted: null },
 ]
 
 export const still = { impactFeedback: () => Promise.resolve({ status: 'ok' as const, data: null }) }

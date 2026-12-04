@@ -142,7 +142,7 @@ mod missing {
     }
 
     #[test]
-    fn cornercase_0_13_78_lacks_tls_the_pending_question_the_messages_and_the_unclaimed_view() {
+    fn cornercase_0_13_78_lacks_tls_the_pending_question_the_messages_the_unclaimed_view_and_the_pastes() {
         let descriptor: Descriptor = BEFORE_TLS.parse().expect("the contract of 0.13.78");
         let lacking = missing(&descriptor);
         let expected = [
@@ -154,6 +154,8 @@ mod missing {
             one("last-message-events", Kind::Feature, None),
             one("view-no-claim", Kind::Feature, None),
             one("mark-seen", Kind::Feature, None),
+            one("paste-then-send", Kind::Feature, None),
+            one("paste-undo", Kind::Feature, None),
         ];
         assert_eq!(lacking, expected);
         let since: Vec<Option<&str>> = lacking.iter().map(Missing::since).collect();
@@ -166,12 +168,14 @@ mod missing {
             Some("0.14.6"),
             Some("0.14.3"),
             Some("0.14.3"),
+            Some("0.14.9"),
+            Some("0.14.10"),
         ];
         assert_eq!(since, versions);
     }
 
     #[test]
-    fn cornercase_0_13_19_lacks_the_cli_and_its_routes_tls_the_pending_question_the_messages_and_the_unclaimed_view() {
+    fn cornercase_0_13_19_lacks_the_cli_and_its_routes_tls_the_pending_question_the_messages_the_view_and_the_pastes() {
         let descriptor: Descriptor = BEFORE_THE_CLI.parse().expect("the contract of 0.13.19");
         let lacking = missing(&descriptor);
         let expected = [
@@ -185,6 +189,8 @@ mod missing {
             one("last-message-events", Kind::Feature, None),
             one("view-no-claim", Kind::Feature, None),
             one("mark-seen", Kind::Feature, None),
+            one("paste-then-send", Kind::Feature, None),
+            one("paste-undo", Kind::Feature, None),
         ];
         assert_eq!(lacking, expected);
         let since: Vec<Option<&str>> = lacking.iter().map(Missing::since).collect();
@@ -199,6 +205,8 @@ mod missing {
             Some("0.14.6"),
             Some("0.14.3"),
             Some("0.14.3"),
+            Some("0.14.9"),
+            Some("0.14.10"),
         ];
         assert_eq!(since, versions);
     }
@@ -287,6 +295,8 @@ mod missing {
     #[case::last_message_events("last-message-events")]
     #[case::view_no_claim("view-no-claim")]
     #[case::mark_seen("mark-seen")]
+    #[case::paste_then_send("paste-then-send")]
+    #[case::paste_undo("paste-undo")]
     fn reports_a_feature_the_server_lacks(#[case] name: &str) {
         let descriptor = real_but(|value| without(value, "features", name));
         assert_eq!(missing(&descriptor), [one(name, Kind::Feature, None)]);
@@ -362,6 +372,15 @@ mod minimum_version {
         let lacking: Vec<_> =
             watching.missing(&descriptor).iter().map(|missing| (missing.name.clone(), missing.since())).collect();
         assert_eq!(lacking, named(&[("view-no-claim", Some("0.14.3")), ("mark-seen", Some("0.14.3"))]));
+    }
+
+    #[test]
+    fn names_the_version_that_brought_the_send_after_a_paste_and_its_undo() {
+        let pasting = Required { operations: &[], features: &["paste-then-send", "paste-undo"], streams: &[] };
+        let descriptor = Descriptor::from_value(json!({ "contract": 1 })).expect("a descriptor");
+        let lacking: Vec<_> =
+            pasting.missing(&descriptor).iter().map(|missing| (missing.name.clone(), missing.since())).collect();
+        assert_eq!(lacking, named(&[("paste-then-send", Some("0.14.9")), ("paste-undo", Some("0.14.10"))]));
     }
 
     #[test]
