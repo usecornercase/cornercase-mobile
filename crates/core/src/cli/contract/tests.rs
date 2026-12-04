@@ -142,7 +142,7 @@ mod missing {
     }
 
     #[test]
-    fn cornercase_0_13_78_lacks_tls_the_pending_question_and_the_messages() {
+    fn cornercase_0_13_78_lacks_tls_the_pending_question_the_messages_and_the_unclaimed_view() {
         let descriptor: Descriptor = BEFORE_TLS.parse().expect("the contract of 0.13.78");
         let lacking = missing(&descriptor);
         let expected = [
@@ -152,15 +152,26 @@ mod missing {
             one("pending-question", Kind::Feature, None),
             one("read-messages", Kind::Feature, None),
             one("last-message-events", Kind::Feature, None),
+            one("view-no-claim", Kind::Feature, None),
+            one("mark-seen", Kind::Feature, None),
         ];
         assert_eq!(lacking, expected);
         let since: Vec<Option<&str>> = lacking.iter().map(Missing::since).collect();
-        let versions = [Some("0.14.5"), Some("0.14.2"), Some("0.14.7"), Some("0.14.2"), Some("0.14.5"), Some("0.14.6")];
+        let versions = [
+            Some("0.14.5"),
+            Some("0.14.2"),
+            Some("0.14.7"),
+            Some("0.14.2"),
+            Some("0.14.5"),
+            Some("0.14.6"),
+            Some("0.14.3"),
+            Some("0.14.3"),
+        ];
         assert_eq!(since, versions);
     }
 
     #[test]
-    fn cornercase_0_13_19_lacks_the_cli_and_its_routes_tls_the_pending_question_and_the_messages() {
+    fn cornercase_0_13_19_lacks_the_cli_and_its_routes_tls_the_pending_question_the_messages_and_the_unclaimed_view() {
         let descriptor: Descriptor = BEFORE_THE_CLI.parse().expect("the contract of 0.13.19");
         let lacking = missing(&descriptor);
         let expected = [
@@ -172,6 +183,8 @@ mod missing {
             one("pending-question", Kind::Feature, None),
             one("read-messages", Kind::Feature, None),
             one("last-message-events", Kind::Feature, None),
+            one("view-no-claim", Kind::Feature, None),
+            one("mark-seen", Kind::Feature, None),
         ];
         assert_eq!(lacking, expected);
         let since: Vec<Option<&str>> = lacking.iter().map(Missing::since).collect();
@@ -184,6 +197,8 @@ mod missing {
             Some("0.14.2"),
             Some("0.14.5"),
             Some("0.14.6"),
+            Some("0.14.3"),
+            Some("0.14.3"),
         ];
         assert_eq!(since, versions);
     }
@@ -223,7 +238,7 @@ mod missing {
     }
 
     #[test]
-    fn reports_a_server_that_cannot_mark_a_pane_as_reviewed() {
+    fn reports_a_server_that_cannot_mark_a_pane() {
         let descriptor = real_but(|value| without(value, "operations", "mark"));
         assert_eq!(missing(&descriptor), [one("mark", Kind::Operation, None)]);
     }
@@ -270,6 +285,8 @@ mod missing {
     #[case::pending_question("pending-question")]
     #[case::read_messages("read-messages")]
     #[case::last_message_events("last-message-events")]
+    #[case::view_no_claim("view-no-claim")]
+    #[case::mark_seen("mark-seen")]
     fn reports_a_feature_the_server_lacks(#[case] name: &str) {
         let descriptor = real_but(|value| without(value, "features", name));
         assert_eq!(missing(&descriptor), [one(name, Kind::Feature, None)]);
@@ -336,6 +353,15 @@ mod minimum_version {
         });
         let expected = named(&[("app-routes", Some("0.13.78")), ("cli-endpoint", Some("0.13.78"))]);
         assert_eq!(versions(&descriptor), expected);
+    }
+
+    #[test]
+    fn names_the_version_that_brought_the_unclaimed_view_and_the_seen_mark() {
+        let watching = Required { operations: &[], features: &["view-no-claim", "mark-seen"], streams: &[] };
+        let descriptor = Descriptor::from_value(json!({ "contract": 1 })).expect("a descriptor");
+        let lacking: Vec<_> =
+            watching.missing(&descriptor).iter().map(|missing| (missing.name.clone(), missing.since())).collect();
+        assert_eq!(lacking, named(&[("view-no-claim", Some("0.14.3")), ("mark-seen", Some("0.14.3"))]));
     }
 
     #[test]

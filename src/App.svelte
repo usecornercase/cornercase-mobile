@@ -88,7 +88,7 @@
           commands.messages,
           commands.send,
           commands.keys,
-          commands.markReviewed,
+          commands.markSeen,
           images,
           haptics,
           timers,

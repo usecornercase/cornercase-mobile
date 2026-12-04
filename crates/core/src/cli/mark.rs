@@ -1,5 +1,5 @@
-pub fn reviewed_args(pane: u64) -> Vec<String> {
-    ["mark", "--pane", &pane.to_string(), "--reviewed"].map(str::to_owned).into()
+pub fn seen_args(pane: u64) -> Vec<String> {
+    ["mark", "--pane", &pane.to_string(), "--seen"].map(str::to_owned).into()
 }
 
 #[cfg(test)]

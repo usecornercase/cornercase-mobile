@@ -137,7 +137,7 @@ mod a_reply {
     }
 }
 
-mod a_review {
+mod a_seen_mark {
     use super::*;
 
     const FINISHED: u64 = 17;
@@ -148,7 +148,7 @@ mod a_review {
         let queue = store.queue().expect("the demo has a queue");
         let before = read(&store, FINISHED).await;
 
-        queue.ask(mark::reviewed_args(FINISHED), None).await.expect("the demo marks the agent reviewed");
+        queue.ask(mark::seen_args(FINISHED), None).await.expect("the demo marks the agent seen");
         time::sleep(Duration::from_secs(1)).await;
         let after = read(&store, FINISHED).await;
 

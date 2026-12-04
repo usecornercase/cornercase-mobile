@@ -16,6 +16,7 @@ use cornercase_core::network::Network;
 use cornercase_core::secrets::Secrets;
 use cornercase_core::store::Store;
 use tauri::async_runtime::JoinHandle;
+use tokio::sync::watch;
 use tokio::time::Instant;
 
 use crate::commands::error::CommandError;
@@ -59,6 +60,7 @@ pub(crate) struct Active {
     driver: JoinHandle<()>,
     forwarder: JoinHandle<()>,
     terminal: Slot,
+    fit: Option<watch::Sender<bool>>,
     changes: Slot,
     search: Slot,
     question: Slot<(u64, u64)>,
@@ -209,6 +211,7 @@ impl Active {
             driver,
             forwarder,
             terminal: Slot::default(),
+            fit: None,
             changes: Slot::default(),
             search: Slot::default(),
             question: Slot::default(),
@@ -227,12 +230,22 @@ impl Active {
         self.machine == DEMO
     }
 
-    pub(crate) fn show(&mut self, tab: u64, terminal: JoinHandle<()>) {
+    pub(crate) fn show(&mut self, tab: u64, fit: watch::Sender<bool>, terminal: JoinHandle<()>) {
         self.terminal.fill(tab, terminal);
+        self.fit = Some(fit);
     }
 
     pub(crate) fn hide(&mut self, tab: u64) {
+        if self.terminal.holds(&tab) {
+            self.fit = None;
+        }
         self.terminal.empty(&tab);
+    }
+
+    pub(crate) fn fit(&self, tab: u64, on: bool) {
+        if let Some(fit) = self.fit.as_ref().filter(|_| self.terminal.holds(&tab)) {
+            fit.send_replace(on);
+        }
     }
 
     pub(crate) fn follow(&mut self, workspace: u64, changes: JoinHandle<()>) {
@@ -274,9 +287,13 @@ impl<K: PartialEq> Slot<K> {
     }
 
     fn empty(&mut self, key: &K) {
-        if self.0.as_ref().is_some_and(|(held, _)| held == key) {
+        if self.holds(key) {
             self.stop();
         }
+    }
+
+    fn holds(&self, key: &K) -> bool {
+        self.0.as_ref().is_some_and(|(held, _)| held == key)
     }
 }
 

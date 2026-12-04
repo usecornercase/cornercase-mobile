@@ -13,7 +13,8 @@ const ASK_ONE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../crates/core/tests/fixtures/control/surface/v1/question/ask_one.json"
 ));
-const SURFACE: [&str; 8] = ["surface", "--tab", "942", "--cols", "80", "--rows", "24", "--patches"];
+const VIEW: [&str; 8] = ["view", "--tab", "942", "--cols", "80", "--rows", "24", "--no-claim"];
+const SURFACE: [&str; 4] = ["surface", "--view", "43", "--patches"];
 const ASKING: Asking = Asking { tab: 942, pane: 941, size: SIZE };
 
 fn question(label: &str) -> Asked {
@@ -50,20 +51,35 @@ fn with_tab(tab: u64) -> String {
         .to_string()
 }
 
+fn unclaimed(tab: u64) -> String {
+    let mut line: Value = serde_json::from_str(&with_tab(tab)).expect("a session");
+    line["view"] = json!({ "id": 43, "projection": 1, "active": true, "cols": 80, "rows": 24,
+        "shown": { "tab": tab }, "controls": false, "claims": false });
+    line.to_string()
+}
+
+fn asked_on_the_view() -> String {
+    let mut frame: Value = serde_json::from_str(ASK_ONE).expect("the question fixture");
+    (frame["view"], frame["tab"], frame["projection"]) = (43.into(), 942.into(), 1.into());
+    frame.to_string()
+}
+
 struct Watched {
     studio: Studio,
+    views: Streams,
     surfaces: Streams,
     recorder: Recorder,
 }
 
 impl Watched {
     async fn in_tab(tab: u64) -> Self {
-        let surfaces = Streams::default();
-        let studio = connected_to(surfaces.on(serving(&[with_tab(tab)]), &SURFACE, &[ASK_ONE.trim_end()]));
+        let (views, surfaces) = (Streams::default(), Streams::default());
+        let fake = views.on(serving(&[with_tab(tab)]), &VIEW, &[&unclaimed(tab)]);
+        let studio = connected_to(surfaces.on(fake, &SURFACE, &[&asked_on_the_view()]));
         let recorder = Recorder::default();
         open(&studio.state, recorder.clone(), spawned, ASKING).expect("the question opens");
         settle().await;
-        Self { studio, surfaces, recorder }
+        Self { studio, views, surfaces, recorder }
     }
 }
 
@@ -112,7 +128,7 @@ mod opening {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn reads_the_question_of_the_pane_with_its_options_from_a_passive_surface() {
+    async fn reads_the_question_of_the_pane_with_its_options_from_a_view_that_claims_nothing() {
         let asked = Watched::in_tab(942).await;
         let told = asked.recorder.questions();
         let [changed] = &told[..] else { panic!("one question: {told:?}") };
@@ -121,7 +137,7 @@ mod opening {
         let card = changed.card.as_ref().expect("the card of the question");
         let chosen: Vec<_> = card.options.iter().map(|option| (option.label.as_str(), option.selected)).collect();
         assert_eq!(chosen[..2], [("Red", true), ("Green", false)]);
-        assert_eq!(asked.surfaces.running(), 1);
+        assert_eq!((asked.views.running(), asked.surfaces.running()), (1, 1));
         assert_eq!(asked.recorder.toasts(), []);
     }
 
@@ -130,7 +146,7 @@ mod opening {
         let asked = Watched::in_tab(4).await;
         let closed: Vec<_> = asked.recorder.questions().iter().map(|it| (it.closed, it.rows.len())).collect();
         assert_eq!(closed, [(true, 0)]);
-        assert_eq!(asked.surfaces.running(), 0);
+        assert_eq!((asked.views.running(), asked.surfaces.running()), (0, 0));
     }
 }
 
@@ -140,11 +156,11 @@ mod closing {
     use super::*;
 
     #[tokio::test(start_paused = true)]
-    async fn cuts_the_surface_of_its_tab() {
+    async fn cuts_the_view_and_surface_of_its_tab() {
         let asked = Watched::in_tab(942).await;
         close(&asked.studio.state, 942, 941);
         settle().await;
-        assert_eq!(asked.surfaces.running(), 0);
+        assert_eq!((asked.views.running(), asked.surfaces.running()), (0, 0));
     }
 
     #[rstest]

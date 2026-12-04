@@ -80,10 +80,18 @@ describe('Fit', () => {
     expect([shown(fit), asked(fit)]).toEqual([{ on: true, visible: false }, [['pause']]])
   })
 
-  it('keeps the tab as it is open while the page is hidden with the fit off', () => {
+  it('pauses while the page is hidden with the fit off too', () => {
     const { page, fit } = watched()
     fit.toggle()
     page.turn('hidden')
+    expect([shown(fit), asked(fit)]).toEqual([{ on: false, visible: false }, [['pause']]])
+  })
+
+  it('asks for the tab as it is again when the page is visible again with the fit off', () => {
+    const { page, fit } = watched()
+    fit.toggle()
+    page.turn('hidden')
+    page.turn('visible')
     expect(asked(fit)).toEqual([['open', SIZE, false]])
   })
 

@@ -1,15 +1,19 @@
+use std::future;
+use std::pin::{Pin, pin};
 use std::sync::Arc;
 use std::time::Duration;
 
+use futures_util::future::{Either, select};
+use tokio::sync::watch;
 use tokio::time::{self, Instant};
 
-use super::fit::{Claim, Fitted, follow_fitted};
+use super::fit::{Heard, Over, Watching};
 use super::grid::{Applied, Changes, Grid};
 use super::shown::{Shown, Update};
 use crate::cli::status::Snapshot;
-use crate::cli::surface::{Frame, Size, on_tab};
+use crate::cli::surface::{Frame, Size};
 use crate::error::Error;
-use crate::follow::{self, After, Lines, Notice, Opened, Reached, Told, Visit};
+use crate::follow::{self, After, Ended, Lines, Notice, Reached, Told, Visit};
 use crate::queue::Queue;
 use crate::store::Store;
 use crate::transport::{Transport, json_error};
@@ -21,17 +25,14 @@ const LEAVING: Duration = Duration::from_secs(5);
 pub type Step = follow::Step<Changes>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Source {
-    Tab { tab: u64, size: Size },
-    View { view: u64, tab: u64 },
+pub(crate) struct Source {
+    pub(crate) view: u64,
+    pub(crate) tab: u64,
 }
 
 impl Source {
     fn shows(self, frame: &Frame) -> bool {
-        match self {
-            Self::Tab { .. } => true,
-            Self::View { view, tab } => frame.view == Some(view) && frame.tab == tab,
-        }
+        frame.view == Some(self.view) && frame.tab == self.tab
     }
 }
 
@@ -133,52 +134,36 @@ pub struct Terminal {
     pub tab: u64,
     pub pane: Option<u64>,
     pub size: Size,
-    pub fit: bool,
 }
 
 impl Terminal {
-    pub async fn run(self, store: Store, sink: impl FnMut(Screen) + Send) {
-        follow::revisit(&store, |session| holds(session, self.tab), self, sink).await;
-    }
-
-    fn showing(self, reached: Reached) -> Showing {
-        let source = Source::Tab { tab: self.tab, size: self.size };
-        Showing { live: Live::open(reached.transport, reached.queue, source), shown: Shown::new(self.pane) }
-    }
-
-    async fn fitted<S: FnMut(Screen) + Send>(
-        self,
-        store: &Store,
-        reached: Reached,
-        told: &mut Told<Screen, S>,
-    ) -> bool {
-        let used = reached.transport.clone();
-        let claim = Claim::open(used.clone(), self.tab, self.size);
-        let mut shown = Shown::new(self.pane);
-        let paint = |grid: &Grid, changes: Result<Changes, Error>| match changes {
-            Ok(changes) => told.said(shown.update(grid, &changes).map(Screen::Update)),
-            Err(error) => told.failed(error),
-        };
-        let moved_on = follow::moved_on(store, &used);
-        let unfitted = match follow_fitted(claim, reached.transport, reached.queue, moved_on, paint).await {
-            Fitted::TakenBack => Unfitted::TakenBack,
-            Fitted::Refused(error) if follow::still_on(store, &used) => Unfitted::Refused(error),
-            Fitted::Ended(ended) => {
-                told.ended(ended, follow::still_on(store, &used));
-                return true;
-            }
-            Fitted::MovedAway => {
-                left(store, self.tab).await;
-                return true;
-            }
-            Fitted::Refused(_) | Fitted::MovedOn => return true,
-        };
-        told.say(Screen::Fit(unfitted));
-        false
+    pub async fn run(self, store: Store, fit: watch::Receiver<bool>, sink: impl FnMut(Screen) + Send) {
+        let wanted = *fit.borrow();
+        let watched = Watched { terminal: self, fit, wanted };
+        follow::revisit(&store, |session| holds(session, self.tab), watched, sink).await;
     }
 }
 
-impl Visit for Terminal {
+struct Watched {
+    terminal: Terminal,
+    fit: watch::Receiver<bool>,
+    wanted: bool,
+}
+
+struct OnView {
+    watching: Watching,
+    shown: Shown,
+    claiming: bool,
+    used: Arc<dyn Transport>,
+}
+
+enum Event {
+    Heard(Heard),
+    Fit,
+    MovedOn,
+}
+
+impl Visit for Watched {
     type Said = Screen;
 
     async fn visit<S: FnMut(Screen) + Send>(
@@ -187,28 +172,109 @@ impl Visit for Terminal {
         reached: Reached,
         told: &mut Told<Screen, S>,
     ) -> After {
-        if !self.fit {
-            let used = reached.transport.clone();
-            follow::follow(store, &used, self.showing(reached), told).await;
-        } else if !self.fitted(store, reached, told).await {
-            self.fit = false;
-            return After::AtOnce;
+        let Terminal { tab, pane, size } = self.terminal;
+        let used = reached.transport.clone();
+        let mut moved_on = pin!(follow::moved_on(store, &used));
+        let watching = Watching::open(reached.transport, reached.queue, tab, size, self.wanted);
+        let mut on = OnView { watching, shown: Shown::new(pane), claiming: self.wanted, used: used.clone() };
+        loop {
+            let after = match next(&mut on.watching, &mut self.fit, moved_on.as_mut()).await {
+                Event::Heard(heard) => self.heard(&mut on, heard, store, told).await,
+                Event::Fit => self.refit(&mut on, told).await,
+                Event::MovedOn => Some(After::Settling),
+            };
+            if let Some(after) = after {
+                return after;
+            }
+        }
+    }
+}
+
+async fn next(
+    watching: &mut Watching,
+    fit: &mut watch::Receiver<bool>,
+    moved_on: Pin<&mut impl Future<Output = ()>>,
+) -> Event {
+    match select(select(pin!(watching.next()), pin!(changed(fit))), moved_on).await {
+        Either::Left((Either::Left((heard, _)), _)) => Event::Heard(heard),
+        Either::Left((Either::Right(((), _)), _)) => Event::Fit,
+        Either::Right(((), _)) => Event::MovedOn,
+    }
+}
+
+impl Watched {
+    async fn heard<S: FnMut(Screen)>(
+        &mut self,
+        on: &mut OnView,
+        heard: Heard,
+        store: &Store,
+        told: &mut Told<Screen, S>,
+    ) -> Option<After> {
+        match heard {
+            Heard::Changed(changes) => {
+                let grid = on.watching.grid()?;
+                told.said(on.shown.update(grid, &changes).map(Screen::Update));
+            }
+            Heard::Warned(error) => told.failed(error),
+            Heard::TakenBack => return self.taken_back(on, told).await,
+            Heard::Over(over) => return Some(self.over(on, over, store, told).await),
+        }
+        None
+    }
+
+    async fn taken_back<S: FnMut(Screen)>(&mut self, on: &mut OnView, told: &mut Told<Screen, S>) -> Option<After> {
+        let let_go = on.watching.claim(false).await;
+        self.wanted = false;
+        told.say(Screen::Fit(Unfitted::TakenBack));
+        if let Some(Ok(())) = let_go {
+            on.claiming = false;
+            return None;
+        }
+        Some(After::AtOnce)
+    }
+
+    async fn refit<S: FnMut(Screen)>(&mut self, on: &mut OnView, told: &mut Told<Screen, S>) -> Option<After> {
+        self.wanted = *self.fit.borrow_and_update();
+        if self.wanted == on.claiming {
+            return None;
+        }
+        match on.watching.claim(self.wanted).await {
+            Some(Ok(())) => on.claiming = self.wanted,
+            Some(Err(error)) if self.wanted => {
+                self.wanted = false;
+                told.say(Screen::Fit(Unfitted::Refused(error)));
+            }
+            Some(Err(_)) | None => return Some(After::AtOnce),
+        }
+        None
+    }
+
+    async fn over<S: FnMut(Screen)>(
+        &mut self,
+        on: &mut OnView,
+        over: Over,
+        store: &Store,
+        told: &mut Told<Screen, S>,
+    ) -> After {
+        let still_on = follow::still_on(store, &on.used);
+        match over {
+            Over::MovedAway => left(store, self.terminal.tab).await,
+            Over::Refused(error) if on.claiming && still_on => {
+                self.wanted = false;
+                told.say(Screen::Fit(Unfitted::Refused(error)));
+                return After::AtOnce;
+            }
+            Over::Refused(error) if !on.claiming => told.ended(Ended::Failed(error), still_on),
+            Over::Refused(_) => {}
+            Over::Ended(ended) => told.ended(ended, still_on),
         }
         After::Settling
     }
 }
 
-struct Showing {
-    live: Live,
-    shown: Shown,
-}
-
-impl Opened for Showing {
-    type Said = Screen;
-
-    async fn next(&mut self) -> follow::Step<Option<Screen>> {
-        let step = self.live.next().await;
-        step.map(|changes| self.shown.update(self.live.grid(), &changes).map(Screen::Update))
+async fn changed(fit: &mut watch::Receiver<bool>) {
+    if fit.changed().await.is_err() {
+        future::pending::<()>().await;
     }
 }
 
@@ -230,13 +296,7 @@ pub(crate) fn holds(session: &Snapshot, tab: u64) -> bool {
 }
 
 fn surface(source: Source) -> Vec<String> {
-    let mut argv = vec!["surface".to_owned()];
-    match source {
-        Source::Tab { tab, size } => argv.extend(on_tab(tab, size)),
-        Source::View { view, .. } => argv.extend(["--view".to_owned(), view.to_string()]),
-    }
-    argv.push("--patches".to_owned());
-    argv
+    ["surface", "--view", &source.view.to_string(), "--patches"].map(str::to_owned).into()
 }
 
 #[cfg(test)]

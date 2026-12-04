@@ -4,14 +4,14 @@ use tokio::time;
 
 use crate::cli::close::{self, AgentClosing};
 use crate::cli::mark;
-use crate::cli::surface::{self, Size};
+use crate::cli::surface::Size;
 use crate::demo::chat::DONE;
+use crate::demo::surface::Surface;
 use crate::demo::tests::{entered, status};
 use crate::demo::world::World;
 use crate::error::Error;
 use crate::queue::Outcome;
 use crate::store::Store;
-use crate::transport;
 
 const ROOT: u64 = 4;
 const SUBAGENTS: [u64; 2] = [6, 8];
@@ -86,15 +86,13 @@ mod a_close {
         assert!([ROOT].iter().chain(&SUBAGENTS).all(|pane| !left.contains(pane)), "{left:?}");
     }
 
-    #[tokio::test(start_paused = true)]
-    async fn leaves_no_tab_to_draw() {
-        let (store, _) = entered().await;
-        closed(&store, FINISHED).await;
-        let transport = store.transport().expect("the demo is connected");
-        let tab = surface::on_tab(16, Size { cols: 80, rows: 24 });
-        let argv: Vec<String> = ["surface".to_owned()].into_iter().chain(tab).chain(["--patches".to_owned()]).collect();
-        let drawn = transport::output(transport.as_ref(), argv).await.expect("the demo answers");
-        assert_eq!((drawn.code, drawn.stderr.as_str()), (1, "error: no tab 16"));
+    #[test]
+    fn leaves_no_tab_to_draw() {
+        let mut world = World::default();
+        let closing = world.closing(FINISHED).expect("the demo can close the agent");
+        world.closed(&closing.tabs);
+        let drawn = Surface::new(16, Size { cols: 80, rows: 24 }).fresh(&world);
+        assert_eq!(drawn, Err("error: no tab 16".to_owned()));
     }
 
     #[tokio::test(start_paused = true)]
@@ -112,7 +110,7 @@ mod a_close {
     }
 }
 
-mod a_review {
+mod a_seen_mark {
     use super::*;
 
     #[tokio::test(start_paused = true)]
@@ -120,17 +118,17 @@ mod a_review {
         let (store, _) = entered().await;
         let queue = store.queue().expect("the demo has a queue");
 
-        queue.ask(mark::reviewed_args(FINISHED), None).await.expect("the demo marks the agent reviewed");
+        queue.ask(mark::seen_args(FINISHED), None).await.expect("the demo marks the agent seen");
         time::sleep(Duration::from_secs(1)).await;
 
         assert_eq!(status(&store, FINISHED).as_deref(), Some("idle"));
     }
 
     #[tokio::test(start_paused = true)]
-    async fn is_not_reviewed_by_any_other_mark() {
+    async fn is_not_made_by_any_other_mark() {
         let (store, _) = entered().await;
         let queue = store.queue().expect("the demo has a queue");
-        let argv = ["mark", "--pane", "17", "--seen"].map(str::to_owned).to_vec();
+        let argv = ["mark", "--pane", "17"].map(str::to_owned).to_vec();
 
         queue.ask(argv, None).await.expect("the demo takes the mark");
         time::sleep(Duration::from_secs(1)).await;
@@ -143,7 +141,7 @@ mod a_review {
         let (store, _) = entered().await;
         let queue = store.queue().expect("the demo has a queue");
 
-        queue.ask(mark::reviewed_args(ROOT), None).await.expect("the demo marks the agent reviewed");
+        queue.ask(mark::seen_args(ROOT), None).await.expect("the demo marks the agent seen");
         time::sleep(Duration::from_secs(1)).await;
 
         assert_eq!(status(&store, ROOT).as_deref(), Some("working"));

@@ -7,7 +7,7 @@ use serde_json::json;
 
 use super::follow::{self, Followed};
 use super::world::World;
-use super::{changes, close, empty, files, queue, start};
+use super::{changes, close, empty, files, queue, start, terminal};
 use crate::cli::surface::Size;
 use crate::error::Error;
 use crate::transport::{Exit, Out, OutSink, Stdin, emit, only_stdout};
@@ -80,7 +80,7 @@ fn kind(argv: &[String]) -> Kind {
         Some("paste-file") if json => Kind::Pasted,
         Some("status") if follows && json => Kind::Followed(Followed::Status { app: flagged(argv, "--app") }),
         Some("events") if json => Kind::Followed(Followed::Events),
-        Some("view") => on_tab(argv).map_or(Kind::Answered, |(tab, size)| Kind::Followed(Followed::View { tab, size })),
+        Some("view") => viewed(argv),
         Some("surface") => surfaced(argv),
         Some("changes") if follows => listed(argv),
         _ => Kind::Answered,
@@ -104,11 +104,12 @@ fn answer(world: &mut World, argv: &[String], stdin: Option<&str>) -> Answer {
             world.pressed(pane, argv.last().map(String::as_str));
             Answer::printed(String::new())
         }
-        (Some("mark"), Some(pane)) if flagged(argv, "--reviewed") => {
-            world.reviewed(pane);
+        (Some("mark"), Some(pane)) if flagged(argv, "--seen") => {
+            world.seen(pane);
             Answer::printed(String::new())
         }
         (Some("mark"), Some(_)) => Answer::printed(String::new()),
+        (Some("view-set"), _) => terminal::claimed(world, argv),
         (Some("account"), _) => start::accounts(argv),
         (Some("start"), _) => start::answer(world, argv),
         (Some("close"), Some(pane)) => close::answer(world, pane, argv),
@@ -125,11 +126,13 @@ fn answer(world: &mut World, argv: &[String], stdin: Option<&str>) -> Answer {
     }
 }
 
+fn viewed(argv: &[String]) -> Kind {
+    let claims = !flagged(argv, "--no-claim");
+    on_tab(argv).map_or(Kind::Answered, |(tab, size)| Kind::Followed(Followed::View { tab, size, claims }))
+}
+
 fn surfaced(argv: &[String]) -> Kind {
-    if let Some(view) = number(argv, "--view") {
-        return Kind::Followed(Followed::Viewed { view });
-    }
-    on_tab(argv).map_or(Kind::Answered, |(tab, size)| Kind::Followed(Followed::Surface { tab, size }))
+    number(argv, "--view").map_or(Kind::Answered, |view| Kind::Followed(Followed::Viewed { view }))
 }
 
 fn listed(argv: &[String]) -> Kind {

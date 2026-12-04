@@ -24,6 +24,8 @@ const SINCE: &[(Kind, &str, &str)] = &[
     (Kind::Operation, "read-messages", "0.14.5"),
     (Kind::Feature, "read-messages", "0.14.5"),
     (Kind::Feature, "last-message-events", "0.14.6"),
+    (Kind::Feature, "view-no-claim", "0.14.3"),
+    (Kind::Feature, "mark-seen", "0.14.3"),
 ];
 
 pub const REQUIRED: Required = Required {
@@ -77,6 +79,8 @@ pub const REQUIRED: Required = Required {
         "pending-question",
         "read-messages",
         "last-message-events",
+        "view-no-claim",
+        "mark-seen",
     ],
     streams: &[("events", 1), ("watch", 1), ("app", 1), ("surface", 1), ("view", 1), ("changes", 1), ("files", 1)],
 };

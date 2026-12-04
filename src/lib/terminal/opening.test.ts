@@ -11,6 +11,7 @@ const OK: Opened = { status: 'ok' }
 
 const calls = (answer: () => Promise<Opened> = () => Promise.resolve(OK)) => ({
   open: vi.fn(answer),
+  fit: vi.fn<(fit: boolean) => Promise<void>>(() => Promise.resolve()),
   close: vi.fn(() => Promise.resolve()),
   failed: vi.fn(),
 })
@@ -80,7 +81,7 @@ describe('Opening', () => {
     expect(made.open.mock.calls).toEqual([[{ cols: 80, rows: 24 }, fit]])
   })
 
-  it('opens again when the fit is turned on and off with the same size', async () => {
+  it('turns the fit on and off for the same size without opening again', async () => {
     const made = calls()
     const opening = new Opening(Promise.resolve(), made)
     opening.open({ cols: 80, rows: 24 }, false)
@@ -89,22 +90,68 @@ describe('Opening', () => {
     await settled()
     opening.open({ cols: 80, rows: 24 }, false)
     await settled()
+    expect(made.open.mock.calls).toEqual([[{ cols: 80, rows: 24 }, false]])
+    expect(made.fit.mock.calls).toEqual([[true], [false]])
+  })
+
+  it('turns the fit only after the open on its way', async () => {
+    const answer = gate<Opened>()
+    const made = calls(() => answer.promise)
+    const opening = new Opening(Promise.resolve(), made)
+    opening.open({ cols: 80, rows: 24 }, false)
+    await settled()
+    opening.open({ cols: 80, rows: 24 }, true)
+    await settled()
+    expect(made.fit).not.toHaveBeenCalled()
+    answer.open(OK)
+    await settled()
+    expect(made.fit.mock.calls).toEqual([[true]])
+  })
+
+  it('tells a turn of the fit that threw and goes on', async () => {
+    const made = calls()
+    made.fit.mockRejectedValueOnce(new Error('gone'))
+    const opening = new Opening(Promise.resolve(), made)
+    opening.open({ cols: 80, rows: 24 }, false)
+    opening.open({ cols: 80, rows: 24 }, true)
+    await settled()
+    opening.open({ cols: 40, rows: 60 }, true)
+    await settled()
+    expect(made.failed.mock.calls).toEqual([[new Error('gone')]])
     expect(made.open.mock.calls).toEqual([
       [{ cols: 80, rows: 24 }, false],
+      [{ cols: 40, rows: 60 }, true],
+    ])
+  })
+
+  it('opens again after a pause with the fit it was last asked for', async () => {
+    const made = calls()
+    const opening = new Opening(Promise.resolve(), made)
+    opening.open({ cols: 80, rows: 24 }, true)
+    await settled()
+    opening.open({ cols: 80, rows: 24 }, false)
+    opening.pause()
+    await settled()
+    opening.open({ cols: 80, rows: 24 }, false)
+    await settled()
+    expect(made.open.mock.calls).toEqual([
       [{ cols: 80, rows: 24 }, true],
       [{ cols: 80, rows: 24 }, false],
     ])
+    expect(made.fit.mock.calls).toEqual([[false]])
   })
 
   it('opens the new size still fitted when the screen changes while fitted', async () => {
     const made = calls()
     const opening = new Opening(Promise.resolve(), made)
+    opening.open({ cols: 80, rows: 24 }, false)
+    await settled()
     opening.open({ cols: 80, rows: 24 }, true)
     await settled()
     opening.open({ cols: 40, rows: 60 }, true)
     await settled()
     expect(made.open.mock.calls).toEqual([
-      [{ cols: 80, rows: 24 }, true],
+      [{ cols: 80, rows: 24 }, false],
       [{ cols: 40, rows: 60 }, true],
     ])
   })

@@ -28,7 +28,7 @@ impl World {
         }
     }
 
-    pub(super) fn reviewed(&mut self, pane: u64) {
+    pub(super) fn seen(&mut self, pane: u64) {
         let done =
             places(&self.session).any(|place| place.pane.id == pane && place.pane.status.as_deref() == Some(DONE));
         if done {

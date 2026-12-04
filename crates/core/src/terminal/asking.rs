@@ -1,12 +1,13 @@
 use std::sync::Arc;
 
+use super::fit::{Heard, Over, Watching};
 use super::grid::{Grid, Line};
-use super::live::{Live, Source, holds};
+use super::live::holds;
 use super::question::{Card, Choice, card, cropped, options, recorded};
 use crate::cli::pending::{self, Pending};
 use crate::cli::surface::{Colours, Size};
 use crate::error::Error;
-use crate::follow::{self, Notice, Opened, Reached, Step};
+use crate::follow::{self, Ended, Notice, Opened, Reached, Step};
 use crate::store::Store;
 use crate::transport::Transport;
 
@@ -65,7 +66,7 @@ impl Asking {
     pub async fn run(self, store: Store, sink: impl FnMut(Asked) + Send) {
         let reading = |reached: Reached| Reading {
             transport: Arc::clone(&reached.transport),
-            live: Live::open(reached.transport, reached.queue, Source::Tab { tab: self.tab, size: self.size }),
+            watching: Watching::open(reached.transport, reached.queue, self.tab, self.size, false),
             pane: self.pane,
             pending: None,
             recalled: false,
@@ -77,7 +78,7 @@ impl Asking {
 
 struct Reading {
     transport: Arc<dyn Transport>,
-    live: Live,
+    watching: Watching,
     pane: u64,
     pending: Option<Pending>,
     recalled: bool,
@@ -93,7 +94,7 @@ impl Reading {
     }
 
     fn asked(&mut self) -> Option<Asked> {
-        let question = Question::of(self.pane, self.live.grid(), self.pending.as_ref());
+        let question = Question::of(self.pane, self.watching.grid()?, self.pending.as_ref());
         if self.last.as_ref() == Some(&question) {
             return None;
         }
@@ -107,11 +108,25 @@ impl Opened for Reading {
 
     async fn next(&mut self) -> Step<Option<Asked>> {
         self.recall().await;
-        let step = self.live.next().await;
-        if matches!(step, Step::Warned(_)) {
-            self.last = None;
+        loop {
+            match self.watching.next().await {
+                Heard::Changed(_) => return Step::Changed(self.asked()),
+                Heard::Warned(error) => {
+                    self.last = None;
+                    return Step::Warned(error);
+                }
+                Heard::TakenBack => {}
+                Heard::Over(over) => return Step::Ended(ended(over)),
+            }
         }
-        step.map(|_| self.asked())
+    }
+}
+
+fn ended(over: Over) -> Ended {
+    match over {
+        Over::MovedAway => Ended::Exited,
+        Over::Refused(error) => Ended::Failed(error),
+        Over::Ended(ended) => ended,
     }
 }
 

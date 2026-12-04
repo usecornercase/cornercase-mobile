@@ -1,20 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentRow_Serialize as AgentRow } from './bindings'
-import { whileShown, type MarkReviewed } from './chat.svelte'
+import { whileShown, type MarkSeen } from './chat.svelte'
 import { FakePage, MACHINE, PANE, fakeMarker, fresh, refused, row, settle } from './chatFakes'
 
 const OTHER_MACHINE = 2
 
 const NO_AGENT = 'there is no agent in pane 12'
 
-const opened = (status: string | null, answer?: () => ReturnType<MarkReviewed>) => {
+const opened = (status: string | null, answer?: () => ReturnType<MarkSeen>) => {
   const marker = fakeMarker(answer)
-  const chat = fresh({ markReviewed: marker.markReviewed })
+  const chat = fresh({ markSeen: marker.markSeen })
   chat.see(MACHINE, [row(3, 'done'), row(PANE, status)])
   return { chat, marked: marker.marked }
 }
 
-const watched = (status: string | null, answer?: () => ReturnType<MarkReviewed>) => {
+const watched = (status: string | null, answer?: () => ReturnType<MarkSeen>) => {
   const open = opened(status, answer)
   const stop = open.chat.watchDone()
   return { ...open, stop }
@@ -28,7 +28,7 @@ const arrived = (chat: ReturnType<typeof fresh>, since: string) => {
   chat.see(MACHINE, [{ ...row(PANE, 'done'), since }])
 }
 
-describe('Chat, marking a done agent reviewed while it is in view', () => {
+describe('Chat, marking a done agent seen while it is in view', () => {
   it('marks the pane once when its screen opens on a done row', () => {
     const { marked } = watched('done')
 
@@ -90,7 +90,7 @@ describe('Chat, marking a done agent reviewed while it is in view', () => {
 
   it('leaves alone a pane it has no row for yet', () => {
     const marker = fakeMarker()
-    const chat = fresh({ markReviewed: marker.markReviewed })
+    const chat = fresh({ markSeen: marker.markSeen })
     chat.see(MACHINE, null)
     chat.watchDone()
 
@@ -126,7 +126,7 @@ const paged = (visibility: DocumentVisibilityState, status: string) => {
   return { page, chat, marked }
 }
 
-describe('Chat, marking a done agent reviewed while the page shows', () => {
+describe('Chat, marking a done agent seen while the page shows', () => {
   it('marks nothing while the page hides, and marks once it shows on a row still done', () => {
     const { page, chat, marked } = paged('hidden', 'working')
     turned(chat, 'done')
@@ -159,7 +159,7 @@ describe('Chat, marking a done agent reviewed while the page shows', () => {
 })
 
 describe('Chat, a mark that fails', () => {
-  it.each<[string, () => ReturnType<MarkReviewed>]>([
+  it.each<[string, () => ReturnType<MarkSeen>]>([
     ['refused', () => Promise.resolve(refused(NO_AGENT))],
     ['thrown', () => Promise.reject(new Error(NO_AGENT))],
   ])('is %s without touching the chat', async (_, answer) => {

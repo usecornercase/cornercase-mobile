@@ -1,5 +1,5 @@
-use std::future::{self, Future};
-use std::pin::{Pin, pin};
+use std::future;
+use std::pin::pin;
 use std::sync::Arc;
 
 use futures_util::future::{Either, select};
@@ -11,7 +11,7 @@ use crate::cli::view::{self, ViewInfo, ViewLine};
 use crate::error::Error;
 use crate::follow::{Ended, Lines};
 use crate::queue::Queue;
-use crate::transport::{Transport, json_error};
+use crate::transport::{self, Transport, json_error};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Verdict {
@@ -23,15 +23,15 @@ pub(crate) enum Verdict {
     Ended(Ended),
 }
 
-pub(crate) struct Claim {
+pub(crate) struct Viewing {
     tab: u64,
     granted: bool,
     lines: Lines,
 }
 
-impl Claim {
-    pub(crate) fn open(transport: Arc<dyn Transport>, tab: u64, size: Size) -> Self {
-        Self { tab, granted: false, lines: Lines::open(transport, view::argv(tab, size)) }
+impl Viewing {
+    pub(crate) fn open(transport: Arc<dyn Transport>, tab: u64, size: Size, claims: bool) -> Self {
+        Self { tab, granted: false, lines: Lines::open(transport, view::argv(tab, size, claims)) }
     }
 
     pub(crate) async fn next(&mut self) -> Verdict {
@@ -62,93 +62,101 @@ impl Claim {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Fitted {
+pub(crate) enum Heard {
+    Changed(Changes),
+    Warned(Error),
     TakenBack,
+    Over(Over),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Over {
     MovedAway,
     Refused(Error),
     Ended(Ended),
-    MovedOn,
 }
 
-enum Heard {
-    Verdict(Verdict),
-    Step(Step),
-    MovedOn,
-}
-
-struct Fitting {
-    tab: u64,
+pub(crate) struct Watching {
+    viewing: Viewing,
     transport: Arc<dyn Transport>,
     queue: Queue,
+    view: Option<u64>,
     live: Option<Live>,
 }
 
-impl Fitting {
-    fn judged(&mut self, verdict: Verdict) -> Option<Fitted> {
+impl Watching {
+    pub(crate) fn open(transport: Arc<dyn Transport>, queue: Queue, tab: u64, size: Size, claims: bool) -> Self {
+        let viewing = Viewing::open(transport.clone(), tab, size, claims);
+        Self { viewing, transport, queue, view: None, live: None }
+    }
+
+    pub(crate) fn grid(&self) -> Option<&Grid> {
+        self.live.as_ref().map(Live::grid)
+    }
+
+    pub(crate) async fn next(&mut self) -> Heard {
+        loop {
+            let heard = match heard(&mut self.viewing, self.live.as_mut()).await {
+                Either::Left(verdict) => self.judged(verdict),
+                Either::Right(step) => Some(stepped(step)),
+            };
+            if let Some(heard) = heard {
+                return heard;
+            }
+        }
+    }
+
+    pub(crate) fn claim(&self, claims: bool) -> impl Future<Output = Option<Result<(), Error>>> + Send + use<> {
+        let (transport, view) = (self.transport.clone(), self.view);
+        async move {
+            let argv = view::claim_args(view?, claims);
+            Some(transport::output(&*transport, argv).await.and_then(transport::printed).map(drop))
+        }
+    }
+
+    fn judged(&mut self, verdict: Verdict) -> Option<Heard> {
         match verdict {
             Verdict::Granted { view, projection } => self.opened(view).saw_projection(projection),
             Verdict::Projection(projection) => self.live.iter_mut().for_each(|live| live.saw_projection(projection)),
-            Verdict::TakenBack => return Some(Fitted::TakenBack),
-            Verdict::MovedAway => return Some(Fitted::MovedAway),
-            Verdict::Refused(error) => return Some(Fitted::Refused(error)),
-            Verdict::Ended(ended) => return Some(Fitted::Ended(ended)),
+            Verdict::TakenBack => return Some(Heard::TakenBack),
+            Verdict::MovedAway => return Some(Heard::Over(Over::MovedAway)),
+            Verdict::Refused(error) => return Some(Heard::Over(Over::Refused(error))),
+            Verdict::Ended(ended) => return Some(Heard::Over(Over::Ended(ended))),
         }
         None
     }
 
     fn opened(&mut self, view: u64) -> &mut Live {
-        let source = Source::View { view, tab: self.tab };
+        self.view = Some(view);
+        let source = Source { view, tab: self.viewing.tab };
         self.live.get_or_insert_with(|| Live::open(self.transport.clone(), self.queue.clone(), source))
     }
 }
 
-pub(crate) async fn follow_fitted(
-    mut claim: Claim,
-    transport: Arc<dyn Transport>,
-    queue: Queue,
-    moved_on: impl Future<Output = ()>,
-    mut paint: impl FnMut(&Grid, Result<Changes, Error>),
-) -> Fitted {
-    let mut moved_on = pin!(moved_on);
-    let mut fitting = Fitting { tab: claim.tab, transport, queue, live: None };
-    loop {
-        let over = match heard(&mut claim, fitting.live.as_mut(), moved_on.as_mut()).await {
-            Heard::Verdict(verdict) => fitting.judged(verdict),
-            Heard::Step(step) => fitting.live.as_ref().and_then(|live| painted(live.grid(), step, &mut paint)),
-            Heard::MovedOn => Some(Fitted::MovedOn),
-        };
-        if let Some(fitted) = over {
-            return fitted;
-        }
-    }
-}
-
-async fn heard(claim: &mut Claim, live: Option<&mut Live>, moved_on: Pin<&mut impl Future<Output = ()>>) -> Heard {
+async fn heard(viewing: &mut Viewing, live: Option<&mut Live>) -> Either<Verdict, Step> {
     let stepped = async {
         match live {
             Some(live) => live.next().await,
             None => future::pending().await,
         }
     };
-    match select(select(pin!(claim.next()), pin!(stepped)), moved_on).await {
-        Either::Left((Either::Left((verdict, _)), _)) => Heard::Verdict(verdict),
-        Either::Left((Either::Right((step, _)), _)) => Heard::Step(step),
-        Either::Right(_) => Heard::MovedOn,
+    match select(pin!(viewing.next()), pin!(stepped)).await {
+        Either::Left((verdict, _)) => Either::Left(verdict),
+        Either::Right((step, _)) => Either::Right(step),
     }
 }
 
-fn painted(grid: &Grid, step: Step, paint: &mut impl FnMut(&Grid, Result<Changes, Error>)) -> Option<Fitted> {
+fn stepped(step: Step) -> Heard {
     match step {
-        Step::Changed(changes) => paint(grid, Ok(changes)),
-        Step::Warned(error) => paint(grid, Err(error)),
-        Step::Ended(ended) => return Some(Fitted::Ended(ended)),
+        Step::Changed(changes) => Heard::Changed(changes),
+        Step::Warned(error) => Heard::Warned(error),
+        Step::Ended(ended) => Heard::Over(Over::Ended(ended)),
     }
-    None
 }
 
 fn taken_back(view: &ViewInfo) -> bool {
     let sized = view.cols.is_some() && view.rows.is_some();
-    view.active && sized && !view.controls
+    view.active && sized && view.claims && !view.controls
 }
 
 fn passing(ended: &Ended) -> bool {

@@ -2,7 +2,7 @@ use cornercase_core::error::Error;
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::{mark_pane_reviewed, press_key, send_message};
+use super::{mark_pane_seen, press_key, send_message};
 use crate::commands::error::CommandError;
 use crate::test_util::{Ipc, Studio, connected_with, queueing, written};
 
@@ -74,9 +74,9 @@ async fn pressing(answer: Option<Value>, names: &[&str]) -> (Result<(), Value>, 
     (pressed, written(&lines))
 }
 
-async fn reviewing(answer: Option<Value>) -> (Result<(), Value>, Vec<Value>) {
+async fn marking_seen(answer: Option<Value>) -> (Result<(), Value>, Vec<Value>) {
     let (ipc, lines) = queueing(answer).await;
-    let marked = mark_pane_reviewed(&ipc.state(), 543).await.map_err(|error| json_of(&error));
+    let marked = mark_pane_seen(&ipc.state(), 543).await.map_err(|error| json_of(&error));
     (marked, written(&lines))
 }
 
@@ -203,28 +203,28 @@ mod pressing_no_key {
     }
 }
 
-mod marking_it_reviewed {
+mod marking_it_seen {
     use super::*;
 
     const NO_AGENT: &str = "there is no agent in pane 543";
 
     #[tokio::test(start_paused = true)]
     async fn queues_the_mark_command_without_stdin() {
-        let (marked, written) = reviewing(Some(json!({ "status": 0, "text": "" }))).await;
+        let (marked, written) = marking_seen(Some(json!({ "status": 0, "text": "" }))).await;
         assert_eq!(marked, Ok(()));
-        assert_eq!(written, [json!({ "args": ["mark", "--pane", "543", "--reviewed"] })]);
+        assert_eq!(written, [json!({ "args": ["mark", "--pane", "543", "--seen"] })]);
     }
 
     #[tokio::test(start_paused = true)]
     async fn fails_with_the_reason_cornercase_gave() {
         let refusal = json!({ "status": 1, "error": format!("Error: {NO_AGENT}\n") });
-        let (marked, _) = reviewing(Some(refusal)).await;
+        let (marked, _) = marking_seen(Some(refusal)).await;
         assert_eq!(marked, Err(json!({ "code": "failed", "message": NO_AGENT })));
     }
 
     #[tokio::test(start_paused = true)]
     async fn may_have_sent_it_when_the_answer_is_lost() {
-        let (marked, written) = reviewing(None).await;
+        let (marked, written) = marking_seen(None).await;
         assert_eq!(written.len(), 1);
         assert_eq!(marked, Err(json_of(&CommandError::maybe_sent())));
     }
@@ -247,7 +247,7 @@ mod without_a_connection {
     #[case::attaching("attach", json!({ "pane": 543 }))]
     #[case::pasting_an_attached_image("paste_attached", json!({ "pane": 543, "id": 1 }))]
     #[case::pressing_keys("keys", json!({ "pane": 543, "keys": ["right", "enter"] }))]
-    #[case::reviewing("mark_reviewed", json!({ "pane": 543 }))]
+    #[case::marking_it_seen("mark_seen", json!({ "pane": 543 }))]
     fn says_it_is_not_connected_rather_than_queueing(#[case] command: &str, #[case] args: Value) {
         let ipc = Ipc::new(Studio::new().reloaded());
         let refused = ipc.invoke(command, args).expect_err("nowhere to queue");

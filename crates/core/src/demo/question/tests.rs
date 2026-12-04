@@ -4,10 +4,12 @@ use rstest::rstest;
 use tokio::sync::mpsc::{self, UnboundedReceiver};
 use tokio::time;
 
-use crate::cli::surface::{Size, on_tab};
+use crate::cli::surface::Size;
 use crate::cli::{keys, pending};
 use crate::demo::DemoTransport;
+use crate::demo::surface::Surface;
 use crate::demo::tests::{entered, status};
+use crate::demo::world::World;
 use crate::queue::Outcome;
 use crate::store::Store;
 use crate::terminal::asking::{Asked, Asking};
@@ -165,13 +167,10 @@ mod the_question {
 mod the_surface {
     use super::*;
 
-    #[tokio::test]
-    async fn of_a_tab_that_is_not_there_fails() {
-        let argv: Vec<String> =
-            ["surface".to_owned()].into_iter().chain(on_tab(99, SIZE)).chain(["--patches".to_owned()]).collect();
-        let answer = transport::output(&DemoTransport::new(), argv).await.expect("the demo answers");
-        let stderr = "error: no tab 99".to_owned();
-        assert_eq!(answer, Output { stdout: String::new(), stderr, code: 1 });
+    #[test]
+    fn of_a_tab_that_is_not_there_fails() {
+        let drawn = Surface::new(99, SIZE).fresh(&World::default());
+        assert_eq!(drawn, Err("error: no tab 99".to_owned()));
     }
 
     #[tokio::test(start_paused = true)]

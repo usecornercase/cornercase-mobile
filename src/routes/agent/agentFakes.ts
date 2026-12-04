@@ -4,7 +4,7 @@ import {
   Chat,
   timers,
   type Clock,
-  type MarkReviewed,
+  type MarkSeen,
   type PressKey,
   type SendText,
 } from '../../lib/chat.svelte'
@@ -37,7 +37,7 @@ export const unsent: SendText = () => new Promise(() => {})
 
 export const unpressed: PressKey = () => new Promise(() => {})
 
-export const unmarked: MarkReviewed = () => new Promise(() => {})
+export const unmarked: MarkSeen = () => new Promise(() => {})
 
 export const unattached: Images = {
   attach: () => new Promise(() => {}),
