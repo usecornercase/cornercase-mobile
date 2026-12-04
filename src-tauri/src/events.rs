@@ -226,8 +226,7 @@ async fn learn(
 fn touches_agents(change: &Change) -> bool {
     match change {
         Change::Session => true,
-        Change::Event(event) => matches!(event.what, What::Status { .. } | What::Dropped { .. }),
-        Change::Connection(_) | Change::App | Change::Reopened | Change::Warning(_) => false,
+        Change::Event(_) | Change::Connection(_) | Change::App | Change::Reopened | Change::Warning(_) => false,
     }
 }
 

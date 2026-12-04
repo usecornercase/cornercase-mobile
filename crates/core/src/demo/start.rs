@@ -1,5 +1,4 @@
 use super::chat::{DONE, WORKING};
-use super::clock;
 use super::data;
 use super::dispatch::{Answer, flagged, json, number};
 use super::messages::USER;
@@ -69,7 +68,6 @@ impl World {
 
     fn opened(&mut self, opened: &Opened) -> (u64, u64) {
         let (tab, pane) = (self.issue(), self.issue());
-        let since = Some(clock::iso(self.now()));
         let projects = self.session.projects.iter_mut().filter(|project| project.id == opened.project);
         let workspace = projects
             .flat_map(|project| project.workspaces.iter_mut())
@@ -80,7 +78,6 @@ impl World {
             id: pane,
             agent: agent.clone(),
             status: status.clone(),
-            since,
             program: agent,
             title: Some(opened.title.to_owned()),
             path: workspace.path.clone(),
