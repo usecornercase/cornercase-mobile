@@ -3,8 +3,8 @@ import type { AttachImage, Discard, Images, PasteAttached } from './attach.svelt
 import type {
   AgentRow_Serialize as AgentRow,
   CommandError,
-  HistoryEntry_Serialize as HistoryEntry,
-  LastMessage_Serialize as LastMessage,
+  Message_Serialize as Message,
+  Messages_Serialize as Messages,
   QuestionChanged_Serialize as QuestionChanged,
   Style_Serialize as Style,
 } from './bindings'
@@ -14,7 +14,6 @@ import {
   type MarkReviewed,
   type Page,
   type PressKey,
-  type ReadLast,
   type SendText,
 } from './chat.svelte'
 import type { HapticsApi } from './haptics'
@@ -45,7 +44,20 @@ export const row = (pane: number, status: string | null): AgentRow => ({
   rank_status: status,
 })
 
-export const message = (text: string): LastMessage => ({ pane: PANE, agent: 'claude', text, written: null, turn_over: true })
+export const said = (id: number, role: Message['role'], text: string, written: string | null = null): Message => ({
+  id,
+  role,
+  text,
+  written,
+})
+
+export const page = (messages: Message[], more_before = false, conversation: string | null = 'c1'): Messages => ({
+  pane: PANE,
+  agent: 'claude',
+  conversation,
+  messages,
+  more_before,
+})
 
 export const ok = <T>(data: T) => ({ status: 'ok' as const, data })
 
@@ -60,18 +72,10 @@ export const gate = <T>() => {
   return { promise, open }
 }
 
-export const fakeHistory = (stored: HistoryEntry[] = [], loaded: Promise<void> = Promise.resolve()) => {
-  const kept: HistoryEntry[][] = []
-  const keep = (entries: HistoryEntry[]) => {
-    kept.push(entries)
-  }
-  const history: History = {
-    open: vi.fn<History['open']>(() => loaded.then(() => ({ entries: kept.at(-1) ?? stored, keep }))),
-  }
-  return { history, kept }
-}
+type Answers = { [Kind in Parameters<History>[1]['kind']]?: () => ReturnType<History> }
 
-export const noRead: ReadLast = () => Promise.resolve(ok(message('')))
+export const fakeHistory = (answers: Answers = {}) =>
+  vi.fn<History>((_, asked) => answers[asked.kind]?.() ?? Promise.resolve(ok(page([]))))
 
 export const sentOk: SendText = () => Promise.resolve(ok(null))
 
@@ -167,7 +171,6 @@ export const fakeAsker = () => {
 }
 
 export type Calls = {
-  readLast?: ReadLast
   sendText?: SendText
   pressKey?: PressKey
   markReviewed?: MarkReviewed
@@ -188,17 +191,16 @@ const imagesOf = ({ attachImage = attachedOk, pasteAttached = pastedOk, discard 
 
 export const fresh = (calls: Calls = {}) => {
   const {
-    readLast = noRead,
+    history = fakeHistory(),
     sendText = sentOk,
     pressKey = pressedOk,
     markReviewed = markedOk,
     haptics = still(),
     clock = fakeClock().clock,
     asker = fakeAsker().asker,
-    history = fakeHistory().history,
   } = calls
   const images = imagesOf(calls)
-  return new Chat(MACHINE, PANE, readLast, sendText, pressKey, markReviewed, images, haptics, clock, asker, history)
+  return new Chat(MACHINE, PANE, history, sendText, pressKey, markReviewed, images, haptics, clock, asker)
 }
 
 export const seen = (calls: Calls = {}, status: string | null = 'done') => {
@@ -207,8 +209,8 @@ export const seen = (calls: Calls = {}, status: string | null = 'done') => {
   return chat
 }
 
-export const ready = (sendText: SendText = sentOk, status: string | null = 'done', readLast: ReadLast = noRead) =>
-  seen({ sendText, readLast }, status)
+export const ready = (sendText: SendText = sentOk, status: string | null = 'done', history: History = fakeHistory()) =>
+  seen({ sendText, history }, status)
 
 export const settle = () => new Promise((resolve) => setTimeout(resolve))
 

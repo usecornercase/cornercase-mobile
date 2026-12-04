@@ -273,9 +273,9 @@ describe('App wiring', () => {
     expect(source).toContain('const pane = $derived(opening?.pane ?? null)')
     expect(source).toContain('const owner = $derived(opening?.machine ?? null)')
     expect(source).toContain(
-      'const chat = $derived( pane === null ? null : new Chat( owner, pane, commands.lastMessage, commands.send, commands.keys, commands.markReviewed, images, haptics, timers, asker, history, ), )',
+      'const chat = $derived( pane === null ? null : new Chat( owner, pane, commands.messages, commands.send, commands.keys, commands.markReviewed, images, haptics, timers, asker, ), )',
     )
-    expect(source).toContain('const history = new LocalHistory(commands)')
+    expect(source).not.toContain('LocalHistory')
     expect(source).toContain(
       'const images: Images = { attach: commands.attach, paste: commands.pasteAttached, discard: commands.discard }',
     )
@@ -377,9 +377,16 @@ describe('App wiring', () => {
     )
   })
 
-  it('reads again on a status change of its pane on its machine, vouching for nothing after one of the machine', () => {
+  it('reads again on a status change of its pane on its machine, or of the whole machine', () => {
     expect(source).toContain(
-      'events.paneStatusChanged.listen((event) => { if (chat !== null && touches(event.payload, chat.machine, chat.pane)) { if (event.payload.pane === null) { chat.lose() } void chat.refresh() } }),',
+      'events.paneStatusChanged.listen((event) => { if (chat !== null && touches(event.payload, chat.machine, chat.pane)) { void chat.refresh() } }),',
+    )
+    expect(source).not.toContain('chat.lose()')
+  })
+
+  it('tells the chat when the last message of its pane on its machine changed', () => {
+    expect(source).toContain(
+      'events.lastMessageChanged.listen((event) => { if (chat !== null && touches(event.payload, chat.machine, chat.pane)) { chat.heardMessage() } }),',
     )
   })
 

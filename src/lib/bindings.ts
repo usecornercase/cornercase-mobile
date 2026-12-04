@@ -21,7 +21,7 @@ export const commands = {
 	demoStart: () => __TAURI_INVOKE<void>("demo_start"),
 	demoLeave: () => typedError<null, CommandError>(__TAURI_INVOKE("demo_leave")),
 	identityFingerprint: () => typedError<string, CommandError>(__TAURI_INVOKE("identity_fingerprint")),
-	lastMessage: (pane: number) => typedError<LastMessage_Serialize, CommandError>(__TAURI_INVOKE("last_message", { pane })),
+	messages: (pane: number, asked: Page) => typedError<Messages_Serialize, CommandError>(__TAURI_INVOKE("messages", { pane, asked })),
 	send: (pane: number, text: string, force: boolean) => typedError<null, CommandError>(__TAURI_INVOKE("send", { pane, text, force })),
 	keys: (pane: number, keys: string[]) => typedError<null, CommandError>(__TAURI_INVOKE("keys", { pane, keys })),
 	markReviewed: (pane: number) => typedError<null, CommandError>(__TAURI_INVOKE("mark_reviewed", { pane })),
@@ -53,8 +53,6 @@ export const commands = {
 	issueRead: (project: number, source: string, key: string) => typedError<ReadIssue_Serialize, CommandError>(__TAURI_INVOKE("issue_read", { project, source, key })),
 	issueFlows: (project: number) => typedError<Flows_Serialize, CommandError>(__TAURI_INVOKE("issue_flows", { project })),
 	startFlow: (form: StartFlow) => typedError<FlowStarted_Serialize, CommandError>(__TAURI_INVOKE("start_flow", { form })),
-	historyLoad: (machine: number, boot: string, pane: number) => __TAURI_INVOKE<HistoryEntry_Serialize[]>("history_load", { machine, boot, pane }),
-	historySave: (machine: number, boot: string, pane: number, entries: HistoryEntry_Deserialize[]) => __TAURI_INVOKE<void>("history_save", { machine, boot, pane, entries }),
 };
 
 /** Events */
@@ -62,6 +60,7 @@ export const events = {
 	agentsChanged: makeEvent<AgentsChanged_Serialize, AgentsChanged_Deserialize>("agents-changed"),
 	changesChanged: makeEvent<ChangesChanged_Serialize, ChangesChanged_Deserialize>("changes-changed"),
 	connectionChanged: makeEvent<ConnectionChanged_Serialize, ConnectionChanged_Deserialize>("connection-changed"),
+	lastMessageChanged: makeEvent<LastMessageChanged, LastMessageChanged>("last-message-changed"),
 	paneStatusChanged: makeEvent<PaneStatusChanged_Serialize, PaneStatusChanged_Deserialize>("pane-status-changed"),
 	questionChanged: makeEvent<QuestionChanged_Serialize, QuestionChanged_Deserialize>("question-changed"),
 	terminalChanged: makeEvent<TerminalChanged_Serialize, TerminalChanged_Deserialize>("terminal-changed"),
@@ -577,12 +576,6 @@ export type Found_Serialize = {
 	capped: boolean,
 };
 
-export type HistoryEntry = HistoryEntry_Serialize | HistoryEntry_Deserialize;
-
-export type HistoryEntry_Deserialize = { kind: "you"; id: number; text: string; chips: string[]; state: SendState; reason?: string | null; seen: number | null } | { kind: "agent"; id: number; text: string; written?: string | null; turn_over?: boolean | null; seen: number | null } | { kind: "gap"; id: number; seen: number | null };
-
-export type HistoryEntry_Serialize = { kind: "you"; id: number; text: string; chips: string[]; state: SendState; reason: string | null; seen: number | null } | { kind: "agent"; id: number; text: string; written: string | null; turn_over: boolean | null; seen: number | null } | { kind: "gap"; id: number; seen: number | null };
-
 export type Hunk = Hunk_Serialize | Hunk_Deserialize;
 
 export type Hunk_Deserialize = {
@@ -667,22 +660,9 @@ export type Key_Serialize = {
 
 export type Kind = "operation" | "feature" | "stream";
 
-export type LastMessage = LastMessage_Serialize | LastMessage_Deserialize;
-
-export type LastMessage_Deserialize = {
-	pane?: number,
-	agent?: string,
-	text?: string,
-	written?: string | null,
-	turn_over?: boolean | null,
-};
-
-export type LastMessage_Serialize = {
+export type LastMessageChanged = {
+	machine: number,
 	pane: number,
-	agent: string,
-	text: string,
-	written: string | null,
-	turn_over: boolean | null,
 };
 
 export type Line = Line_Serialize | Line_Deserialize;
@@ -816,6 +796,40 @@ export type MergeView = {
 	skipped: string[],
 };
 
+export type Message = Message_Serialize | Message_Deserialize;
+
+export type Message_Deserialize = {
+	id?: number,
+	role?: Role_Deserialize,
+	text?: string,
+	written?: string | null,
+};
+
+export type Message_Serialize = {
+	id: number,
+	role: Role_Serialize,
+	text: string,
+	written: string | null,
+};
+
+export type Messages = Messages_Serialize | Messages_Deserialize;
+
+export type Messages_Deserialize = {
+	pane?: number,
+	agent?: string,
+	conversation?: string | null,
+	messages?: Message_Deserialize[],
+	more_before?: boolean,
+};
+
+export type Messages_Serialize = {
+	pane: number,
+	agent: string,
+	conversation: string | null,
+	messages: Message_Serialize[],
+	more_before: boolean,
+};
+
 export type MissingView = MissingView_Serialize | MissingView_Deserialize;
 
 export type MissingView_Deserialize = {
@@ -903,6 +917,8 @@ export type Name_Serialize = {
 	path: string,
 	indices: number[],
 };
+
+export type Page = { kind: "last" } | { kind: "before"; id: number } | { kind: "after"; id: number };
 
 export type PaneRef = PaneRef_Serialize | PaneRef_Deserialize;
 
@@ -1058,6 +1074,12 @@ export type Read_Serialize = {
 	image: Image_Serialize | null,
 };
 
+export type Role = Role_Serialize | Role_Deserialize;
+
+export type Role_Deserialize = "user" | "assistant" | string;
+
+export type Role_Serialize = "user" | "assistant" | "other";
+
 export type RouteFailure = {
 	route: string,
 	error: CommandError,
@@ -1092,8 +1114,6 @@ export type Searched = Searched_Serialize | Searched_Deserialize;
 export type Searched_Deserialize = { searched: "found"; found: Found_Deserialize } | { searched: "cancelled" };
 
 export type Searched_Serialize = { searched: "found"; found: Found_Serialize } | { searched: "cancelled" };
-
-export type SendState = "sending" | "sent" | "failed";
 
 export type Shape = Shape_Serialize | Shape_Deserialize;
 

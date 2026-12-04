@@ -4,7 +4,7 @@ use rstest::rstest;
 use tokio::time;
 
 use crate::cli::agents::{self, Login, StartAgents};
-use crate::cli::last_message::{self, LastMessage};
+use crate::cli::messages::{self, Messages, Page, Role};
 use crate::cli::start::{self, Place, StartAgent, StartIssue, Started};
 use crate::demo::tests::{entered, status};
 use crate::error::Error;
@@ -92,30 +92,36 @@ mod a_launch {
         assert_eq!(status(&store, started.pane).as_deref(), Some("done"));
     }
 
+    async fn conversation(store: &Store, pane: u64) -> Messages {
+        let transport = store.transport().expect("the demo is connected");
+        transport::json(transport.as_ref(), messages::args(pane, Page::Last)).await.expect("a conversation")
+    }
+
+    fn said(read: &Messages) -> Vec<(Role, &str)> {
+        read.messages.iter().map(|message| (message.role, message.text.as_str())).collect()
+    }
+
     #[tokio::test(start_paused = true)]
-    async fn finishes_with_a_message() {
+    async fn opens_with_its_prompt_and_no_reply_while_it_works() {
+        let (store, _) = entered().await;
+        let started = launched(&store, Place::Workspace { workspace: MAIN }).await;
+
+        let read = conversation(&store, started.pane).await;
+
+        assert_eq!((read.agent.as_str(), said(&read)), ("codex", vec![(Role::User, PROMPT)]));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn finishes_with_a_reply_after_its_prompt() {
         let (store, _) = entered().await;
         let started = launched(&store, Place::Workspace { workspace: MAIN }).await;
         time::sleep(THINKING_AT_MOST).await;
 
-        let transport = store.transport().expect("the demo is connected");
-        let message: LastMessage =
-            transport::json(transport.as_ref(), last_message::args(started.pane)).await.expect("a last message");
+        let read = conversation(&store, started.pane).await;
 
-        assert_eq!((message.agent.as_str(), message.turn_over), ("codex", Some(true)));
-        assert_ne!(message.text, "");
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn has_written_nothing_while_it_works() {
-        let (store, _) = entered().await;
-        let started = launched(&store, Place::Workspace { workspace: MAIN }).await;
-
-        let transport = store.transport().expect("the demo is connected");
-        let answer = transport::output(transport.as_ref(), last_message::args(started.pane)).await.expect("an answer");
-
-        let stderr = format!("Error: the codex agent in pane {} has not written a message yet", started.pane);
-        assert_eq!((answer.code, answer.stdout.as_str(), answer.stderr), (1, "", stderr));
+        let roles: Vec<Role> = said(&read).into_iter().map(|(role, _)| role).collect();
+        assert_eq!(roles, [Role::User, Role::Assistant]);
+        assert_ne!(read.messages[1].text, "");
     }
 
     #[tokio::test(start_paused = true)]

@@ -10,7 +10,7 @@ use tokio::time;
 
 use super::*;
 use crate::cli::paste_file::{self, Pasted};
-use crate::cli::{keys, last_message, mark};
+use crate::cli::{keys, mark, send};
 use crate::demo::DemoTransport;
 use crate::queue::{Outcome, Queue};
 use crate::transport::Transport;
@@ -67,7 +67,7 @@ fn keys_one() -> Vec<String> {
 }
 
 fn sent() -> (Vec<String>, Option<Stdin>) {
-    (last_message::send_args(4), Some(Stdin::Text("Use the sandbox keys".to_owned())))
+    (send::args(4), Some(Stdin::Text("Use the sandbox keys".to_owned())))
 }
 
 mod the_requests {
@@ -75,7 +75,7 @@ mod the_requests {
 
     #[rstest]
     #[case::a_message(sent())]
-    #[case::a_forced_message((last_message::forced_send_args(4), Some(Stdin::Text("Go on".to_owned()))))]
+    #[case::a_forced_message((send::forced_args(4), Some(Stdin::Text("Go on".to_owned()))))]
     #[case::a_key((keys_one(), None))]
     #[case::a_review((mark::reviewed_args(17), None))]
     #[tokio::test(start_paused = true)]

@@ -3,8 +3,8 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::cli::events::fixtures::{
-    BELL, CLIPBOARD, CLOSED, DROPPED, EXITED, NOTICE, NOTICE_MACHINE, NOTICE_SOUND, OPENED, OPENED_ACCOUNTS,
-    OPENED_PARENT, RECAP_FAILED, RECAP_FINISHED, RECAP_STARTED, STATUS,
+    BELL, CLIPBOARD, CLOSED, DROPPED, EXITED, LAST_MESSAGE, NOTICE, NOTICE_MACHINE, NOTICE_SOUND, OPENED,
+    OPENED_ACCOUNTS, OPENED_PARENT, RECAP_FAILED, RECAP_FINISHED, RECAP_STARTED, STATUS,
 };
 
 fn parsed(text: &str) -> Event {
@@ -51,12 +51,14 @@ mod known_events {
         notice("cc-ab12cd-5", "waiting", "claude on vps needs you in shop › default", Some("vps"))
     )]
     #[case::dropped(DROPPED, What::Dropped { count: 12 })]
+    #[case::last_message(LAST_MESSAGE, What::LastMessage { agent: "claude".into() })]
     fn reads_its_variant_and_fields(#[case] text: &str, #[case] what: What) {
         assert_eq!(parsed(text).what, what);
     }
 
     #[rstest]
     #[case::a_pane(STATUS, (Some(1), Some(2), Some(3), Some(4)))]
+    #[case::a_last_message(LAST_MESSAGE, (Some(1), Some(2), Some(3), Some(4)))]
     #[case::a_tab(OPENED, (Some(1), Some(2), Some(3), None))]
     #[case::a_workspace(NOTICE, (Some(1), Some(2), None, None))]
     #[case::nothing(DROPPED, (None, None, None, None))]
@@ -92,6 +94,7 @@ mod other_events {
     #[case::status_with_a_number(json!({"event": "status", "agent": 3, "from": null, "to": null, "pane": 4}))]
     #[case::opened_a_new_kind(json!({"event": "opened", "kind": "window", "project": 1}))]
     #[case::dropped_without_a_count(json!({"event": "dropped"}))]
+    #[case::last_message_without_an_agent(json!({"event": "last-message", "pane": 4}))]
     #[case::no_event_name(json!({"time": "t", "pane": 4}))]
     #[case::not_an_object(json!([1, 2]))]
     fn keep_an_unexpected_shape_whole(#[case] line: Value) {

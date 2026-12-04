@@ -202,6 +202,30 @@ mod the_attached_images {
     }
 }
 
+mod the_old_conversations {
+    use super::*;
+
+    #[test]
+    fn are_removed_with_their_files_and_nothing_else() {
+        let dir = TempDir::new();
+        let old = dir.path().join("history").join("7");
+        fs::create_dir_all(&old).expect("make the old folder");
+        fs::write(old.join("boot-4.json"), "[]").expect("write an old conversation");
+        fs::write(dir.path().join("other.bin"), "kept").expect("write another file");
+        forget_kept_conversations(Some(dir.path()));
+        assert!(!dir.path().join("history").exists());
+        assert_eq!(fs::read_to_string(dir.path().join("other.bin")).expect("still there"), "kept");
+    }
+
+    #[test]
+    fn are_fine_when_there_are_none() {
+        let dir = TempDir::new();
+        forget_kept_conversations(Some(dir.path()));
+        forget_kept_conversations(None);
+        assert!(dir.path().is_dir());
+    }
+}
+
 mod the_redeemed_secret {
     use tokio::time;
 

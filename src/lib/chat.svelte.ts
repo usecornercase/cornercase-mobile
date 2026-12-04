@@ -1,21 +1,27 @@
 import type {
   AgentRow_Serialize as AgentRow,
   commands,
-  HistoryEntry_Serialize as HistoryEntry,
-  LastMessage_Serialize as LastMessage,
-  PaneStatusChanged_Serialize as PaneStatusChanged,
-  SendState,
+  Messages_Serialize as Messages,
+  Page as Asked,
   Toast,
 } from './bindings'
 import { Attachments, type Chip, type Images } from './attach.svelte'
 import { tap, type HapticsApi } from './haptics'
-import { edited, heard, type History, type Kept, restated, sent } from './history'
+import {
+  applied,
+  arrived,
+  type Conversation,
+  EMPTY,
+  followFrom,
+  type History,
+  LAST,
+  said,
+  withEarlier,
+} from './history'
 import { digitOf, type KeyName } from './keys'
 import { Questions, type Asker, type Question } from './question.svelte'
 import { arrowsTo } from './questionTabs'
 import { deliver, messageOf } from './toasts'
-
-export type ReadLast = typeof commands.lastMessage
 
 export type SendText = typeof commands.send
 
@@ -26,8 +32,6 @@ export type MarkReviewed = typeof commands.markReviewed
 export type Clock = { after: (ms: number, then: () => void) => () => void; now: () => number }
 
 export const INTERRUPT_WINDOW_MS = 3000
-
-export const FOLLOW_MS = 10_000
 
 export const TAB_HOLD_MS = 1500
 
@@ -41,10 +45,9 @@ export const timers: Clock = {
   now: () => Date.now(),
 }
 
-export type Reading =
-  | { kind: 'loading' }
-  | { kind: 'message'; message: LastMessage }
-  | { kind: 'unreadable'; reason: string }
+export type Reading = { kind: 'loading' } | { kind: 'read' } | { kind: 'unreadable'; reason: string }
+
+export type Earlier = { kind: 'idle' } | { kind: 'loading' } | { kind: 'failed'; reason: string }
 
 export type Outgoing = {
   text: string
@@ -53,15 +56,16 @@ export type Outgoing = {
   reason: string | null
 }
 
-type Answer = Reading | { kind: 'lost'; reason: string }
+type Answer =
+  | { kind: 'page'; page: Messages }
+  | { kind: 'unreadable'; reason: string }
+  | { kind: 'lost'; reason: string }
 
-type Change = (entries: HistoryEntry[]) => HistoryEntry[]
-
-export const read = async (readLast: ReadLast, pane: number): Promise<Answer> => {
+export const read = async (history: History, pane: number, page: Asked): Promise<Answer> => {
   try {
-    const answer = await readLast(pane)
+    const answer = await history(pane, page)
     if (answer.status === 'ok') {
-      return { kind: 'message', message: answer.data }
+      return { kind: 'page', page: answer.data }
     }
     const kind = answer.error.code === 'failed' ? 'unreadable' : 'lost'
     return { kind, reason: answer.error.message }
@@ -71,18 +75,21 @@ export const read = async (readLast: ReadLast, pane: number): Promise<Answer> =>
 }
 
 const kept = (shown: Reading, answer: Answer): Reading => {
-  if (answer.kind !== 'lost') {
+  if (answer.kind === 'page') {
+    return { kind: 'read' }
+  }
+  if (answer.kind === 'unreadable') {
     return answer
   }
-  return shown.kind === 'message' ? shown : { kind: 'unreadable', reason: answer.reason }
+  return shown.kind === 'read' ? shown : { kind: 'unreadable', reason: answer.reason }
 }
 
-const busy = (status: string | null | undefined) => status === 'working' || status === 'shell'
+const grew = (before: Conversation, after: Conversation) => {
+  const [was, now] = [before.messages.at(-1), after.messages.at(-1)]
+  return was !== undefined && now !== undefined && was.id === now.id && was.text !== now.text
+}
 
-const news = (shown: Reading, next: Reading) =>
-  next.kind === 'message' && (shown.kind !== 'message' || shown.message.text !== next.message.text)
-
-export const touches = (changed: PaneStatusChanged, machine: number | null, pane: number) =>
+export const touches = (changed: { machine: number; pane: number | null }, machine: number | null, pane: number) =>
   changed.machine === machine && (changed.pane === null || changed.pane === pane)
 
 export type Page = Pick<EventTarget, 'addEventListener' | 'removeEventListener'> & {
@@ -119,27 +126,21 @@ export class Chat {
   gone = $state(false)
   interrupting = $state(false)
   keysOpen = $state(false)
-  conversation = $state.raw<HistoryEntry[]>([])
+  conversation = $state.raw<Conversation>(EMPTY)
+  earlier = $state<Earlier>({ kind: 'idle' })
   readonly attachments: Attachments
   readonly #questions: Questions
-  #readLast: ReadLast
   #sendText: SendText
   #pressKey: PressKey
   #markReviewed: MarkReviewed
   #haptics: HapticsApi
   #clock: Clock
   #history: History
-  #keep: Kept['keep'] = () => {}
-  #recording: 'closed' | 'loading' | 'open' = 'closed'
-  #unloaded: Change[] = []
-  #sentId: number | null = null
-  #vouched = false
-  #broken = 0
-  #expecting = false
-  #agent: string | null = null
+  #fresh = true
+  #given = $state(false)
   #cancelExpiry: () => void = () => {}
-  #cancelFollow: (() => void) | null = null
   #following = false
+  #shown = false
   #questioning = false
   #tabbedFrom: { question: Question | null; at: number } | null = null
   #watchingDone = false
@@ -155,7 +156,7 @@ export class Chat {
   constructor(
     machine: number | null,
     pane: number,
-    readLast: ReadLast,
+    history: History,
     sendText: SendText,
     pressKey: PressKey,
     markReviewed: MarkReviewed,
@@ -163,11 +164,10 @@ export class Chat {
     haptics: HapticsApi,
     clock: Clock,
     asker: Asker,
-    history: History,
   ) {
     this.machine = machine
     this.pane = pane
-    this.#readLast = readLast
+    this.#history = history
     this.#sendText = sendText
     this.#pressKey = pressKey
     this.#markReviewed = markReviewed
@@ -175,7 +175,6 @@ export class Chat {
     this.#questions = new Questions(machine, pane, asker)
     this.#haptics = haptics
     this.#clock = clock
-    this.#history = history
     this.lastNews = clock.now()
   }
 
@@ -193,6 +192,11 @@ export class Chat {
 
   get question() {
     return this.#questions.question
+  }
+
+  get shownSend(): Outgoing | null {
+    const outgoing = this.outgoing
+    return outgoing !== null && this.#given && outgoing.state !== 'failed' ? null : outgoing
   }
 
   get canSend() {
@@ -222,108 +226,21 @@ export class Chat {
     if (row === null && this.#missing(elsewhere, agents, closing)) {
       return
     }
-    this.#open(row)
     this.#hear(row)
     this.row = row
-    this.#pace()
     this.#ask()
     this.#review()
-  }
-
-  #open(row: AgentRow | null) {
-    if (row === null || this.machine === null || this.#recording !== 'closed') {
-      return
-    }
-    this.#recording = 'loading'
-    void this.#history.open(this.machine, row.boot, this.pane).then((kept) => this.#loaded(kept))
-  }
-
-  #loaded({ entries: loaded, keep }: Kept) {
-    if (this.gone) {
-      return
-    }
-    this.#keep = keep
-    const entries = this.#unloaded.reduce((sofar, change) => change(sofar), loaded)
-    this.#unloaded = []
-    this.#recording = 'open'
-    this.conversation = entries
-    if (entries !== loaded) {
-      this.#keep(entries)
-    }
-  }
-
-  #record(change: Change) {
-    if (this.#recording === 'closed') {
-      return
-    }
-    if (this.#recording === 'loading') {
-      this.#unloaded.push(change)
-      return
-    }
-    const entries = change(this.conversation)
-    if (entries !== this.conversation) {
-      this.conversation = entries
-      this.#keep(entries)
-    }
-  }
-
-  #recordSent(text: string, chips: Chip[], again: boolean) {
-    if (again) {
-      this.#restate('sending', null)
-      return
-    }
-    const names = chips.map((chip) => chip.name)
-    const seen = this.#clock.now()
-    this.#record((entries) => {
-      const recorded = sent(entries, text, names, seen)
-      this.#sentId = recorded.id
-      return recorded.entries
-    })
-  }
-
-  #restate(state: SendState, reason: string | null) {
-    this.#record((entries) => (this.#sentId === null ? entries : restated(entries, this.#sentId, state, reason)))
-  }
-
-  #recordEdit() {
-    this.#record((entries) => (this.#sentId === null ? entries : edited(entries, this.#sentId)))
-  }
-
-  #recordHeard(answer: Answer, broken: number) {
-    const seen = this.#clock.now()
-    const continuous = this.#vouched
-    if (answer.kind === 'message' && broken === this.#broken) {
-      this.#vouched = true
-    }
-    this.#record((entries) => heard(entries, answer, seen, continuous))
-  }
-
-  lose() {
-    this.#vouched = false
-    this.#broken += 1
   }
 
   #hear(row: AgentRow | null) {
     if (row === null) {
       return
     }
-    this.#vouch(row)
     if (row.status !== this.#heard) {
       this.#heard = row.status
       this.#turnKeys(row.status)
       this.lastNews = this.#clock.now()
     }
-  }
-
-  #vouch(row: AgentRow) {
-    const another = row.agent !== this.#agent
-    this.#agent = row.agent
-    const turned = busy(row.status) !== busy(this.#heard)
-    const started = turned && busy(row.status)
-    if (another || (started && !this.#expecting && this.#heard !== 'waiting')) {
-      this.lose()
-    }
-    this.#expecting &&= !turned
   }
 
   #turnKeys(status: string | null) {
@@ -361,36 +278,76 @@ export class Chat {
     while (this.#busy) {
       this.#again = false
       const number = ++this.#asked
-      const broken = this.#broken
-      const answer = await read(this.#readLast, this.pane)
+      const page = this.#fresh ? LAST : followFrom(this.conversation)
+      const answer = await read(this.#history, this.pane, page)
       if (number === this.#asked) {
-        this.#show(kept(this.reading, answer))
-        this.#recordHeard(answer, broken)
+        this.#received(answer, page)
       }
       this.#busy = this.#again
     }
   }
 
-  follow() {
-    this.lose()
-    this.#following = true
-    this.#pace()
-    return () => {
-      this.#following = false
-      this.#pace()
+  #received(answer: Answer, page: Asked) {
+    if (answer.kind !== 'page') {
+      this.reading = kept(this.reading, answer)
+      return
+    }
+    const next = applied(this.conversation, answer.page, page)
+    if (next === null) {
+      this.#fresh = true
+      this.#again = true
+      return
+    }
+    const came = arrived(this.conversation, next)
+    if (came.length > 0 || grew(this.conversation, next)) {
+      this.lastNews = this.#clock.now()
+    }
+    this.#given ||= this.outgoing !== null && this.outgoing.state !== 'failed' && came.some(said)
+    this.conversation = next
+    this.#fresh = false
+    this.reading = kept(this.reading, answer)
+  }
+
+  async readEarlier() {
+    const first = this.conversation.messages[0]
+    if (this.gone || !this.conversation.moreBefore || first === undefined || this.earlier.kind !== 'idle') {
+      return
+    }
+    this.earlier = { kind: 'loading' }
+    const answer = await read(this.#history, this.pane, { kind: 'before', id: first.id })
+    if (this.gone) {
+      return
+    }
+    if (answer.kind === 'page') {
+      this.conversation = withEarlier(this.conversation, answer.page, first.id)
+      this.earlier = { kind: 'idle' }
+    } else {
+      this.earlier = { kind: 'failed', reason: answer.reason }
     }
   }
 
-  #pace() {
-    if (!this.#following || this.row?.status !== 'working') {
-      this.#cancelFollow?.()
-      this.#cancelFollow = null
-    } else if (this.#cancelFollow === null) {
-      this.#cancelFollow = this.#clock.after(FOLLOW_MS, () => {
-        this.#cancelFollow = null
-        void this.refresh()
-        this.#pace()
-      })
+  async retryEarlier() {
+    if (this.earlier.kind !== 'failed') {
+      return
+    }
+    this.earlier = { kind: 'idle' }
+    await this.readEarlier()
+  }
+
+  follow() {
+    if (this.#shown) {
+      void this.refresh()
+    }
+    this.#shown = true
+    this.#following = true
+    return () => {
+      this.#following = false
+    }
+  }
+
+  heardMessage() {
+    if (this.#following) {
+      void this.refresh()
     }
   }
 
@@ -431,13 +388,6 @@ export class Chat {
     }
   }
 
-  #show(next: Reading) {
-    if (news(this.reading, next)) {
-      this.lastNews = this.#clock.now()
-    }
-    this.reading = next
-  }
-
   async send() {
     if (!this.canSend) {
       return
@@ -449,7 +399,7 @@ export class Chat {
 
   async retry() {
     if (this.canRetry && this.outgoing !== null) {
-      await this.#deliver(this.outgoing.text, true)
+      await this.#deliver(this.outgoing.text)
     }
   }
 
@@ -459,16 +409,13 @@ export class Chat {
     }
     this.draft = [this.outgoing.text, this.draft].filter((part) => part !== '').join('\n\n')
     this.outgoing = null
-    this.#recordEdit()
   }
 
-  async #deliver(text: string, again = false) {
+  async #deliver(text: string) {
     const chips = this.attachments.take()
-    const broken = this.#broken
     const bubble: Outgoing = { text, chips, state: 'sending', reason: null }
     this.outgoing = bubble
-    this.#expecting = true
-    this.#recordSent(text, chips, again)
+    this.#given = false
     const failed = await this.#handOver(text, chips)
     if (this.gone) {
       void this.attachments.release(chips)
@@ -476,16 +423,13 @@ export class Chat {
     }
     if (failed === null) {
       this.#leftOnTheMachine = false
-      this.#vouched ||= broken === this.#broken
       this.lastNews = this.#clock.now()
       this.outgoing = { ...bubble, state: 'sent' }
-      this.#restate('sent', null)
+      void this.refresh()
       return
     }
-    this.#expecting = false
     this.attachments.giveBack(chips)
     this.outgoing = { ...bubble, state: 'failed', reason: failed }
-    this.#restate('failed', failed)
   }
 
   async #handOver(text: string, chips: Chip[]): Promise<string | null> {
@@ -597,7 +541,6 @@ export class Chat {
     void this.attachments.release()
     this.#asked += 1
     this.#again = false
-    this.#pace()
     this.#ask()
   }
 }

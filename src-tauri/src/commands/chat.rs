@@ -1,5 +1,5 @@
-use cornercase_core::cli::last_message::{self, LastMessage};
-use cornercase_core::cli::{keys, mark};
+use cornercase_core::cli::messages::{self, Messages, Page};
+use cornercase_core::cli::{keys, mark, send};
 use cornercase_core::transport::{self, Stdin};
 use tauri::State;
 
@@ -14,8 +14,8 @@ const ENTER: &str = "enter";
 
 #[tauri::command(async)]
 #[specta::specta]
-pub(crate) async fn last_message(state: State<'_, AppState>, pane: u64) -> Result<LastMessage, CommandError> {
-    read_last_message(&state, pane).await
+pub(crate) async fn messages(state: State<'_, AppState>, pane: u64, asked: Page) -> Result<Messages, CommandError> {
+    read_messages(&state, pane, asked).await
 }
 
 #[tauri::command(async)]
@@ -41,15 +41,15 @@ pub(crate) async fn mark_reviewed(state: State<'_, AppState>, pane: u64) -> Resu
     marked
 }
 
-pub(crate) async fn read_last_message(state: &AppState, pane: u64) -> Result<LastMessage, CommandError> {
+pub(crate) async fn read_messages(state: &AppState, pane: u64, asked: Page) -> Result<Messages, CommandError> {
     let transport = connected(state)?;
-    transport::json(transport.as_ref(), last_message::args(pane)).await.map_err(|error| CommandError::reason(&error))
+    transport::json(transport.as_ref(), messages::args(pane, asked)).await.map_err(|error| CommandError::reason(&error))
 }
 
 pub(crate) async fn send_message(state: &AppState, pane: u64, text: String, force: bool) -> Result<(), CommandError> {
     match (force, text.is_empty()) {
-        (false, _) => ask(state, last_message::send_args(pane), Some(Stdin::Text(text))).await,
-        (true, false) => ask(state, last_message::forced_send_args(pane), Some(Stdin::Text(text))).await,
+        (false, _) => ask(state, send::args(pane), Some(Stdin::Text(text))).await,
+        (true, false) => ask(state, send::forced_args(pane), Some(Stdin::Text(text))).await,
         (true, true) => press_key(state, pane, &[ENTER]).await,
     }
 }

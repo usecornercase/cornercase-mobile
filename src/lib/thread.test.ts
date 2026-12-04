@@ -1,18 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import type { AgentRow_Serialize as AgentRow, HistoryEntry_Serialize as Entry } from './bindings'
-import type { Outgoing, Reading } from './chat.svelte'
+import type { AgentRow_Serialize as AgentRow } from './bindings'
+import type { Earlier, Outgoing, Reading } from './chat.svelte'
+import { said } from './chatFakes'
 import {
   AT_END_MARGIN,
+  EARLIER_MARGIN,
   STALL_MS,
   agentLine,
+  answeredAnew,
   atEnd,
   compactHeader,
+  endsOf,
   landingAfter,
   lastAnswer,
+  movedAbove,
+  nearTop,
+  prepended,
   readingNote,
   sendNews,
   sentAnew,
-  shownState,
   startTop,
   threadOf,
   type Change,
@@ -125,26 +131,9 @@ describe('agentLine, without news', () => {
   })
 })
 
-const gap = (id: number): Entry => ({ kind: 'gap', id, seen: NOW })
+const agent = (id: number, text: string) => said(id, 'assistant', text)
 
-const agent = (id: number, text: string, turn_over: boolean | null = true): Entry => ({
-  kind: 'agent',
-  id,
-  text,
-  written: null,
-  turn_over,
-  seen: NOW,
-})
-
-const you = (id: number, text: string): Entry => ({
-  kind: 'you',
-  id,
-  text,
-  chips: [],
-  state: 'sent',
-  reason: null,
-  seen: NOW,
-})
+const you = (id: number, text: string) => said(id, 'user', text)
 
 describe('sendNews', () => {
   it.each([
@@ -161,67 +150,35 @@ describe('sendNews', () => {
   })
 })
 
+const sending = (state: Outgoing['state']): Outgoing => ({ text: 'go on', chips: [], state, reason: null })
+
 describe('threadOf', () => {
-  const conversation = [gap(0), agent(1, 'Which file?'), you(2, 'thread.ts'), agent(3, 'Fixed.'), you(4, 'and tests')]
+  const messages = [agent(1, 'Which file?'), you(2, 'thread.ts'), agent(3, 'Fixed.')]
 
-  const lives = (bubbles: ReturnType<typeof threadOf>) => bubbles.map((bubble) => bubble.live)
-
-  const goings = (bubbles: ReturnType<typeof threadOf>) => bubbles.map((bubble) => bubble.going)
-
-  it('keeps every entry, in the order the phone saw them', () => {
-    expect(threadOf(conversation, false).map((bubble) => bubble.entry)).toEqual(conversation)
+  it('keeps every message in order, keyed by its id', () => {
+    const bubbles = threadOf(messages, null)
+    expect(bubbles).toEqual(messages.map((message) => ({ kind: 'message', key: `m${message.id}`, message })))
   })
 
-  it('draws nothing for an empty conversation', () => {
-    expect(threadOf([], true)).toEqual([])
+  it('puts the send shown after the messages', () => {
+    const send = sending('sending')
+    expect(threadOf(messages, send).at(-1)).toEqual({ kind: 'you', key: 'you', outgoing: send })
+    expect(threadOf(messages, send)).toHaveLength(4)
   })
 
-  it('lets only your last message keep its actions while the chat sent it', () => {
-    expect(lives(threadOf(conversation, true))).toEqual([false, false, false, false, true])
-  })
-
-  it('takes your last message for the live one even when the agent answered it', () => {
-    expect(lives(threadOf(conversation.slice(0, 4), true))).toEqual([false, false, true, false])
-  })
-
-  it('leaves every message of yours without actions when the chat sent nothing', () => {
-    expect(lives(threadOf(conversation, false))).toEqual([false, false, false, false, false])
-  })
-
-  it('marks only the last message of the agent as having more to come', () => {
-    const working = [agent(0, 'Reading', false), you(1, 'go on'), agent(2, 'Writing', false)]
-    expect(goings(threadOf(working, false))).toEqual([false, false, true])
-  })
-
-  it.each([true, null])('marks nothing to come when the last turn is %o', (turnOver) => {
-    expect(goings(threadOf([agent(0, 'Reading', false), agent(1, 'Done.', turnOver)], false))).toEqual([false, false])
+  it('draws nothing for an empty conversation and no send', () => {
+    expect(threadOf([], null)).toEqual([])
   })
 })
 
 describe('readingNote', () => {
-  it.each<[string, Reading, string | null]>([
-    ['reading', { kind: 'loading' }, 'Reading its last message…'],
-    ['unreadable', { kind: 'unreadable', reason: 'no transcript' }, 'no transcript'],
-    [
-      'read',
-      { kind: 'message', message: { pane: 11, agent: 'claude', text: 'Done.', written: null, turn_over: true } },
-      null,
-    ],
-  ])('says %s messages as %o', (_, reading, note) => {
-    expect(readingNote(reading)).toBe(note)
-  })
-})
-
-describe('shownState', () => {
-  it.each([
-    ['sending', true, 'sending'],
-    ['sending', false, 'unconfirmed'],
-    ['sent', false, 'sent'],
-    ['sent', true, 'sent'],
-    ['failed', false, 'failed'],
-    ['failed', true, 'failed'],
-  ] as const)('shows a %s message, live %s, as %s', (state, live, shown) => {
-    expect(shownState(state, live)).toBe(shown)
+  it.each<[string, Reading, boolean, string | null]>([
+    ['reading', { kind: 'loading' }, true, 'Reading the conversation…'],
+    ['unreadable', { kind: 'unreadable', reason: 'pane 4 runs no agent' }, true, 'pane 4 runs no agent'],
+    ['read and empty', { kind: 'read' }, true, 'No messages yet'],
+    ['read with something to show', { kind: 'read' }, false, null],
+  ])('says %s as %o', (_, reading, empty, note) => {
+    expect(readingNote(reading, empty)).toBe(note)
   })
 })
 
@@ -248,8 +205,6 @@ describe('atEnd', () => {
     expect(atEnd(1989, 800, 2800, 10)).toBe(false)
   })
 })
-
-const sending = (state: Outgoing['state']): Outgoing => ({ text: 'go on', chips: [], state, reason: null })
 
 describe('sentAnew', () => {
   it('takes a new send for one', () => {
@@ -278,20 +233,84 @@ describe('sentAnew', () => {
 describe('lastAnswer', () => {
   it("gives the agent's message when it is last", () => {
     const answer = agent(3, 'Fixed.')
-    expect(lastAnswer([you(2, 'fix it'), answer])).toBe(answer)
+    expect(lastAnswer(threadOf([you(2, 'fix it'), answer], null))).toBe(answer)
   })
 
-  it.each<[string, Entry[]]>([
-    ['your bubble', [agent(1, 'Which file?'), you(2, 'thread.ts')]],
-    ['a gap', [gap(0)]],
+  it('gives another role as an answer too', () => {
+    const other = said(3, 'other', 'ran a tool')
+    expect(lastAnswer(threadOf([other], null))).toBe(other)
+  })
+
+  it.each<[string, ReturnType<typeof threadOf>]>([
+    ['your message', threadOf([agent(1, 'Which file?'), you(2, 'thread.ts')], null)],
+    ['your send', threadOf([agent(1, 'Which file?')], sending('sent'))],
     ['nothing', []],
-  ])('gives none when %s is last', (_, conversation) => {
-    expect(lastAnswer(conversation)).toBeNull()
+  ])('gives none when %s is last', (_, bubbles) => {
+    expect(lastAnswer(bubbles)).toBeNull()
+  })
+})
+
+describe('answeredAnew', () => {
+  it.each<[string, ReturnType<typeof agent> | null, ReturnType<typeof agent> | null, boolean]>([
+    ['a first answer', null, agent(1, 'Done.'), true],
+    ['another answer', agent(1, 'Done.'), agent(2, 'Next.'), true],
+    ['an answer that grew', agent(1, 'Do'), agent(1, 'Done.'), true],
+    ['the same answer read again', agent(1, 'Done.'), agent(1, 'Done.'), false],
+    ['no answer', agent(1, 'Done.'), null, false],
+  ])('takes %s as %s', (_, before, after, anew) => {
+    expect(answeredAnew(before, after)).toBe(anew)
+  })
+})
+
+describe('the earlier messages', () => {
+  it('are asked for within 400 px of the top', () => {
+    expect([EARLIER_MARGIN, nearTop(400), nearTop(401), nearTop(0)]).toEqual([400, true, false, true])
+  })
+
+  it('take another margin', () => {
+    expect([nearTop(10, 10), nearTop(11, 10)]).toEqual([true, false])
+  })
+
+  it('name the first and last ids shown', () => {
+    expect(endsOf([agent(4, 'a'), you(5, 'b'), agent(6, 'c')])).toEqual({ first: 4, last: 6 })
+    expect(endsOf([])).toEqual({ first: undefined, last: undefined })
+  })
+
+  it.each<[string, { first?: number; last?: number }, { first?: number; last?: number }, boolean]>([
+    ['messages put first', { first: 41, last: 50 }, { first: 21, last: 50 }, true],
+    ['messages put first and last', { first: 41, last: 50 }, { first: 21, last: 51 }, false],
+    ['messages put last', { first: 41, last: 50 }, { first: 41, last: 52 }, false],
+    ['a first page', {}, { first: 1, last: 20 }, false],
+    ['a cleared thread', { first: 41, last: 50 }, {}, false],
+  ])('tell %s apart', (_, before, after, earlier) => {
+    expect(prepended(before, after)).toBe(earlier)
+  })
+
+  it.each<[string, Earlier['kind'], Earlier['kind'], boolean]>([
+    ['the line showing up', 'idle', 'loading', true],
+    ['the line failing', 'loading', 'failed', true],
+    ['the line going away', 'loading', 'idle', true],
+    ['the line as it was', 'loading', 'loading', false],
+    ['no line', 'idle', 'idle', false],
+  ])('move what is below on %s', (_, was, line, moved) => {
+    const ends = { first: 41, last: 50 }
+    expect(movedAbove(ends, ends, was, line)).toBe(moved)
+  })
+
+  it('move what is below when messages are put first, the line unchanged', () => {
+    expect(movedAbove({ first: 41, last: 50 }, { first: 21, last: 50 }, 'idle', 'idle')).toBe(true)
   })
 })
 
 describe('landingAfter', () => {
-  const change = (fields: Partial<Change>): Change => ({ opened: false, sent: false, pinned: false, fresh: false, ...fields })
+  const change = (fields: Partial<Change>): Change => ({
+    opened: false,
+    sent: false,
+    earlier: false,
+    pinned: false,
+    fresh: false,
+    ...fields,
+  })
 
   it.each<[string, Partial<Change>, Landing]>([
     ['opening, even away from the end', { opened: true, fresh: true }, 'end'],
@@ -301,6 +320,10 @@ describe('landingAfter', () => {
     ['any other change away from the end', {}, 'stay'],
     ['a new answer at the end', { pinned: true, fresh: true }, 'start'],
     ['any other change at the end', { pinned: true }, 'end'],
+    ['earlier messages away from the end', { earlier: true }, 'keep'],
+    ['earlier messages at the end', { earlier: true, pinned: true, fresh: true }, 'keep'],
+    ['a send with earlier messages', { sent: true, earlier: true }, 'end'],
+    ['opening with earlier messages', { opened: true, earlier: true }, 'end'],
   ])('lands after %s', (_, fields, landing) => {
     expect(landingAfter(change(fields))).toBe(landing)
   })

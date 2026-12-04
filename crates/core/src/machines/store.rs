@@ -78,7 +78,7 @@ fn parsed(text: &[u8]) -> Result<Saved, Error> {
     Ok(Saved { next_id, machines, active })
 }
 
-pub(crate) fn versioned<T: DeserializeOwned>(text: &[u8], expected: u32) -> Result<T, Error> {
+fn versioned<T: DeserializeOwned>(text: &[u8], expected: u32) -> Result<T, Error> {
     let Version { version } = serde_json::from_slice(text).map_err(|error| unreadable(&error))?;
     if version != expected {
         return Err(Error::Store(format!("the file's format version {version} is unknown")));
@@ -86,7 +86,7 @@ pub(crate) fn versioned<T: DeserializeOwned>(text: &[u8], expected: u32) -> Resu
     serde_json::from_slice(text).map_err(|error| unreadable(&error))
 }
 
-pub(crate) fn io_error(what: &str, error: &io::Error) -> Error {
+fn io_error(what: &str, error: &io::Error) -> Error {
     Error::Store(format!("{what}: {error}"))
 }
 

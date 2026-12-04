@@ -1,6 +1,7 @@
 use super::chat::{DONE, WORKING};
 use super::data;
 use super::dispatch::{Answer, flagged, json, number};
+use super::messages::USER;
 use super::surface::{Tone, row};
 use super::world::World;
 use crate::cli::start::Started;
@@ -25,8 +26,12 @@ pub(super) fn answer(world: &mut World, argv: &[String]) -> Answer {
     let agent = argv.get(1).filter(|_| flagged(argv, "--json")).map(String::as_str);
     let placed = agent.and_then(|agent| Some((agent, world.placed(argv)?)));
     let Some((agent, (project, workspace))) = placed else { return Answer::unknown(argv) };
-    let title = given(argv, "--prompt=").or_else(|| given(argv, "--issue=")).unwrap_or(agent);
+    let prompt = given(argv, "--prompt=");
+    let title = prompt.or_else(|| given(argv, "--issue=")).unwrap_or(agent);
     let (tab, pane) = world.opened(&Opened { project, workspace, agent, title });
+    if let Some(prompt) = prompt {
+        world.said(pane, USER, prompt.to_owned());
+    }
     Answer::printed(json(&Started { project, workspace, tab, pane, warning: None }))
 }
 

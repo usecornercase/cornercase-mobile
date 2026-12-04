@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { AttachImage, PasteAttached } from './attach.svelte'
-import { staysOnTheMachine, type Chat, type ReadLast, type SendText } from './chat.svelte'
+import type { Messages_Serialize as Messages } from './bindings'
+import { staysOnTheMachine, type Chat, type SendText } from './chat.svelte'
 import {
   MACHINE,
   PANE,
   row,
-  message,
+  page,
+  said,
   ok,
   refused,
   gate,
@@ -23,13 +25,14 @@ import {
   PASTED,
   attached,
 } from './chatFakes'
+import type { History } from './history'
 
 type Sent = Awaited<ReturnType<SendText>>
 
-const SHOWN = message('Which file should I fix?')
+const SHOWN = page([said(1, 'assistant', 'Which file should I fix?')])
 
 const opened = async (sendText: SendText, calls: Calls = {}) => {
-  const chat = seen({ readLast: () => Promise.resolve(ok(SHOWN)), sendText, ...calls })
+  const chat = seen({ history: () => Promise.resolve(ok(SHOWN)), sendText, ...calls })
   await chat.refresh()
   return chat
 }
@@ -478,26 +481,29 @@ describe('Chat, its last news', () => {
     expect(chat.lastNews).toBe(1000)
   })
 
-  it('comes with a reading of another text, not with the same text again', async () => {
+  it('comes with new messages or a newest message that grew, not with the same answer again', async () => {
     const { clock, tick } = clocked()
-    const readLast = vi
-      .fn<ReadLast>()
-      .mockResolvedValueOnce(ok(message('Reading thread.ts')))
-      .mockResolvedValueOnce(ok({ ...message('Reading thread.ts'), turn_over: false }))
-      .mockResolvedValue(ok(message('Reading thread.ts and its tests')))
-    const chat = seen({ readLast, clock }, 'working')
+    const reading = page([said(1, 'assistant', 'Reading thread.ts')])
+    const grown = page([said(1, 'assistant', 'Reading thread.ts and its tests')])
+    const history = vi
+      .fn<History>()
+      .mockResolvedValueOnce(ok(reading))
+      .mockResolvedValueOnce(ok(reading))
+      .mockResolvedValueOnce(ok(grown))
+      .mockResolvedValue(ok(page([...grown.messages, said(2, 'assistant', 'Done.')])))
+    const chat = seen({ history, clock }, 'working')
     const times = []
-    for (const later of [500, 500, 500]) {
+    for (const later of [500, 500, 500, 500]) {
       tick(later)
       await chat.refresh()
       times.push(chat.lastNews)
     }
-    expect(times).toEqual([1500, 1500, 2500])
+    expect(times).toEqual([1500, 1500, 2500, 3000])
   })
 
   it('takes no news from a reading that fails', async () => {
     const { clock, tick } = clocked()
-    const chat = seen({ readLast: () => Promise.resolve(refused('no message yet')), clock })
+    const chat = seen({ history: () => Promise.resolve(refused('pane 12 runs no agent')), clock })
     tick(500)
     await chat.refresh()
     expect(chat.lastNews).toBe(1000)
@@ -513,5 +519,71 @@ describe('Chat, its last news', () => {
     tick(500)
     await chat.retry()
     expect(chat.lastNews).toBe(2000)
+  })
+})
+
+const YOURS = page([...SHOWN.messages, said(2, 'user', 'fix thread.ts')])
+
+const replying = (...pages: Messages[]) => {
+  const history = vi.fn<History>()
+  pages.forEach((answer) => history.mockResolvedValueOnce(ok(answer)))
+  return history.mockResolvedValue(ok(pages.at(-1) ?? SHOWN))
+}
+
+describe('Chat, the bubble of your send', () => {
+  it('reads the conversation once the send is confirmed', async () => {
+    const history = replying(SHOWN)
+    const chat = await failedWith(sentOk, 'fix thread.ts', { history })
+    await settle()
+    expect(history.mock.calls).toEqual([
+      [PANE, { kind: 'last' }],
+      [PANE, { kind: 'after', id: 0 }],
+    ])
+    expect(chat.outgoing?.state).toBe('sent')
+  })
+
+  it('reads nothing for a send that failed', async () => {
+    const history = replying(SHOWN)
+    await failedWith(() => Promise.resolve(refused('nothing was sent', 'not_sent')), 'fix thread.ts', { history })
+    await settle()
+    expect(history).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows your send until a read brings a new message of yours', async () => {
+    const answer = gate<Sent>()
+    const chat = await opened(() => answer.promise, { history: replying(SHOWN, YOURS) })
+    chat.draft = 'fix thread.ts'
+    const sent = chat.send()
+    expect(chat.shownSend).toEqual({ text: 'fix thread.ts', chips: [], state: 'sending', reason: null })
+    answer.open(ok(null))
+    await sent
+    await settle()
+    expect([chat.shownSend, chat.outgoing?.state]).toEqual([null, 'sent'])
+  })
+
+  it('keeps showing it when only the agent spoke', async () => {
+    const replied = page([...SHOWN.messages, said(2, 'assistant', 'On it.')])
+    const chat = await failedWith(sentOk, 'fix thread.ts', { history: replying(SHOWN, replied) })
+    await settle()
+    expect(chat.shownSend?.state).toBe('sent')
+  })
+
+  it('keeps showing a send that failed, whatever comes', async () => {
+    const history = replying(SHOWN, YOURS)
+    const chat = await failedWith(() => Promise.resolve(refused('nothing was sent', 'not_sent')), 'go', { history })
+    await chat.refresh()
+    expect(chat.shownSend?.state).toBe('failed')
+  })
+
+  it('shows the next send again, even after the last one was replaced', async () => {
+    const answer = gate<Sent>()
+    const later = page([...YOURS.messages, said(3, 'assistant', 'Done.')])
+    const sendText = vi.fn<SendText>().mockResolvedValueOnce(ok(null)).mockReturnValue(answer.promise)
+    const chat = await failedWith(sendText, 'fix thread.ts', { history: replying(SHOWN, YOURS, later) })
+    await settle()
+    expect(chat.shownSend).toBeNull()
+    chat.draft = 'and the tests'
+    void chat.send()
+    expect(chat.shownSend?.text).toBe('and the tests')
   })
 })

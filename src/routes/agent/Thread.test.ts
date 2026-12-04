@@ -1,9 +1,9 @@
 import { render } from 'svelte/server'
 import { describe, expect, it } from 'vitest'
-import type { HistoryEntry_Serialize as Entry } from '../../lib/bindings'
+import type { Message_Serialize as Message } from '../../lib/bindings'
 import { Chat, timers, type Outgoing } from '../../lib/chat.svelte'
-import { message, ok } from '../../lib/chatFakes'
-import { LATER, ROW, SINCE, chatWith, clockAt, flat, lineChat, still, unasked, unattached, unkept, unmarked, unpressed, unread, unsent } from './agentFakes'
+import { ok, page, said } from '../../lib/chatFakes'
+import { LATER, ROW, SINCE, chatWith, clockAt, flat, lineChat, still, unasked, unattached, unmarked, unpressed, unread, unsent } from './agentFakes'
 import AgentLine from './AgentLine.svelte'
 import agentLineSource from './AgentLine.svelte?raw'
 import Sent from './Sent.svelte'
@@ -11,7 +11,7 @@ import sentSource from './Sent.svelte?raw'
 import Thread from './Thread.svelte'
 import threadSource from './Thread.svelte?raw'
 
-type You = Extract<Entry, { kind: 'you' }>
+type Props = { text: string; chips: string[]; state: Outgoing['state'] | null; reason: string | null }
 
 const outgoing = (state: Outgoing['state'], fields: Partial<Outgoing> = {}): Outgoing => ({
   text: 'what is wrong here?',
@@ -21,22 +21,19 @@ const outgoing = (state: Outgoing['state'], fields: Partial<Outgoing> = {}): Out
   ...fields,
 })
 
-const yours = (id: number, state: You['state'], fields: Partial<You> = {}): You => ({
-  kind: 'you',
-  id,
+const yours = (state: Props['state'], fields: Partial<Props> = {}): Props => ({
   text: 'what is wrong here?',
   chips: [],
   state,
   reason: state === 'failed' ? 'nothing was sent' : null,
-  seen: SINCE,
   ...fields,
 })
 
-const bubble = (entry: You, chat: Chat | null = chatWith({ ...ROW, status: 'done' })) => {
-  if (chat !== null) {
-    chat.outgoing = outgoing(entry.state, { text: entry.text, reason: entry.reason })
+const bubble = (props: Props, chat: Chat | null = chatWith({ ...ROW, status: 'done' })) => {
+  if (chat !== null && props.state !== null) {
+    chat.outgoing = outgoing(props.state, { text: props.text, reason: props.reason })
   }
-  return render(Sent, { props: { entry, chat } }).body
+  return render(Sent, { props: { ...props, chat } }).body
 }
 
 const action = (body: string, name: string) =>
@@ -44,7 +41,7 @@ const action = (body: string, name: string) =>
 
 describe('Sent', () => {
   it('shows the text in a bubble while it is sending, named as your message, with no actions', () => {
-    const body = bubble(yours(1, 'sending'))
+    const body = bubble(yours('sending'))
     expect(body).toMatch(/<article class="sent svelte-[\w-]+" aria-label="Your message, sending">/)
     expect(body).toMatch(/<p class="text svelte-[\w-]+">what is wrong here\?<\/p>/)
     expect(body).toMatch(/<p class="state svelte-[\w-]+"><span class="spinner[^]*?<\/span>(?:<!---->)?Sending…<\/p>/)
@@ -54,7 +51,7 @@ describe('Sent', () => {
   })
 
   it('says it was sent with a check, and offers nothing', () => {
-    const body = bubble(yours(1, 'sent'))
+    const body = bubble(yours('sent'))
     expect(body).toContain('aria-label="Your message, sent"')
     expect(body).toMatch(/<p class="state svelte-[\w-]+"><svg[^]*?<path d="M20 6 9 17l-5-5"><\/path>[^]*?<\/svg>(?:<!---->)?Sent<\/p>/)
     expect(body).not.toContain('class="spinner')
@@ -62,7 +59,7 @@ describe('Sent', () => {
   })
 
   it('says why it was not sent and offers Retry and Edit, of 44 px, with their icons', () => {
-    const body = bubble(yours(1, 'failed', { reason: 'it may have been sent, but no answer came back' }))
+    const body = bubble(yours('failed', { reason: 'it may have been sent, but no answer came back' }))
     expect(body).toContain('aria-label="Your message, not sent"')
     expect(body).toMatch(
       /<p class="state failed svelte-[\w-]+"><svg[^]*?<circle cx="12" cy="12" r="10"><\/circle>[^]*?<\/svg>(?:<!---->)?Not sent: it may have been sent, but no answer came back<\/p>/,
@@ -77,49 +74,44 @@ describe('Sent', () => {
   })
 
   it('rests Retry while it cannot go, and leaves Edit', () => {
-    const body = bubble(yours(1, 'failed'), chatWith(ROW))
+    const body = bubble(yours('failed'), chatWith(ROW))
     expect(action(body, 'Retry')?.[1]).toMatch(/^button plain svelte-[\w-]+ resting$/)
     expect(action(body, 'Retry')?.[2]).toBe(' disabled="" aria-disabled="true"')
     expect(action(body, 'Edit')?.[2]).toBe('')
   })
 
   it('shows the names of the images that went with it, even the same name twice', () => {
-    const body = bubble(yours(1, 'sent', { chips: ['IMG_0042.jpg', 'pasted.png', 'pasted.png'] }))
+    const body = bubble(yours('sent', { chips: ['IMG_0042.jpg', 'pasted.png', 'pasted.png'] }))
     const names = [...body.matchAll(/<li class="chip svelte-[\w-]+">([^<]*)<\/li>/g)].map((found) => found[1])
     expect(names).toEqual(['IMG_0042.jpg', 'pasted.png', 'pasted.png'])
     expect(body.indexOf('what is wrong here?')).toBeLessThan(body.indexOf('IMG_0042.jpg'))
   })
 
   it('shows only the chips when only an image went', () => {
-    const body = bubble(yours(1, 'sending', { text: '', chips: ['IMG_0042.jpg'] }))
+    const body = bubble(yours('sending', { text: '', chips: ['IMG_0042.jpg'] }))
     expect(body).not.toContain('class="text')
     expect(body).toMatch(/<div class="bubble svelte-[\w-]+">(?:<!--[^>]*-->|\s)*<ul class="chips svelte-[\w-]+">/)
     expect(body).toContain('IMG_0042.jpg')
   })
 
   it('says why an earlier message was not sent, with nothing to do about it', () => {
-    const body = bubble(yours(1, 'failed', { reason: 'pane 12 is waiting' }), null)
+    const body = bubble(yours('failed', { reason: 'pane 12 is waiting' }), null)
     expect(body).toContain('aria-label="Your message, not sent"')
     expect(body).toMatch(/<p class="state failed svelte-[\w-]+"><svg[^]*?<\/svg>(?:<!---->)?Not sent: pane 12 is waiting<\/p>/)
     expect(body).not.toContain('<button')
   })
 
   it('says a message not sent for no known reason is not sent', () => {
-    expect(bubble(yours(1, 'failed', { reason: null }), null)).toMatch(/(?:<!---->)?Not sent<\/p>/)
+    expect(bubble(yours('failed', { reason: null }), null)).toMatch(/(?:<!---->)?Not sent<\/p>/)
   })
 
-  it('says a message the chat closed on while sending was not confirmed, with no spinner and nothing to do', () => {
-    const body = bubble(yours(1, 'sending'), null)
-    expect(body).toContain('aria-label="Your message, not confirmed"')
-    expect(body).toMatch(
-      /<p class="state svelte-[\w-]+"><svg[^]*?<circle cx="12" cy="12" r="10"><\/circle>[^]*?<\/svg>(?:<!---->)?Not confirmed: the chat closed before an answer came back<\/p>/,
-    )
-    expect(body).not.toContain('class="spinner')
+  it('shows a message of yours read from cornercase as your message, with no state and nothing to do', () => {
+    const body = bubble(yours(null), null)
+    expect(body).toMatch(/<article class="sent svelte-[\w-]+" aria-label="Your message">/)
+    expect(body).toMatch(/<p class="text svelte-[\w-]+">what is wrong here\?<\/p>/)
+    expect(body).not.toContain('class="state')
     expect(body).not.toContain('<button')
-  })
-
-  it('shows an earlier message that went as sent', () => {
-    expect(bubble(yours(1, 'sent'), null)).toContain('aria-label="Your message, sent"')
+    expect(sentSource).not.toContain('Not confirmed')
   })
 
   it('retries and edits through the chat, keeping the text as it was written', () => {
@@ -201,7 +193,7 @@ describe('AgentLine', () => {
   })
 
   it('keeps the region while the agent is not seen yet', () => {
-    const chat = new Chat(1, ROW.pane, unread, unsent, unpressed, unmarked, unattached, still, timers, unasked, unkept)
+    const chat = new Chat(1, ROW.pane, unread, unsent, unpressed, unmarked, unattached, still, timers, unasked)
     expect(region(line(chat))).toBe('<span class="spoken"></span> <!--[-1--><!--]-->')
   })
 
@@ -216,25 +208,16 @@ describe('AgentLine', () => {
   })
 })
 
-const agentSaid = (id: number, text: string, fields: Partial<AgentEntry> = {}): AgentEntry => ({
-  kind: 'agent',
-  id,
-  text,
-  written: null,
-  turn_over: true,
-  seen: SINCE,
-  ...fields,
-})
+const ASKED = said(1, 'assistant', 'Shall I run the migration?', '2026-11-09T11:30:00.000Z')
 
-type AgentEntry = Extract<Entry, { kind: 'agent' }>
-
-const GAP: Entry = { kind: 'gap', id: 0, seen: SINCE }
-
-const ASKED = agentSaid(1, 'Shall I run the migration?', { written: '2026-11-09T11:30:00.000Z' })
-
-const threadChat = (conversation: Entry[], sent: Outgoing | null = null, reading: Chat['reading'] = { kind: 'message', message: message('Migrated.') }) => {
+const threadChat = (
+  messages: Message[],
+  sent: Outgoing | null = null,
+  reading: Chat['reading'] = { kind: 'read' },
+  moreBefore = false,
+) => {
   const chat = lineChat('working')
-  chat.conversation = conversation
+  chat.conversation = { conversation: 'c1', messages, moreBefore }
   chat.outgoing = sent
   chat.reading = reading
   return chat
@@ -250,85 +233,100 @@ const at = (body: string, mark: string) => {
 const count = (body: string, mark: string) => body.split(mark).length - 1
 
 describe('Thread', () => {
-  it('shows the conversation in the order the phone saw it, then the line', () => {
-    const conversation = [GAP, ASKED, yours(2, 'sent', { text: 'yes, run it' }), agentSaid(3, 'Migrated.')]
-    const body = thread(threadChat(conversation))
-    const marks = [
-      'Earlier messages are on the machine',
-      'Shall I run the migration?',
-      'yes, run it',
-      'Migrated.',
-      '<p class="said',
-    ]
+  it('shows the conversation as cornercase gives it, then your send, then the line', () => {
+    const messages = [ASKED, said(2, 'user', 'yes, run it'), said(3, 'assistant', 'Migrated.')]
+    const body = thread(threadChat(messages, outgoing('sending', { text: 'and the seeds' })))
+    const marks = ['Shall I run the migration?', 'yes, run it', 'Migrated.', 'and the seeds', '<p class="said']
     const places = marks.map((mark) => at(body, mark))
     expect(places).toEqual([...places].sort((one, other) => one - other))
     expect(count(body, '<article class="message')).toBe(2)
-    expect(count(body, '<article class="sent')).toBe(1)
+    expect(count(body, '<article class="sent')).toBe(2)
   })
 
-  it('draws the gap as a muted line of its own', () => {
-    const body = thread(threadChat([GAP, ASKED]))
-    expect(body).toMatch(/<p class="gap svelte-[\w-]+">Earlier messages are on the machine<\/p>/)
-    expect(flat(threadSource)).toContain('.gap { margin: 0; color: var(--muted); font-size: 13px; text-align: center; }')
+  it('draws a message of yours as your bubble, without a state', () => {
+    const body = thread(threadChat([said(2, 'user', 'yes, run it')]))
+    expect(body).toContain('aria-label="Your message"')
+    expect(body).not.toContain('class="state')
+    expect(flat(threadSource)).toContain(
+      "{:else if said(bubble.message)} <Sent text={bubble.message.text} chips={[]} state={null} reason={null} chat={null} />",
+    )
   })
 
-  it('draws each message of the agent as markdown, each with the time it was written', () => {
-    const conversation = [GAP, ASKED, agentSaid(2, 'Tests **pass**.', { written: '2026-11-09T11:38:00.000Z' })]
-    const body = thread(threadChat(conversation))
+  it('draws each message of the agent, or of another role, as markdown with the time it was written', () => {
+    const messages = [ASKED, said(2, 'other', 'Tests **pass**.', '2026-11-09T11:38:00.000Z')]
+    const body = thread(threadChat(messages))
     expect([...body.matchAll(/<p class="written svelte-[\w-]+">([^<]*)<\/p>/g)].map((found) => found[1])).toEqual([
       '13 min',
       '5 min',
     ])
     expect(body).toContain('<strong')
+    expect(flat(threadSource)).toContain('.written { margin: 0 0 var(--gap); color: var(--muted); font-size: 13px; }')
   })
 
-  it('marks only the last message of the agent whose turn is not over, quietly, after its text', () => {
-    const conversation = [GAP, { ...ASKED, turn_over: false }, agentSaid(2, 'Writing it', { turn_over: false })]
-    const body = thread(threadChat(conversation))
-    expect(count(body, 'More to come…')).toBe(1)
-    expect(body).toMatch(/<p class="going svelte-[\w-]+">More to come…<\/p>/)
-    expect(at(body, 'Writing it')).toBeLessThan(at(body, 'More to come…'))
-    expect(flat(threadSource)).toContain('.written, .going { color: var(--muted); font-size: 13px; }')
+  it('has no gap line, no mark of more to come and no unconfirmed send', () => {
+    const source = flat(threadSource)
+    for (const gone of ['Earlier messages are on the machine', 'More to come', 'Not confirmed', '.gap', '.going']) {
+      expect(source).not.toContain(gone)
+    }
   })
 
-  it.each([true, null])('leaves the mark out when the last turn is %o', (turnOver) => {
-    const body = thread(threadChat([GAP, { ...ASKED, turn_over: false }, agentSaid(2, 'Done.', { turn_over: turnOver })]))
-    expect(body).not.toContain('More to come')
+  it('offers Retry and Edit on the send that failed', () => {
+    expect(count(thread(threadChat([ASKED], outgoing('failed'))), 'Retry')).toBe(1)
+    expect(thread(threadChat([ASKED]))).not.toContain('Retry')
   })
 
-  it('offers Retry and Edit only on your last message, while the chat sent it', () => {
-    const conversation = [GAP, yours(1, 'failed'), ASKED, yours(3, 'failed')]
-    expect(count(thread(threadChat(conversation, outgoing('failed'))), 'Retry')).toBe(1)
-    expect(thread(threadChat(conversation))).not.toContain('Retry')
+  it('shows the send the chat shows, sending while it is on its way', () => {
+    expect(thread(threadChat([ASKED], outgoing('sending')))).toContain('Sending…')
+    expect(flat(threadSource)).toContain('const bubbles = $derived(threadOf(chat.conversation.messages, chat.shownSend))')
   })
 
-  it('shows a send the chat closed on as not confirmed', () => {
-    expect(thread(threadChat([GAP, ASKED, yours(2, 'sending')]))).toContain(
-      'Not confirmed: the chat closed before an answer came back',
-    )
-  })
-
-  it('shows your message sending while the chat sends it', () => {
-    expect(thread(threadChat([GAP, ASKED, yours(2, 'sending')], outgoing('sending')))).toContain('Sending…')
-  })
-
-  it.each<[string, Chat['reading'], string]>([
-    ['that it is reading', { kind: 'loading' }, 'Reading its last message…'],
-    ['why it cannot read', { kind: 'unreadable', reason: 'no message yet' }, 'no message yet'],
-  ])('says %s after the conversation, muted, above the line', (_, reading, text) => {
-    const body = thread(threadChat([GAP, ASKED, yours(2, 'sent', { text: 'yes, run it' })], null, reading))
+  it.each<[string, Chat['reading'], Message[], string]>([
+    ['that it is reading', { kind: 'loading' }, [], 'Reading the conversation…'],
+    ['why it cannot read', { kind: 'unreadable', reason: 'pane 12 runs no agent' }, [ASKED], 'pane 12 runs no agent'],
+    ['that there is nothing yet', { kind: 'read' }, [], 'No messages yet'],
+  ])('says %s after the conversation, muted, above the line', (_, reading, messages, text) => {
+    const body = thread(threadChat(messages, null, reading))
     expect(body).toMatch(new RegExp(`<p class="reason svelte-[\\w-]+">${text}</p>`))
-    expect(at(body, 'yes, run it')).toBeLessThan(at(body, text))
     expect(at(body, text)).toBeLessThan(at(body, '<p class="said'))
   })
 
-  it('says nothing of the reading once a message is read', () => {
-    expect(thread(threadChat([GAP, ASKED]))).not.toContain('class="reason')
+  it('says nothing of the reading once something is shown', () => {
+    expect(thread(threadChat([ASKED]))).not.toContain('class="reason')
+    expect(thread(threadChat([], outgoing('sending')))).not.toContain('class="reason')
   })
 
-  it('replaces a growing message in its place, without reading it again from the start', async () => {
-    const said = ['Reading thread.ts', 'Reading thread.ts and chat.svelte.ts']
-    const chat = new Chat(1, ROW.pane, () => Promise.resolve(ok({ ...message(said.shift() ?? ''), turn_over: false })), unsent, unpressed, unmarked, unattached, still, timers, unasked, unkept)
+  it('says it loads earlier messages at the top, with a spinner', () => {
+    const chat = threadChat([ASKED], null, { kind: 'read' }, true)
+    chat.earlier = { kind: 'loading' }
+    const body = thread(chat)
+    expect(body).toMatch(/<p class="earlier svelte-[\w-]+"><span class="spinner[^]*?<\/span>(?:<!---->)?Loading earlier messages…<\/p>/)
+    expect(at(body, 'Loading earlier messages…')).toBeLessThan(at(body, 'Shall I run the migration?'))
+  })
+
+  it('says why earlier messages were not read, with Retry, and nothing else while idle', () => {
+    const chat = threadChat([ASKED], null, { kind: 'read' }, true)
+    expect(thread(chat)).not.toContain('class="earlier')
+    chat.earlier = { kind: 'failed', reason: 'the connection dropped' }
+    const body = thread(chat)
+    expect(body).toContain('Earlier messages were not read: the connection dropped')
+    expect(action(body, 'Retry')?.[2]).toBe(' aria-label="Retry earlier messages"')
+    expect(action(body, 'Retry')?.[3]).toContain('<path d="M3 3v5h5"></path>')
+    expect(at(body, 'Retry')).toBeLessThan(at(body, 'Shall I run the migration?'))
+    expect(flat(threadSource)).toContain(
+      '<Button tone="plain" label="Retry earlier messages" onclick={() => void chat.retryEarlier()}>',
+    )
+    expect(flat(threadSource)).toContain(
+      '.earlier { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin: 0; color: var(--muted); font-size: 13px; text-align: center; }',
+    )
+  })
+
+  it('replaces a growing message in its place', async () => {
+    const pages = [
+      page([said(1, 'assistant', 'Reading thread.ts')]),
+      page([said(1, 'assistant', 'Reading thread.ts and chat.svelte.ts')]),
+    ]
+    const history = () => Promise.resolve(ok(pages.shift() ?? page([])))
+    const chat = new Chat(1, ROW.pane, history, unsent, unpressed, unmarked, unattached, still, timers, unasked)
     chat.see(1, [{ ...ROW, status: 'working' }])
     await chat.refresh()
     expect(thread(chat)).toContain('Reading thread.ts')
@@ -336,25 +334,33 @@ describe('Thread', () => {
     const body = thread(chat)
     expect(body).toContain('Reading thread.ts and chat.svelte.ts')
     expect(count(body, '<article class="message')).toBe(1)
-    expect(body).not.toContain('Reading its last message…')
     expect(threadSource).not.toContain('{#key')
   })
 
-  it('keys each entry by its id, so a growing message keeps its place', () => {
-    expect(flat(threadSource)).toContain('{#each bubbles as { entry, live, going } (entry.id)}')
+  it('keys each bubble, so a growing message keeps its place', () => {
+    expect(flat(threadSource)).toContain('{#each bubbles as bubble (bubble.key)}')
   })
 
-  it("lands once drawn by the change: the end on opening and after a send, a new answer's start at the end, else the end, or nowhere away from it", () => {
+  it("lands once drawn by the change: the end on opening and after a send, the place kept for earlier messages or a change of the earlier line, a new answer's start at the end, else the end, or nowhere away from it", () => {
     const source = flat(threadSource)
     expect(source).toContain(
-      '$effect.pre(() => { void chat.reading const outgoing = chat.outgoing const answer = lastAnswer(chat.conversation) const was = drawn drawn = chat.conversation.length > 0 const sent = sentAnew(shownSend, outgoing) const fresh = answer !== null && answer !== shownAnswer shownSend = outgoing shownAnswer = answer if (drawn) { land(landingAfter({ opened: !was, sent, pinned: untrack(ending), fresh }), answer) } })',
+      '$effect.pre(() => { void chat.reading const outgoing = chat.shownSend const answer = lastAnswer(bubbles) const ends = endsOf(chat.conversation.messages) const line = chat.earlier.kind const earlier = movedAbove(shownEnds, ends, shownLine, line) const was = drawn drawn = bubbles.length > 0 const sent = sentAnew(shownSend, outgoing) const fresh = answeredAnew(shownAnswer, answer) shownSend = outgoing shownAnswer = answer shownEnds = ends shownLine = line if (drawn) { const kept = earlier ? fromEnd(scroller()) : 0 const landing = landingAfter({ opened: !was, sent, earlier, pinned: untrack(ending), fresh }) void tick().then(() => landed(landing, answer, kept)) } })',
     )
     expect(source).toContain(
-      "const land = (landing: Landing, answer: AgentEntry | null) => { if (landing === 'end') { void tick().then(toEnd) } else if (landing === 'start' && answer !== null) { void tick().then(() => toStart(answer)) } }",
+      "const landed = (landing: Landing, answer: Message | null, kept: number) => { if (landing === 'end') { toEnd() } else if (landing === 'start' && answer !== null) { toStart(answer) } else if (landing === 'keep') { keepFromEnd(scroller(), kept) } look() }",
     )
     expect(source).toContain('const toEnd = () => { const scrolling = scroller() scrolling.scrollTo({ top: scrolling.scrollHeight }) }')
     expect(source).toContain(
       'const ending = () => { const { scrollTop, clientHeight, scrollHeight } = scroller() return atEnd(scrollTop, clientHeight, scrollHeight) }',
+    )
+  })
+
+  it('reads earlier messages near the top, as the box scrolls, as the page scrolls, and after each landing', () => {
+    const source = flat(threadSource)
+    expect(source).toContain('const look = () => { if (nearTop(scroller().scrollTop)) { void chat.readEarlier() } }')
+    expect(source).toContain('const scrolled = () => { pinned = ending() left = fromEnd(scroller()) look() }')
+    expect(source).toContain(
+      "$effect(() => { const paged = () => { if (!boxed) look() } addEventListener('scroll', paged, { passive: true }) return () => removeEventListener('scroll', paged) })",
     )
   })
 
@@ -364,14 +370,14 @@ describe('Thread', () => {
       'const seenTop = () => { const view = boxed && box !== undefined ? box.getBoundingClientRect() : { top: 0, bottom: innerHeight } return under(view, bar?.getBoundingClientRect() ?? null).top }',
     )
     expect(source).toContain(
-      'const toStart = (answer: AgentEntry) => { const message = messages[answer.id] if (message === undefined || message === null) { toEnd() return } const scrolling = scroller() const { scrollTop, scrollHeight, clientHeight } = scrolling const start = scrollTop + message.getBoundingClientRect().top - drop - seenTop() scrolling.scrollTo({ top: startTop(scrollTop, scrollHeight - clientHeight, start) }) }',
+      'const toStart = (answer: Message) => { const message = messages[answer.id] if (message === undefined || message === null) { toEnd() return } const scrolling = scroller() const { scrollTop, scrollHeight, clientHeight } = scrolling const start = scrollTop + message.getBoundingClientRect().top - drop - seenTop() scrolling.scrollTo({ top: startTop(scrollTop, scrollHeight - clientHeight, start) }) }',
     )
-    expect(source).toContain('<article class="message" bind:this={messages[entry.id]}>')
+    expect(source).toContain('<article class="message" bind:this={messages[bubble.message.id]}>')
   })
 
   it('starts with nothing drawn, so the first conversation, send and answer it sees are told apart', () => {
     expect(flat(threadSource)).toContain(
-      'let drawn = false let shownSend: Outgoing | null = null let shownAnswer: AgentEntry | null = null',
+      'let drawn = false let shownSend: Outgoing | null = null let shownAnswer: Message | null = null let shownEnds = endsOf([])',
     )
   })
 
@@ -400,7 +406,6 @@ describe('Thread', () => {
   })
 
   it('keeps the place of a reader who scrolled up as the keyboard closes, by the distance from the end', () => {
-    expect(flat(threadSource)).toContain('const scrolled = () => { pinned = ending() left = fromEnd(scroller()) }')
     expect(flat(threadSource)).toContain(
       '<div class="thread" class:boxed bind:this={box} bind:clientHeight={tall} onscroll={scrolled}>',
     )

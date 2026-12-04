@@ -16,6 +16,7 @@ const UNNAMED: &str = "pasted.png";
 #[derive(Default, Deserialize)]
 struct Request {
     args: Vec<String>,
+    stdin: Option<String>,
 }
 
 pub(super) async fn requests(
@@ -25,7 +26,7 @@ pub(super) async fn requests(
 ) -> Result<Exit, Error> {
     answer_lines(stdin, out, |line| {
         let request: Request = serde_json::from_str(line).unwrap_or_default();
-        dispatch::answered(world, &request.args).reply()
+        dispatch::answered(world, &request.args, request.stdin.as_deref()).reply()
     })
     .await
 }

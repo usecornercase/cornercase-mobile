@@ -9,6 +9,7 @@ pub(crate) const CLIPBOARD: &str = event!("clipboard");
 pub(crate) const CLOSED: &str = event!("closed");
 pub(crate) const DROPPED: &str = event!("dropped");
 pub(crate) const EXITED: &str = event!("exited");
+pub(crate) const LAST_MESSAGE: &str = event!("last-message");
 pub(crate) const NOTICE: &str = event!("notice");
 pub(crate) const NOTICE_MACHINE: &str = event!("notice-machine");
 pub(crate) const NOTICE_SOUND: &str = event!("notice-sound");

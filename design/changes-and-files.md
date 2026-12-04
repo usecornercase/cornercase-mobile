@@ -27,7 +27,7 @@ A workspace's git changes from the phone, usually an agent's worktree: the list 
 
 ## Reading a diff
 
-- **One-shot, on the transport**, as the chat's `last_message`: `changes file` writes nothing, so it does not wait behind sends in the queue.
+- **One-shot, on the transport**, as the chat's `messages`: `changes file` writes nothing, so it does not wait behind sends in the queue.
 - **Read again when its file's `digest` changes** in a summary that is `ready`, so an agent's edit shows without a tap; the digest kept is the row's at the time of the read. When the file leaves the list, the diff says `<path> no longer has changes` (with an `info` toast) and is not read again.
 - **The newest read wins**: each read and each close takes a generation, and an answer of an older one, or for another file, is dropped (two quick taps, a read under a newer summary).
 - **`binary` and `too large`** come without hunks; the screen says so in the diff's place. A `lockfile` is read and shown like any file, with its tag in the list.

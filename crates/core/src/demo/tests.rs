@@ -134,8 +134,9 @@ mod anything_else {
     #[case::a_paste_that_does_not_speak_json(&["paste-file"])]
     #[case::events_that_do_not_speak_json(&["events"])]
     #[case::a_close_without_the_agent(&["close", "--pane", "4", "--boot", "demo", "--json"])]
-    #[case::a_last_message_without_json(&["read", "--last-message", "--pane", "4"])]
-    #[case::a_read_without_last_message(&["read", "--pane", "4", "--json"])]
+    #[case::messages_without_json(&["read", "--messages", "--pane", "4"])]
+    #[case::the_last_message(&["read", "--last-message", "--pane", "4", "--json"])]
+    #[case::a_read_without_messages(&["read", "--pane", "4", "--json"])]
     #[case::a_close_without_json(&["close", "--agent", "--pane", "4", "--boot", "demo"])]
     #[tokio::test]
     async fn fails_naming_what_was_asked(#[case] argv: &[&str]) {

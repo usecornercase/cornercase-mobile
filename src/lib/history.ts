@@ -1,110 +1,56 @@
-import type {
-  commands,
-  HistoryEntry_Serialize as Entry,
-  LastMessage_Serialize as LastMessage,
-  SendState,
-} from './bindings'
-import type { Reading } from './chat.svelte'
+import type { commands, Message_Serialize as Message, Messages_Serialize as Messages, Page } from './bindings'
 
-type Heard = Reading | { kind: 'lost'; reason: string }
+export type History = typeof commands.messages
 
-type Recorded = { entries: Entry[]; id: number }
+export type Conversation = { conversation: string | null; messages: Message[]; moreBefore: boolean }
 
-export type AgentEntry = Extract<Entry, { kind: 'agent' }>
+export const EMPTY: Conversation = { conversation: null, messages: [], moreBefore: false }
 
-export const nextId = (entries: Entry[]) => entries.reduce((next, entry) => Math.max(next, entry.id + 1), 0)
+export const LAST: Page = { kind: 'last' }
 
-const gap = (entries: Entry[], seen: number): Entry => ({ kind: 'gap', id: nextId(entries), seen })
-
-const opened = (entries: Entry[], seen: number, continuous: boolean) => {
-  const last = entries.at(-1)
-  if (last === undefined || (!continuous && last.kind !== 'gap')) {
-    return [...entries, gap(entries, seen)]
-  }
-  return entries
+export const followFrom = (shown: Conversation): Page => {
+  const last = shown.messages.at(-1)
+  return last === undefined ? LAST : { kind: 'after', id: last.id - 1 }
 }
 
-const tidy = (entries: Entry[]) => {
-  const kept = entries.filter((entry, at) => entry.kind !== 'gap' || entries[at - 1]?.kind !== 'gap')
-  const end = kept.findLastIndex((entry) => entry.kind !== 'gap')
-  return kept.slice(0, end + 1)
+const another = (shown: Conversation, page: Pick<Messages, 'conversation'>) =>
+  shown.conversation !== null && page.conversation !== null && shown.conversation !== page.conversation
+
+const fresh = (page: Messages, conversation: string | null): Conversation => ({
+  conversation,
+  messages: page.messages,
+  moreBefore: page.more_before,
+})
+
+export const applied = (shown: Conversation, page: Messages, asked: Page): Conversation | null => {
+  if (asked.kind !== 'after') {
+    return fresh(page, page.conversation)
+  }
+  if (another(shown, page) || page.messages.length === 0) {
+    return null
+  }
+  const conversation = page.conversation ?? shown.conversation
+  if (page.messages[0].id !== asked.id + 1) {
+    return fresh(page, conversation)
+  }
+  const before = shown.messages.filter((message) => message.id <= asked.id)
+  return { conversation, messages: [...before, ...page.messages], moreBefore: shown.moreBefore }
 }
 
-export const sent = (entries: Entry[], text: string, chips: string[], seen: number): Recorded => {
-  const before = opened(entries, seen, true)
-  const id = nextId(before)
-  return { entries: [...before, { kind: 'you', id, text, chips, state: 'sending', reason: null, seen }], id }
+export const withEarlier = (shown: Conversation, page: Messages, before: number): Conversation => {
+  if (another(shown, page) || shown.messages[0]?.id !== before) {
+    return shown
+  }
+  const earlier = page.messages.filter((message) => message.id < before)
+  return { ...shown, messages: [...earlier, ...shown.messages], moreBefore: page.more_before }
 }
 
-export const restated = (entries: Entry[], id: number, state: SendState, reason: string | null) =>
-  entries.map((entry) => (entry.kind === 'you' && entry.id === id ? { ...entry, state, reason } : entry))
-
-export const edited = (entries: Entry[], id: number) =>
-  tidy(entries.filter((entry) => entry.kind !== 'you' || entry.id !== id))
-
-const unchanged = (last: AgentEntry, message: LastMessage) =>
-  last.text === message.text && last.written === message.written && last.turn_over === message.turn_over
-
-const grows = (last: AgentEntry, message: LastMessage) =>
-  (last.text === message.text && last.written === message.written) ||
-  (last.written !== null && last.written === message.written) ||
-  (message.text.length > last.text.length && message.text.startsWith(last.text))
-
-const grown = (entries: Entry[], last: AgentEntry, message: LastMessage) =>
-  entries.map((entry) =>
-    entry === last ? { ...last, text: message.text, written: message.written, turn_over: message.turn_over } : entry,
-  )
-
-export const lastAgent = (entries: Entry[]) => entries.findLast((entry): entry is AgentEntry => entry.kind === 'agent')
-
-export const heard = (entries: Entry[], reading: Heard, seen: number, continuous: boolean) => {
-  if (reading.kind !== 'message') {
-    return entries
+export const arrived = (before: Conversation, after: Conversation): Message[] => {
+  if (another(before, after)) {
+    return after.messages
   }
-  const { message } = reading
-  const last = lastAgent(entries)
-  if (last !== undefined && unchanged(last, message)) {
-    return entries
-  }
-  if (last !== undefined && grows(last, message)) {
-    return grown(entries, last, message)
-  }
-  const before = opened(entries, seen, continuous)
-  const { text, written, turn_over } = message
-  return [...before, { kind: 'agent' as const, id: nextId(before), text, written, turn_over, seen }]
+  const last = before.messages.at(-1)?.id ?? 0
+  return after.messages.filter((message) => message.id > last)
 }
 
-export type HistoryCalls = Pick<typeof commands, 'historyLoad' | 'historySave'>
-
-export type Kept = {
-  entries: Entry[]
-  keep: (entries: Entry[]) => void
-}
-
-export type History = {
-  open: (machine: number, boot: string, pane: number) => Promise<Kept>
-}
-
-type Place = { machine: number; boot: string; pane: number }
-
-export class LocalHistory implements History {
-  #calls: HistoryCalls
-  #writing: Promise<void> = Promise.resolve()
-
-  constructor(calls: HistoryCalls) {
-    this.#calls = calls
-  }
-
-  async open(machine: number, boot: string, pane: number): Promise<Kept> {
-    const place = { machine, boot, pane }
-    const loading = this.#writing.then(() => this.#calls.historyLoad(machine, boot, pane).catch((): Entry[] => []))
-    this.#writing = loading.then(() => undefined)
-    return { entries: await loading, keep: (entries) => this.#keep(place, entries) }
-  }
-
-  #keep({ machine, boot, pane }: Place, entries: Entry[]) {
-    this.#writing = this.#writing
-      .then(() => this.#calls.historySave(machine, boot, pane, entries))
-      .catch(() => undefined)
-  }
-}
+export const said = (message: Message) => message.role === 'user'

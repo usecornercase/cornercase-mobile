@@ -1,12 +1,29 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte'
+  import type { Message_Serialize as Message } from '../../lib/bindings'
   import { elapsed } from '../../lib/board'
-  import type { Chat, Outgoing } from '../../lib/chat.svelte'
+  import type { Chat, Earlier, Outgoing } from '../../lib/chat.svelte'
   import { fromEnd, keepFromEnd } from '../../lib/fromEnd'
-  import type { AgentEntry } from '../../lib/history'
+  import { said } from '../../lib/history'
   import { under } from '../../lib/reveal'
-  import { atEnd, landingAfter, lastAnswer, readingNote, sentAnew, startTop, threadOf, type Landing } from '../../lib/thread'
+  import {
+    answeredAnew,
+    atEnd,
+    endsOf,
+    landingAfter,
+    lastAnswer,
+    movedAbove,
+    nearTop,
+    readingNote,
+    sentAnew,
+    startTop,
+    threadOf,
+    type Landing,
+  } from '../../lib/thread'
+  import Button from '../../lib/ui/Button.svelte'
+  import Icon from '../../lib/ui/Icon.svelte'
   import Markdown from '../../lib/ui/Markdown.svelte'
+  import Spinner from '../../lib/ui/Spinner.svelte'
   import AgentLine from './AgentLine.svelte'
   import Sent from './Sent.svelte'
 
@@ -18,8 +35,8 @@
     bar = null,
   }: { chat: Chat; now: number; boxed?: boolean; drop?: number; bar?: HTMLElement | null } = $props()
 
-  const bubbles = $derived(threadOf(chat.conversation, chat.outgoing !== null))
-  const note = $derived(readingNote(chat.reading))
+  const bubbles = $derived(threadOf(chat.conversation.messages, chat.shownSend))
+  const note = $derived(readingNote(chat.reading, bubbles.length === 0))
 
   let box = $state<HTMLElement>()
   let tall = $state(0)
@@ -37,12 +54,18 @@
     return atEnd(scrollTop, clientHeight, scrollHeight)
   }
 
+  const look = () => {
+    if (nearTop(scroller().scrollTop)) {
+      void chat.readEarlier()
+    }
+  }
+
   const seenTop = () => {
     const view = boxed && box !== undefined ? box.getBoundingClientRect() : { top: 0, bottom: innerHeight }
     return under(view, bar?.getBoundingClientRect() ?? null).top
   }
 
-  const toStart = (answer: AgentEntry) => {
+  const toStart = (answer: Message) => {
     const message = messages[answer.id]
     if (message === undefined || message === null) {
       toEnd()
@@ -54,17 +77,22 @@
     scrolling.scrollTo({ top: startTop(scrollTop, scrollHeight - clientHeight, start) })
   }
 
-  const land = (landing: Landing, answer: AgentEntry | null) => {
+  const landed = (landing: Landing, answer: Message | null, kept: number) => {
     if (landing === 'end') {
-      void tick().then(toEnd)
+      toEnd()
     } else if (landing === 'start' && answer !== null) {
-      void tick().then(() => toStart(answer))
+      toStart(answer)
+    } else if (landing === 'keep') {
+      keepFromEnd(scroller(), kept)
     }
+    look()
   }
 
   let drawn = false
   let shownSend: Outgoing | null = null
-  let shownAnswer: AgentEntry | null = null
+  let shownAnswer: Message | null = null
+  let shownEnds = endsOf([])
+  let shownLine: Earlier['kind'] = 'idle'
   let wasBoxed = untrack(() => boxed)
   let pinned = true
   let left = 0
@@ -72,21 +100,37 @@
   const scrolled = () => {
     pinned = ending()
     left = fromEnd(scroller())
+    look()
   }
 
   $effect.pre(() => {
     void chat.reading
-    const outgoing = chat.outgoing
-    const answer = lastAnswer(chat.conversation)
+    const outgoing = chat.shownSend
+    const answer = lastAnswer(bubbles)
+    const ends = endsOf(chat.conversation.messages)
+    const line = chat.earlier.kind
+    const earlier = movedAbove(shownEnds, ends, shownLine, line)
     const was = drawn
-    drawn = chat.conversation.length > 0
+    drawn = bubbles.length > 0
     const sent = sentAnew(shownSend, outgoing)
-    const fresh = answer !== null && answer !== shownAnswer
+    const fresh = answeredAnew(shownAnswer, answer)
     shownSend = outgoing
     shownAnswer = answer
+    shownEnds = ends
+    shownLine = line
     if (drawn) {
-      land(landingAfter({ opened: !was, sent, pinned: untrack(ending), fresh }), answer)
+      const kept = earlier ? fromEnd(scroller()) : 0
+      const landing = landingAfter({ opened: !was, sent, earlier, pinned: untrack(ending), fresh })
+      void tick().then(() => landed(landing, answer, kept))
     }
+  })
+
+  $effect(() => {
+    const paged = () => {
+      if (!boxed) look()
+    }
+    addEventListener('scroll', paged, { passive: true })
+    return () => removeEventListener('scroll', paged)
   })
 
   $effect(() => {
@@ -101,22 +145,28 @@
 
 <div class="thread" class:boxed bind:this={box} bind:clientHeight={tall} onscroll={scrolled}>
   <div class="entries" style:transform={drop > 0 ? `translateY(${drop}px)` : undefined}>
-    {#each bubbles as { entry, live, going } (entry.id)}
-      {#if entry.kind === 'you'}
-        <Sent {entry} chat={live ? chat : null} />
-      {:else if entry.kind === 'agent'}
-        {@const written = elapsed(entry.written, now)}
-        <article class="message" bind:this={messages[entry.id]}>
+    {#if chat.earlier.kind === 'loading'}
+      <p class="earlier"><Spinner />Loading earlier messages…</p>
+    {:else if chat.earlier.kind === 'failed'}
+      <div class="earlier">
+        <p class="unread">Earlier messages were not read: {chat.earlier.reason}</p>
+        <Button tone="plain" label="Retry earlier messages" onclick={() => void chat.retryEarlier()}><Icon name="rotate-ccw" size={16} />Retry</Button>
+      </div>
+    {/if}
+    {#each bubbles as bubble (bubble.key)}
+      {#if bubble.kind === 'you'}
+        {@const { text, chips, state, reason } = bubble.outgoing}
+        <Sent {text} chips={chips.map((chip) => chip.name)} {state} {reason} {chat} />
+      {:else if said(bubble.message)}
+        <Sent text={bubble.message.text} chips={[]} state={null} reason={null} chat={null} />
+      {:else}
+        {@const written = elapsed(bubble.message.written, now)}
+        <article class="message" bind:this={messages[bubble.message.id]}>
           {#if written !== ''}
             <p class="written">{written}</p>
           {/if}
-          <Markdown text={entry.text} />
-          {#if going}
-            <p class="going">More to come…</p>
-          {/if}
+          <Markdown text={bubble.message.text} />
         </article>
-      {:else}
-        <p class="gap">Earlier messages are on the machine</p>
       {/if}
     {/each}
     {#if note !== null}
@@ -164,18 +214,10 @@
     min-width: 0;
   }
 
-  .written,
-  .going {
-    color: var(--muted);
-    font-size: 13px;
-  }
-
   .written {
     margin: 0 0 var(--gap);
-  }
-
-  .going {
-    margin: var(--gap) 0 0;
+    color: var(--muted);
+    font-size: 13px;
   }
 
   .reason {
@@ -183,10 +225,19 @@
     color: var(--muted);
   }
 
-  .gap {
+  .earlier {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     margin: 0;
     color: var(--muted);
     font-size: 13px;
     text-align: center;
+  }
+
+  .unread {
+    margin: 0;
   }
 </style>

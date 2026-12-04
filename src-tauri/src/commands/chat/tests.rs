@@ -6,28 +6,39 @@ use super::{mark_pane_reviewed, press_key, send_message};
 use crate::commands::error::CommandError;
 use crate::test_util::{Ipc, Studio, connected_with, queueing, written};
 
-const READ: &[&str] = &["read", "--last-message", "--pane", "543", "--json"];
-const TURN_OVER: &str = include_str!(concat!(
+const READ: &[&str] = &["read", "--messages", "--pane", "543", "--last", "20", "--json"];
+const PAGE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../crates/core/tests/fixtures/control/last-message/0.13.19/turn-over.json"
+    "/../crates/core/tests/fixtures/control/read-messages/v1/page.json"
 ));
 const NO_PANE: &str = "Error: there is no pane 543; `cornercase status` lists them";
 const SEND: [&str; 7] = ["send", "--pane", "543", "--enter", "--timeout", "30", "-"];
 const FORCED: [&str; 8] = ["send", "--pane", "543", "--force", "--enter", "--timeout", "30", "-"];
 
-mod reading_the_last_message {
+mod reading_the_conversation {
     use super::*;
 
+    fn newest() -> Value {
+        json!({ "pane": 543, "asked": { "kind": "last" } })
+    }
+
+    #[rstest]
+    #[case::the_newest(json!({ "kind": "last" }), READ)]
+    #[case::before_an_id(
+        json!({ "kind": "before", "id": 41 }),
+        &["read", "--messages", "--pane", "543", "--before", "41", "--last", "20", "--json"]
+    )]
+    #[case::after_an_id(
+        json!({ "kind": "after", "id": 41 }),
+        &["read", "--messages", "--pane", "543", "--after", "41", "--last", "20", "--json"]
+    )]
     #[tokio::test(start_paused = true)]
-    async fn answers_what_cornercase_printed_for_the_pane() {
-        let lines: Vec<&str> = TURN_OVER.lines().collect();
-        let ipc = connected_with(|fake| fake.answer(READ, &lines, &[], 0)).await;
-        let message = ipc.invoke("last_message", json!({ "pane": 543 })).expect("a last message");
-        let printed: Value = serde_json::from_str(TURN_OVER).expect("the fixture parses");
-        assert_eq!(message["pane"], 543);
-        assert_eq!(message["agent"], printed["agent"]);
-        assert_eq!(message["text"], printed["text"]);
-        assert_eq!(message["turn_over"], true);
+    async fn answers_what_cornercase_printed_for_the_page(#[case] page: Value, #[case] argv: &[&str]) {
+        let lines: Vec<&str> = PAGE.lines().collect();
+        let ipc = connected_with(|fake| fake.answer(argv, &lines, &[], 0)).await;
+        let read = ipc.invoke("messages", json!({ "pane": 543, "asked": page })).expect("a page");
+        let printed: Value = serde_json::from_str(PAGE).expect("the fixture parses");
+        assert_eq!(read, printed);
     }
 
     #[rstest]
@@ -36,7 +47,7 @@ mod reading_the_last_message {
     #[tokio::test(start_paused = true)]
     async fn fails_with_the_reason_of_its_one_target(#[case] stderr: &str) {
         let ipc = connected_with(|fake| fake.answer(READ, &[], &[stderr], 1)).await;
-        let refused = ipc.invoke("last_message", json!({ "pane": 543 })).expect_err("no such pane");
+        let refused = ipc.invoke("messages", newest()).expect_err("no such pane");
         assert_eq!(
             refused,
             json!({ "code": "failed", "message": "there is no pane 543; `cornercase status` lists them" })
@@ -46,7 +57,7 @@ mod reading_the_last_message {
     #[tokio::test(start_paused = true)]
     async fn keeps_any_other_error_as_it_is() {
         let ipc = connected_with(|fake| fake.fail(READ, Error::Dropped)).await;
-        let refused = ipc.invoke("last_message", json!({ "pane": 543 })).expect_err("the read dropped");
+        let refused = ipc.invoke("messages", newest()).expect_err("the read dropped");
         assert_eq!(refused, json!({ "code": "dropped", "message": Error::Dropped.to_string() }));
     }
 }
@@ -225,7 +236,9 @@ mod without_a_connection {
     #[test]
     fn says_it_is_not_connected() {
         let ipc = Ipc::new(Studio::new().reloaded());
-        let refused = ipc.invoke("last_message", json!({ "pane": 543 })).expect_err("nothing to read from");
+        let refused = ipc
+            .invoke("messages", json!({ "pane": 543, "asked": { "kind": "last" } }))
+            .expect_err("nothing to read from");
         assert_eq!(refused, json!({ "code": "not_connected", "message": "no machine is connected" }));
     }
 

@@ -482,6 +482,47 @@ mod a_pane_status {
     }
 }
 
+mod a_last_message {
+    use super::*;
+
+    fn last_message(pane: Option<u64>) -> String {
+        let mut line = json!({ "time": HEARD, "event": "last-message", "agent": "claude", "project": 1, "workspace": 2, "tab": 3 });
+        if let Some(pane) = pane {
+            line["pane"] = json!(pane);
+        }
+        line.to_string()
+    }
+
+    async fn heard_after(event: String) -> (MachineId, Recorder) {
+        let studio = Studio::new();
+        let fake = later(serving(&[with_claude(7, "waiting")]), EVENTS, &[event]);
+        let recorder = watched(studio.id, fake, studio.state.shared_machines());
+        settle().await;
+        (studio.id, recorder)
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn is_sent_for_its_pane_without_a_pane_status_or_the_agents() {
+        let (machine, recorder) = heard_after(last_message(Some(4))).await;
+        assert_eq!(recorder.last_messages(), [LastMessageChanged { machine: machine.0, pane: 4 }]);
+        assert_eq!(recorder.pane_statuses(), []);
+        assert_eq!(rows(&recorder), [Some(claude("waiting", None))]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn is_not_sent_without_a_pane() {
+        let (_, recorder) = heard_after(last_message(None)).await;
+        assert_eq!(recorder.last_messages(), []);
+        assert_eq!(recorder.pane_statuses(), []);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn is_not_sent_for_a_status_event() {
+        let (_, recorder) = heard_after(status_event("waiting")).await;
+        assert_eq!(recorder.last_messages(), []);
+    }
+}
+
 mod an_event {
     use super::*;
 
@@ -497,6 +538,10 @@ mod an_event {
     #[case::pane_status_changed_after_a_drop(
         Emitted::PaneStatus(PaneStatusChanged { machine: 7, pane: None }),
         json!({ "machine": 7, "pane": null })
+    )]
+    #[case::last_message_changed(
+        Emitted::LastMessage(LastMessageChanged { machine: 7, pane: 4 }),
+        json!({ "machine": 7, "pane": 4 })
     )]
     #[case::terminal_changed(closed_terminal(), closed_terminal_json())]
     #[case::question_changed(asked(), asked_json())]
@@ -514,6 +559,7 @@ mod an_event {
             Emitted::Connection(changed) => serde_json::to_value(changed),
             Emitted::Agents(changed) => serde_json::to_value(changed),
             Emitted::PaneStatus(changed) => serde_json::to_value(changed),
+            Emitted::LastMessage(changed) => serde_json::to_value(changed),
             Emitted::Terminal(changed) => serde_json::to_value(changed),
             Emitted::Question(changed) => serde_json::to_value(changed),
             Emitted::Changes(changed) => serde_json::to_value(changed),
@@ -528,6 +574,7 @@ mod an_event {
             ConnectionChanged::NAME,
             AgentsChanged::NAME,
             PaneStatusChanged::NAME,
+            LastMessageChanged::NAME,
             TerminalChanged::NAME,
             QuestionChanged::NAME,
             ChangesChanged::NAME,
@@ -537,6 +584,7 @@ mod an_event {
             "connection-changed",
             "agents-changed",
             "pane-status-changed",
+            "last-message-changed",
             "terminal-changed",
             "question-changed",
             "changes-changed",
@@ -563,6 +611,11 @@ mod the_app {
     #[case::pane_status_changed(
         Emitted::PaneStatus(PaneStatusChanged { machine: 7, pane: Some(4) }),
         "pane-status-changed",
+        json!({ "machine": 7, "pane": 4 })
+    )]
+    #[case::last_message_changed(
+        Emitted::LastMessage(LastMessageChanged { machine: 7, pane: 4 }),
+        "last-message-changed",
         json!({ "machine": 7, "pane": 4 })
     )]
     #[case::terminal_changed(closed_terminal(), "terminal-changed", closed_terminal_json())]
@@ -598,6 +651,7 @@ mod a_change {
     #[case::status(event(What::Status { agent: "claude".into(), from: None, to: Some("waiting".into()) }), true)]
     #[case::dropped(event(What::Dropped { count: 3 }), true)]
     #[case::exited(event(What::Exited { program: "sh".into() }), false)]
+    #[case::last_message(event(What::LastMessage { agent: "claude".into() }), false)]
     #[case::app(Change::App, false)]
     #[case::reopened(Change::Reopened, false)]
     fn touches_the_agents_only_when_a_row_may_change(#[case] change: Change, #[case] touches: bool) {
