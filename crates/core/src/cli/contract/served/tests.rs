@@ -30,7 +30,7 @@ fn reads_the_same_as_text() {
 
 #[test]
 fn says_it_is_the_newest_version_that_brought_something_required() {
-    assert_eq!(read(descriptor(BOOT)).version, "0.14.10");
+    assert_eq!(read(descriptor(BOOT)).version, "0.14.13");
 }
 
 #[test]

@@ -99,7 +99,7 @@ the new look.
 ## The landing
 
 - **Hero, six chapters, What it needs, Get the app, footer.** The copy restates `store/app-store/en-US/description.txt`,
-  `store/app-store/review/notes.txt` and `SUPPORT.md`, and adds no claim: cornercase 0.14.10 or later on the computer
+  `store/app-store/review/notes.txt` and `SUPPORT.md`, and adds no claim: cornercase 0.14.13 or later on the computer
   (Linux or macOS, the version of `contract.rs`'s `SINCE`, which a test reads), the same network or Tailscale, no
   account and no sign-in, a link to `https://usecornercase.dev` to install cornercase, pairing from Settings › Remote
   › Phone app, and Try a demo.

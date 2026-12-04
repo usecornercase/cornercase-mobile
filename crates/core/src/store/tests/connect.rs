@@ -91,6 +91,8 @@ mod the_contract {
             lacking("mark-seen", Kind::Feature),
             lacking("paste-then-send", Kind::Feature),
             lacking("paste-undo", Kind::Feature),
+            lacking("close-agent-keep", Kind::Feature),
+            lacking("close-agent-bound", Kind::Feature),
         ];
         assert_eq!(settled(&store, driver).await, connections(Connection::Missing(expected)));
         assert_eq!(asked.all(), [format!("{LAN}: contract --json")]);

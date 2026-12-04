@@ -4,7 +4,7 @@ The active machine's screen, under the connection bar: every agent of its projec
 
 Topics, in `design/board/`:
 
-- [Closing an agent](board/closing.md) (`crates/core/src/cli/close.rs`, `src-tauri/src/commands/close.rs`, `src/lib/closeAgent.svelte.ts`, `src/lib/rowSwipe.ts`, `src/lib/ui/Sheet.svelte`, `src/lib/ui/CloseConfirm.svelte`): where the action is, the row's swipe on iOS and long press on Android and their conflicts, the confirmation as a sheet, checking again before closing, `--boot`, `Closing…` until the rows go, why nothing on disk goes and why danger, the return to the board.
+- [Closing an agent](board/closing.md) (`crates/core/src/cli/close.rs`, `src-tauri/src/commands/close.rs`, `src/lib/closeAgent.svelte.ts`, `src/lib/rowSwipe.ts`, `src/lib/ui/Sheet.svelte`, `src/lib/ui/CloseConfirm.svelte`): where the action is, the row's swipe on iOS and long press on Android and their conflicts, the confirmation as a sheet, closing only what was confirmed, `--boot`, `Closing…` until the rows go, the Reopen toast, why nothing on disk goes and why no longer danger, the return to the board.
 
 ## Rows
 

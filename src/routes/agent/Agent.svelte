@@ -149,13 +149,13 @@
     {/if}
     {#if asking !== null}
       {@const pane = row.pane}
+      {@const named = label(row, agents ?? [])}
       <CloseConfirm
         plan={asking.plan}
-        label={label(row, agents ?? [])}
-        rechecking={asking.kind === 'rechecking'}
+        label={named}
         {anchor}
         oncancel={() => closer?.cancel(pane)}
-        onconfirm={() => void closer?.confirm(pane)}
+        onconfirm={() => void closer?.confirm(pane, named)}
       />
     {/if}
   {/if}

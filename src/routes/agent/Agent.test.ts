@@ -676,6 +676,7 @@ describe('Agent, closing its agent', () => {
     keeps: [],
     run: null,
     closed: false,
+    closed_agents: 0,
     warning: null,
   }
 
@@ -685,7 +686,7 @@ describe('Agent, closing its agent', () => {
   const shown = async (kind: Closing['kind'] | 'idle', connection = CONNECTED, row: AgentRow = ROW) =>
     draw(chatWith(row), 0, connection, null, [row], await at(kind, row))
 
-  const CLOSE_AGENT = /<div class="close svelte-[\w-]+">(?:<!--[^>]*-->)*<button class="button danger svelte-[\w-]+([^"]*)"([^>]*)>([^]*?)<\/button>/
+  const CLOSE_AGENT = /<div class="close svelte-[\w-]+">(?:<!--[^>]*-->)*<button class="button plain svelte-[\w-]+([^"]*)"([^>]*)>([^]*?)<\/button>/
 
   const button = (body: string) => {
     const [, classes, attributes, inside] = body.match(CLOSE_AGENT) ?? []
@@ -703,7 +704,7 @@ describe('Agent, closing its agent', () => {
     expect(dialog(body)).toBeUndefined()
   })
 
-  it('offers a quiet danger Close agent at the foot of the large header, named by its text for VoiceOver', async () => {
+  it('offers a quiet plain Close agent at the foot of the large header, named by its text for VoiceOver', async () => {
     const body = await shown('idle')
     expect(button(body)).toEqual({ classes: 'quiet', attributes: 'type="button"', spinner: false, text: 'Close agent' })
     expect(body.search(CLOSE_AGENT)).toBeGreaterThan(body.indexOf('</header>'))
@@ -733,12 +734,13 @@ describe('Agent, closing its agent', () => {
     expect(body).not.toContain('no longer running')
   })
 
-  it.each(['confirming', 'rechecking'] as const)('asks before closing while %s, naming the agent as its header does', async (kind) => {
-    const body = await shown(kind)
+  it('asks before closing, naming the agent as its header does and closing with that name', async () => {
+    const body = await shown('confirming')
     expect(dialog(body)).toBe('Close Fix the login flow?')
+    expect(body).toContain('It can be reopened afterwards, in its conversation.')
     expect(body).toContain('Nothing is deleted from disk')
     expect(flat(agentSource)).toContain(
-      "{#if asking !== null} {@const pane = row.pane} <CloseConfirm plan={asking.plan} label={label(row, agents ?? [])} rechecking={asking.kind === 'rechecking'} {anchor} oncancel={() => closer?.cancel(pane)} onconfirm={() => void closer?.confirm(pane)} /> {/if}",
+      '{#if asking !== null} {@const pane = row.pane} {@const named = label(row, agents ?? [])} <CloseConfirm plan={asking.plan} label={named} {anchor} oncancel={() => closer?.cancel(pane)} onconfirm={() => void closer?.confirm(pane, named)} /> {/if}',
     )
   })
 
@@ -758,7 +760,7 @@ describe('Agent, closing its agent', () => {
   })
 
   it('leaves the button out of sight with the large header while the phone keyboard is open', () => {
-    expect(header(true)).toMatch(/<div class="close svelte-[\w-]+ spoken">(?:<!--[^>]*-->)*<button class="button danger/)
-    expect(header(false)).toMatch(/<div class="close svelte-[\w-]+">(?:<!--[^>]*-->)*<button class="button danger/)
+    expect(header(true)).toMatch(/<div class="close svelte-[\w-]+ spoken">(?:<!--[^>]*-->)*<button class="button plain/)
+    expect(header(false)).toMatch(/<div class="close svelte-[\w-]+">(?:<!--[^>]*-->)*<button class="button plain/)
   })
 })

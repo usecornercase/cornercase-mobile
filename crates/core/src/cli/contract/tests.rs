@@ -142,7 +142,8 @@ mod missing {
     }
 
     #[test]
-    fn cornercase_0_13_78_lacks_tls_the_pending_question_the_messages_the_unclaimed_view_and_the_pastes() {
+    fn cornercase_0_13_78_lacks_tls_the_pending_question_the_messages_the_unclaimed_view_the_pastes_and_the_kept_close()
+    {
         let descriptor: Descriptor = BEFORE_TLS.parse().expect("the contract of 0.13.78");
         let lacking = missing(&descriptor);
         let expected = [
@@ -156,6 +157,8 @@ mod missing {
             one("mark-seen", Kind::Feature, None),
             one("paste-then-send", Kind::Feature, None),
             one("paste-undo", Kind::Feature, None),
+            one("close-agent-keep", Kind::Feature, None),
+            one("close-agent-bound", Kind::Feature, None),
         ];
         assert_eq!(lacking, expected);
         let since: Vec<Option<&str>> = lacking.iter().map(Missing::since).collect();
@@ -170,12 +173,15 @@ mod missing {
             Some("0.14.3"),
             Some("0.14.9"),
             Some("0.14.10"),
+            Some("0.14.13"),
+            Some("0.14.13"),
         ];
         assert_eq!(since, versions);
     }
 
     #[test]
-    fn cornercase_0_13_19_lacks_the_cli_and_its_routes_tls_the_pending_question_the_messages_the_view_and_the_pastes() {
+    fn cornercase_0_13_19_lacks_the_cli_its_routes_tls_the_pending_question_the_messages_the_view_the_pastes_and_the_kept_close()
+     {
         let descriptor: Descriptor = BEFORE_THE_CLI.parse().expect("the contract of 0.13.19");
         let lacking = missing(&descriptor);
         let expected = [
@@ -191,6 +197,8 @@ mod missing {
             one("mark-seen", Kind::Feature, None),
             one("paste-then-send", Kind::Feature, None),
             one("paste-undo", Kind::Feature, None),
+            one("close-agent-keep", Kind::Feature, None),
+            one("close-agent-bound", Kind::Feature, None),
         ];
         assert_eq!(lacking, expected);
         let since: Vec<Option<&str>> = lacking.iter().map(Missing::since).collect();
@@ -207,6 +215,8 @@ mod missing {
             Some("0.14.3"),
             Some("0.14.9"),
             Some("0.14.10"),
+            Some("0.14.13"),
+            Some("0.14.13"),
         ];
         assert_eq!(since, versions);
     }
@@ -266,6 +276,12 @@ mod missing {
     }
 
     #[test]
+    fn reports_a_server_that_cannot_reopen_the_agents_it_closed() {
+        let descriptor = real_but(|value| without(value, "operations", "agents-reopen"));
+        assert_eq!(missing(&descriptor), [one("agents-reopen", Kind::Operation, None)]);
+    }
+
+    #[test]
     fn reports_a_server_that_cannot_read_what_an_agent_asks() {
         let descriptor = real_but(|value| unavailable(value, "pending-question", "no project is open"));
         assert_eq!(missing(&descriptor), [one("pending-question", Kind::Operation, Some("no project is open"))]);
@@ -297,6 +313,8 @@ mod missing {
     #[case::mark_seen("mark-seen")]
     #[case::paste_then_send("paste-then-send")]
     #[case::paste_undo("paste-undo")]
+    #[case::close_agent_keep("close-agent-keep")]
+    #[case::close_agent_bound("close-agent-bound")]
     fn reports_a_feature_the_server_lacks(#[case] name: &str) {
         let descriptor = real_but(|value| without(value, "features", name));
         assert_eq!(missing(&descriptor), [one(name, Kind::Feature, None)]);
@@ -381,6 +399,15 @@ mod minimum_version {
         let lacking: Vec<_> =
             pasting.missing(&descriptor).iter().map(|missing| (missing.name.clone(), missing.since())).collect();
         assert_eq!(lacking, named(&[("paste-then-send", Some("0.14.9")), ("paste-undo", Some("0.14.10"))]));
+    }
+
+    #[test]
+    fn names_the_version_that_brought_the_kept_and_bound_close() {
+        let closing = Required { operations: &[], features: &["close-agent-keep", "close-agent-bound"], streams: &[] };
+        let descriptor = Descriptor::from_value(json!({ "contract": 1 })).expect("a descriptor");
+        let lacking: Vec<_> =
+            closing.missing(&descriptor).iter().map(|missing| (missing.name.clone(), missing.since())).collect();
+        assert_eq!(lacking, named(&[("close-agent-keep", Some("0.14.13")), ("close-agent-bound", Some("0.14.13"))]));
     }
 
     #[test]

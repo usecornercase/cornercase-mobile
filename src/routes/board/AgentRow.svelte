@@ -168,8 +168,8 @@
     padding: 0;
     border: none;
     border-radius: var(--radius-control);
-    background: var(--failed);
-    color: var(--glass);
+    background: var(--brand);
+    color: var(--on-brand);
     font: inherit;
     font-weight: 600;
     clip-path: inset(0 0 0 calc(100% - var(--reveal)));

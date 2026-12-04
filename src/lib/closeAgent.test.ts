@@ -6,12 +6,17 @@ import {
   CLOSE_UNANSWERED,
   CloseAgent,
   FLOW_ENDS,
+  KEPT,
   NOTHING_DELETED,
+  REOPEN,
+  REOPEN_UNANSWERED,
   UNANSWERED_WAIT_MS,
+  closedText,
   confirmationText,
   grew,
   type CloseCalls,
 } from './closeAgent.svelte'
+import type { Told } from './toasts'
 
 const PANE = 10
 const CHILD = 12
@@ -34,22 +39,30 @@ const plan = (more: Partial<AgentClosing> = {}): AgentClosing => ({
   keeps: [],
   run: null,
   closed: false,
+  closed_agents: 0,
   warning: null,
   ...more,
 })
 
 const CHECKED = plan()
 const CLOSED = plan({ closed: true })
+const KEPT_CLOSE = plan({ closed: true, closed_agents: 2, workspace: 7 })
+const LABEL = 'Fix the login'
 const ROWS = [row(PANE, 'working'), row(CHILD, 'working'), row(30, 'idle')]
 const OTHERS = [row(30, 'idle')]
 
 type Reply = ReturnType<CloseCalls['closeAgent']>
+type Reopened = ReturnType<CloseCalls['agentsReopen']>
 
 const replying = (answer: AgentClosing | CommandError) =>
   Promise.resolve('code' in answer ? refused(answer.message, answer.code) : ok(answer))
 
-const closer = (check: () => Reply = () => replying(CHECKED), close: () => Reply = () => replying(CLOSED)) => {
-  const calls = { closeAgentCheck: vi.fn(check), closeAgent: vi.fn(close) }
+const closer = (
+  check: (pane: number) => Reply = () => replying(CHECKED),
+  close: () => Reply = () => replying(CLOSED),
+  reopen: () => Reopened = () => Promise.resolve(ok(null)),
+) => {
+  const calls = { closeAgentCheck: vi.fn(check), closeAgent: vi.fn(close), agentsReopen: vi.fn(reopen) }
   const tell = vi.fn()
   const onclosed = vi.fn()
   const time = fakeClock()
@@ -60,17 +73,19 @@ const closer = (check: () => Reply = () => replying(CHECKED), close: () => Reply
 
 const confirmed = async (made = closer()) => {
   await made.closing.ask(row(PANE, 'working'), 'board')
-  await made.closing.confirm(PANE)
+  await made.closing.confirm(PANE, LABEL)
   return made
 }
 
-const rechecking = async () => {
-  const again = gate<Awaited<Reply>>()
-  const made = closer()
+const reasking = async (recheck: () => Reply, message = 'the plan changed') => {
+  const made = closer(undefined, () => replying({ code: 'failed', message }))
   await made.closing.ask(row(PANE, 'working'), 'board')
-  made.calls.closeAgentCheck.mockImplementation(() => again.promise)
-  return { again, made, confirmed: made.closing.confirm(PANE) }
+  made.calls.closeAgentCheck.mockImplementation(recheck)
+  await made.closing.confirm(PANE, LABEL)
+  return made
 }
+
+const told = (made: { tell: { mock: { calls: unknown[][] } } }) => made.tell.mock.calls.map(([toast]) => toast as Told)
 
 const REFUSALS: [string, CommandError][] = [
   ['a restarted server', { code: 'stale_boot', message: 'the server restarted' }],
@@ -86,7 +101,7 @@ describe('confirmationText', () => {
   it('names the agent and says nothing leaves the disk when it stops alone', () => {
     expect(confirmationText(plan({ stops: [ref(PANE)] }), 'Fix the login')).toEqual({
       title: 'Close Fix the login?',
-      lines: [NOTHING_DELETED],
+      lines: [KEPT, NOTHING_DELETED],
     })
   })
 
@@ -94,26 +109,33 @@ describe('confirmationText', () => {
     ['one subagent', [ref(PANE), ref(CHILD)], 'Also stops 1 subagent'],
     ['several', [ref(PANE), ref(CHILD), ref(14)], 'Also stops 2 subagents'],
   ])('counts %s without the agent itself', (_, stops, line) => {
-    expect(confirmationText(plan({ stops }), 'codex').lines).toEqual([line, NOTHING_DELETED])
+    expect(confirmationText(plan({ stops }), 'codex').lines).toEqual([line, KEPT, NOTHING_DELETED])
   })
 
   it('says the whole flow team closes and its run ends', () => {
     const member = plan({ pane: 22, run: 20, stops: [ref(21, null), ref(22), ref(23)] })
-    expect(confirmationText(member, 'reviewer').lines).toEqual(['Also stops 2 agents', FLOW_ENDS, NOTHING_DELETED])
+    expect(confirmationText(member, 'reviewer').lines).toEqual(['Also stops 2 agents', FLOW_ENDS, KEPT, NOTHING_DELETED])
   })
 
   it('tells what keeps running, then the warning last', () => {
     const kept = plan({ stops: [ref(PANE)], keeps: [ref(17)], warning: 'the tab also holds a shell' })
     expect(confirmationText(kept, 'codex').lines).toEqual([
       'Keeps 1 agent running',
+      KEPT,
       NOTHING_DELETED,
       'the tab also holds a shell',
     ])
     expect(confirmationText(plan({ keeps: [ref(17), ref(18)] }), 'codex').lines).toContain('Keeps 2 agents running')
   })
 
+  it('says it can be reopened, right before nothing leaves the disk', () => {
+    const lines = confirmationText(plan(), 'codex').lines
+    expect(KEPT).toBe('It can be reopened afterwards, in its conversation.')
+    expect(lines.indexOf(KEPT)).toBe(lines.indexOf(NOTHING_DELETED) - 1)
+  })
+
   it('leaves out an empty warning', () => {
-    expect(confirmationText(plan({ stops: [ref(PANE)], warning: '' }), 'codex').lines).toEqual([NOTHING_DELETED])
+    expect(confirmationText(plan({ stops: [ref(PANE)], warning: '' }), 'codex').lines).toEqual([KEPT, NOTHING_DELETED])
   })
 })
 
@@ -184,51 +206,82 @@ describe('CloseAgent', () => {
       const { closing, calls } = closer()
       await closing.ask(row(PANE, 'working'), 'board')
       closing.cancel(PANE)
-      await closing.confirm(PANE)
+      await closing.confirm(PANE, LABEL)
       expect(closing.stateOf(PANE)).toBeUndefined()
       expect(calls.closeAgent).not.toHaveBeenCalled()
     })
   })
 
   describe('confirming', () => {
-    it('checks again while it shows rechecking, then closes with the same boot', async () => {
-      const { again, made, confirmed } = await rechecking()
-      expect(made.closing.stateOf(PANE)).toEqual(expect.objectContaining({ kind: 'rechecking', plan: CHECKED }))
-      again.open(ok(CHECKED))
-      await confirmed
-      expect(made.calls.closeAgentCheck).toHaveBeenCalledTimes(2)
-      expect(made.calls.closeAgent.mock.calls).toEqual([[PANE, 'b1']])
-    })
-
-    it.each<[string, AgentClosing]>([
-      ['a new subagent', plan({ stops: [ref(PANE), ref(CHILD), ref(14)] })],
-      ['a flow run', plan({ run: 20 })],
-    ])('asks again with the new answer when the check found %s', async (_, grown) => {
-      const made = closer()
-      await made.closing.ask(row(PANE, 'working'), 'board')
-      made.calls.closeAgentCheck.mockImplementation(() => replying(grown))
-      await made.closing.confirm(PANE)
-      expect(made.closing.stateOf(PANE)).toEqual(expect.objectContaining({ kind: 'confirming', plan: grown }))
-      expect(made.calls.closeAgent).not.toHaveBeenCalled()
-    })
-
-    it.each<[string, CommandError, string]>([
-      ['why it failed', { code: 'failed', message: 'project 9 is closing' }, 'project 9 is closing'],
-      ['that nothing was closed when no answer came', LOST, CHECK_UNANSWERED],
-    ])('tells %s on the second check, and closes nothing', async (_, error, message) => {
-      const made = closer()
-      await made.closing.ask(row(PANE, 'working'), 'board')
-      made.calls.closeAgentCheck.mockImplementation(() => replying(error))
-      await made.closing.confirm(PANE)
-      expect(made.closing.stateOf(PANE)).toBeUndefined()
-      expect(made.tell.mock.calls).toEqual([[failure(message)]])
-      expect(made.calls.closeAgent).not.toHaveBeenCalled()
+    it('closes at once what the sheet showed, with the same boot and no second check', async () => {
+      const { calls } = await confirmed()
+      expect(calls.closeAgentCheck).toHaveBeenCalledTimes(1)
+      expect(calls.closeAgent.mock.calls).toEqual([[PANE, 'b1', [11, 13], [PANE, CHILD]]])
     })
 
     it('does nothing for a pane it is not confirming', async () => {
       const { closing, calls } = closer()
-      await closing.confirm(PANE)
-      expect(calls.closeAgentCheck).not.toHaveBeenCalled()
+      await closing.confirm(PANE, LABEL)
+      expect([calls.closeAgentCheck, calls.closeAgent].map((call) => call.mock.calls.length)).toEqual([0, 0])
+    })
+  })
+
+  describe('a close refused as failed', () => {
+    it.each<[string, AgentClosing]>([
+      ['a new subagent', plan({ stops: [ref(PANE), ref(CHILD), ref(14)] })],
+      ['a new tab', plan({ tabs: [11, 13, 15] })],
+      ['a flow run', plan({ run: 20 })],
+    ])('checks again and asks the same screen with the new plan when it found %s', async (_, grown) => {
+      const made = await reasking(() => replying(grown))
+      expect(made.calls.closeAgentCheck).toHaveBeenCalledTimes(2)
+      expect(made.closing.confirmingFor(PANE, 'board')).toEqual(expect.objectContaining({ plan: grown }))
+      expect([made.closing.closing(CHILD), made.tell.mock.calls]).toEqual([false, []])
+    })
+
+    it('closes the new plan once it is confirmed', async () => {
+      const grown = plan({ tabs: [11, 13, 15], stops: [ref(PANE), ref(CHILD), ref(14)] })
+      const made = await reasking(() => replying(grown))
+      made.calls.closeAgent.mockImplementation(() => replying(CLOSED))
+      await made.closing.confirm(PANE, LABEL)
+      expect(made.calls.closeAgent.mock.calls[1]).toEqual([PANE, 'b1', [11, 13, 15], [PANE, CHILD, 14]])
+    })
+
+    it('tells the reason of the close, not of the check, when the plan did not grow', async () => {
+      const made = await reasking(() => replying(plan({ stops: [ref(PANE)] })), 'project 9 is closing')
+      expect(made.closing.stateOf(PANE)).toBeUndefined()
+      expect(made.tell.mock.calls).toEqual([[failure('project 9 is closing')]])
+    })
+
+    it.each<[string, () => Reply]>([
+      ['fails', () => replying({ code: 'failed', message: 'the check failed too' })],
+      ['gets no answer', () => replying(LOST)],
+      ['is rejected', () => Promise.reject(new Error('IPC is gone'))],
+    ])('tells the reason of the close when the check %s', async (_, recheck) => {
+      const made = await reasking(recheck, 'project 9 is closing')
+      expect(made.closing.stateOf(PANE)).toBeUndefined()
+      expect(made.tell.mock.calls).toEqual([[failure('project 9 is closing')]])
+    })
+
+    it('drops it when its rows leave during the check', async () => {
+      const again = gate<Awaited<Reply>>()
+      const made = closer(undefined, () => replying({ code: 'failed', message: 'the plan changed' }))
+      await made.closing.ask(row(PANE, 'working'), 'board')
+      made.calls.closeAgentCheck.mockImplementation(() => again.promise)
+      const closed = made.closing.confirm(PANE, LABEL)
+      await vi.waitFor(() => expect(made.calls.closeAgentCheck).toHaveBeenCalledTimes(2))
+      made.closing.seen(OTHERS)
+      again.open(ok(plan({ run: 20 })))
+      await closed
+      expect([made.closing.stateOf(PANE), made.tell.mock.calls]).toEqual([undefined, []])
+    })
+
+    it.each<CommandError>([
+      { code: 'stale_boot', message: 'the server restarted' },
+      { code: 'not_sent', message: 'nothing was sent' },
+    ])('does not check again after a close refused with $code', async (error) => {
+      const { calls, tell } = await confirmed(closer(undefined, () => replying(error)))
+      expect(calls.closeAgentCheck).toHaveBeenCalledTimes(1)
+      expect(tell.mock.calls).toEqual([[failure(error.message)]])
     })
   })
 
@@ -273,7 +326,7 @@ describe('CloseAgent', () => {
       const made = closer()
       made.closing.seen(OTHERS)
       await made.closing.ask(row(PANE, 'working'), 'board')
-      await made.closing.confirm(PANE)
+      await made.closing.confirm(PANE, LABEL)
       expect(made.closing.stateOf(PANE)).toBeUndefined()
       expect(made.onclosed.mock.calls).toEqual([[[PANE, CHILD]]])
     })
@@ -317,15 +370,6 @@ describe('CloseAgent', () => {
       expect([closing.stateOf(PANE), tell.mock.calls]).toEqual([undefined, []])
     })
 
-    it('closes nothing when its row leaves during the second check', async () => {
-      const { again, made, confirmed } = await rechecking()
-      made.closing.seen(OTHERS)
-      again.open(ok(CHECKED))
-      await confirmed
-      expect(made.closing.stateOf(PANE)).toBeUndefined()
-      expect([made.calls.closeAgent.mock.calls, made.onclosed.mock.calls]).toEqual([[], []])
-    })
-
     it('keeps what another row asks while one row leaves', async () => {
       const { closing } = closer()
       await closing.ask(row(30, 'idle'), 'board')
@@ -354,6 +398,110 @@ describe('CloseAgent', () => {
   })
 })
 
+describe('CloseAgent, reopening', () => {
+  const reopenOf = (made: { tell: { mock: { calls: unknown[][] } } }) => {
+    const action = told(made)[0].action
+    if (action === undefined) throw new Error('the toast has no action')
+    return action
+  }
+
+  it('tells one info toast with Reopen after a close that kept agents', async () => {
+    const made = await confirmed(closer(undefined, () => replying(KEPT_CLOSE)))
+    expect(made.tell.mock.calls).toEqual([
+      [{ level: 'info', message: closedText(LABEL), action: { label: REOPEN, run: expect.any(Function) } }],
+    ])
+    expect([closedText(LABEL), REOPEN]).toEqual(['Closed Fix the login', 'Reopen'])
+  })
+
+  it('tells nothing after a close that kept no agent', async () => {
+    const made = await confirmed()
+    expect(made.tell).not.toHaveBeenCalled()
+  })
+
+  it('tells it even when the rows went before the close answered', async () => {
+    const answer = gate<Awaited<Reply>>()
+    const made = closer(undefined, () => answer.promise)
+    const closed = confirmed(made)
+    await vi.waitFor(() => expect(made.calls.closeAgent).toHaveBeenCalled())
+    made.closing.seen(OTHERS)
+    answer.open(ok(KEPT_CLOSE))
+    await closed
+    expect(told(made).map((toast) => toast.message)).toEqual([closedText(LABEL)])
+  })
+
+  it('reopens the workspace of the answer with the boot of the row, and tells nothing more', async () => {
+    const made = await confirmed(closer(undefined, () => replying(KEPT_CLOSE)))
+    reopenOf(made).run()
+    await vi.waitFor(() => expect(made.calls.agentsReopen.mock.calls).toEqual([[7, 'b1']]))
+    expect(made.tell).toHaveBeenCalledTimes(1)
+  })
+
+  describe('the Closing… it leaves', () => {
+    const SAME_WORKSPACE = plan({ closed: true, closed_agents: 2 })
+
+    const kept = async (reopen?: () => Reopened) => {
+      const made = await confirmed(closer(undefined, () => replying(SAME_WORKSPACE), reopen))
+      expect(made.closing.closing(PANE)).toBe(true)
+      return made
+    }
+
+    it('drops it once the reopen succeeds, so rows that never left can close again', async () => {
+      const made = await kept()
+      reopenOf(made).run()
+      await vi.waitFor(() => expect(made.closing.closing(PANE)).toBe(false))
+      made.closing.seen(ROWS)
+      expect([made.closing.stateOf(PANE), made.closing.offered(row(PANE, 'working'))]).toEqual([undefined, true])
+      expect(made.onclosed).not.toHaveBeenCalled()
+    })
+
+    it.each<[string, number, string]>([
+      ['another workspace', 9, 'b1'],
+      ['another boot', 8, 'b2'],
+    ])('keeps it after a reopen of %s', async (_, workspace, boot) => {
+      const made = await kept()
+      await made.closing.reopen(workspace, boot)
+      expect(made.closing.closing(PANE)).toBe(true)
+    })
+
+    it('keeps the Closing… of a close still on its way, and ends it once its rows go', async () => {
+      const LATER = 30
+      const held = gate<Awaited<Reply>>()
+      const made = await kept()
+      const alone = (pane: number) => plan({ pane, tabs: [pane + 1], stops: [ref(pane)] })
+      made.calls.closeAgentCheck.mockImplementation((pane: number) => replying(alone(pane)))
+      made.calls.closeAgent.mockImplementation(() => held.promise)
+      await made.closing.ask(row(LATER, 'idle'), 'board')
+      const later = made.closing.confirm(LATER, 'Later')
+      await vi.waitFor(() => expect(made.calls.closeAgent).toHaveBeenCalledTimes(2))
+
+      await made.closing.reopen(8, 'b1')
+
+      expect([made.closing.closing(PANE), made.closing.closing(LATER)]).toEqual([false, true])
+      expect(made.closing.offered(row(LATER, 'idle'))).toBe(false)
+      held.open(ok(plan({ ...alone(LATER), closed: true })))
+      await later
+      made.closing.seen([row(PANE, 'working'), row(CHILD, 'working')])
+      expect(made.onclosed.mock.calls).toEqual([[[LATER]]])
+    })
+
+    it('keeps it when the reopen fails', async () => {
+      const made = await kept(() => Promise.resolve(refused('workspace 8 has no closed agents')))
+      await made.closing.reopen(8, 'b1')
+      expect([made.closing.closing(PANE), made.closing.closing(CHILD)]).toEqual([true, true])
+    })
+  })
+
+  it.each<[string, () => Reopened, string]>([
+    ['the reason cornercase gave', () => Promise.resolve(refused('workspace 7 has no closed agents')), 'workspace 7 has no closed agents'],
+    ['that the agents may still reopen when no answer came', () => Promise.resolve(refused(LOST.message, LOST.code)), REOPEN_UNANSWERED],
+    ['a rejected call by its message', () => Promise.reject(new Error('IPC is gone')), 'IPC is gone'],
+  ])('tells %s when the reopen fails', async (_, reopen, message) => {
+    const made = closer(undefined, () => replying(KEPT_CLOSE), reopen)
+    await made.closing.reopen(7, 'b1')
+    expect(made.tell.mock.calls).toEqual([[failure(message)]])
+  })
+})
+
 describe('CloseAgent, who asked', () => {
   it('remembers which screen asked, from the check to the confirmation', async () => {
     const { closing } = closer()
@@ -370,11 +518,6 @@ describe('CloseAgent, who asked', () => {
       'confirming',
       null,
     ])
-  })
-
-  it('keeps it for the screen that asked while it checks again', async () => {
-    const { made } = await rechecking()
-    expect(made.closing.confirmingFor(PANE, 'board')?.kind).toBe('rechecking')
   })
 
   it('gives no confirmation while it only checks', () => {

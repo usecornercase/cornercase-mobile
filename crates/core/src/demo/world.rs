@@ -13,7 +13,7 @@ use super::surface::Row;
 use super::terminal::Viewed;
 use crate::board::places;
 use crate::cli::contract::served;
-use crate::cli::status::Snapshot;
+use crate::cli::status::{Snapshot, Tab};
 
 const BOOT: &str = "demo";
 
@@ -31,6 +31,7 @@ pub(crate) struct World {
     pub(super) trees: Vec<Tree>,
     pub(super) diffs: Vec<Diffs>,
     pub(super) seen: HashSet<(u64, String)>,
+    pub(super) kept: HashMap<u64, Vec<Tab>>,
     pub(super) told: watch::Sender<u64>,
     issued: u64,
     pastes: u64,
@@ -72,6 +73,7 @@ impl Default for World {
             trees,
             diffs,
             seen: HashSet::new(),
+            kept: HashMap::new(),
             issued,
             pastes: 0,
             entered,

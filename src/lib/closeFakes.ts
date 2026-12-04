@@ -14,19 +14,16 @@ export const closerAt = async (
   plan: AgentClosing,
   by: Asker = 'board',
 ) => {
-  let checks = 0
   const calls: CloseCalls = {
-    closeAgentCheck: () => {
-      checks += 1
-      return kind === 'checking' || (kind === 'rechecking' && checks > 1) ? never() : Promise.resolve(ok(plan))
-    },
+    closeAgentCheck: () => (kind === 'checking' ? never() : Promise.resolve(ok(plan))),
     closeAgent: never,
+    agentsReopen: never,
   }
   const closer = new CloseAgent(calls, () => {}, () => {}, fakeClock().clock)
   closer.seen(rows)
   if (kind !== 'idle') void closer.ask(rows[0], by)
   await flushed()
-  if (kind === 'rechecking' || kind === 'closing') void closer.confirm(rows[0].pane)
+  if (kind === 'closing') void closer.confirm(rows[0].pane, rows[0].agent)
   await flushed()
   return closer
 }

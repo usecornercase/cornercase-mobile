@@ -12,7 +12,7 @@ pub(crate) async fn close_agent_check(
     pane: u64,
     boot: String,
 ) -> Result<AgentClosing, CommandError> {
-    closing(&state, pane, &boot, true).await
+    closing(&state, close::check_args(pane, &boot)).await
 }
 
 #[tauri::command(async)]
@@ -21,17 +21,25 @@ pub(crate) async fn close_agent(
     state: State<'_, AppState>,
     pane: u64,
     boot: String,
+    tabs: Vec<u64>,
+    stops: Vec<u64>,
 ) -> Result<AgentClosing, CommandError> {
-    closing(&state, pane, &boot, false).await
+    closing(&state, close::close_args(pane, &boot, &tabs, &stops)).await
 }
 
-pub(crate) async fn closing(
-    state: &AppState,
-    pane: u64,
-    boot: &str,
-    check: bool,
-) -> Result<AgentClosing, CommandError> {
-    let output = asked(state, close::agent_args(pane, boot, check), None).await?;
+#[tauri::command(async)]
+#[specta::specta]
+pub(crate) async fn agents_reopen(
+    state: State<'_, AppState>,
+    workspace: u64,
+    boot: String,
+) -> Result<(), CommandError> {
+    asked(&state, close::reopen_args(workspace, &boot), None).await?;
+    Ok(())
+}
+
+pub(crate) async fn closing(state: &AppState, argv: Vec<String>) -> Result<AgentClosing, CommandError> {
+    let output = asked(state, argv, None).await?;
     json(&output)
 }
 

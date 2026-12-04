@@ -2,22 +2,21 @@ import { SvelteMap } from 'svelte/reactivity'
 import type {
   AgentClosing_Serialize as AgentClosing,
   AgentRow_Serialize as AgentRow,
+  CommandError,
   ErrorCode,
   PaneRef_Serialize as PaneRef,
-  Toast,
   commands,
 } from './bindings'
 import { timers, type Clock } from './chat.svelte'
 import { counted } from './machineForm'
-import { messageOf } from './toasts'
+import { messageOf, type Told } from './toasts'
 
-export type CloseCalls = Pick<typeof commands, 'closeAgentCheck' | 'closeAgent'>
+export type CloseCalls = Pick<typeof commands, 'closeAgentCheck' | 'closeAgent' | 'agentsReopen'>
 
 export type Closing =
   | { kind: 'checking' }
   | { kind: 'confirming'; plan: AgentClosing }
-  | { kind: 'rechecking'; plan: AgentClosing }
-  | { kind: 'closing'; panes: number[] }
+  | { kind: 'closing'; panes: number[]; plan: AgentClosing; label: string; answered: boolean }
 
 export type Progress = 'checking' | 'closing' | null
 
@@ -36,17 +35,30 @@ export const NOTHING_DELETED = 'Nothing is deleted from disk: the worktree and t
 
 export const FLOW_ENDS = 'Ends the flow run: its whole team closes'
 
+export const KEPT = 'It can be reopened afterwards, in its conversation.'
+
+export const REOPEN = 'Reopen'
+
+export const closedText = (label: string) => `Closed ${label}`
+
+export const REOPEN_UNANSWERED =
+  'cornercase did not answer, so the agents may still reopen: look at the board before trying again.'
+
 type Entry = Closing & { boot: string; ticket: number }
+
+type Closed = Extract<Entry, { kind: 'closing' }>
 
 type Refusal = { ok: false; code: ErrorCode | null; message: string }
 
-type Answer = { ok: true; plan: AgentClosing } | Refusal
+type Answer<T> = { ok: true; data: T } | Refusal
 
-const asked = async (call: () => ReturnType<CloseCalls['closeAgent']>): Promise<Answer> => {
+type Called<T> = Promise<{ status: 'ok'; data: T } | { status: 'error'; error: CommandError }>
+
+const asked = async <T>(call: () => Called<T>): Promise<Answer<T>> => {
   try {
     const answer = await call()
     return answer.status === 'ok'
-      ? { ok: true, plan: answer.data }
+      ? { ok: true, data: answer.data }
       : { ok: false, code: answer.error.code, message: answer.error.message }
   } catch (error) {
     return { ok: false, code: null, message: messageOf(error) }
@@ -71,6 +83,7 @@ export const confirmationText = (plan: AgentClosing, label: string): Confirmatio
     others > 0 ? `Also stops ${counted(others, flow ? 'agent' : 'subagent')}` : '',
     flow ? FLOW_ENDS : '',
     plan.keeps.length > 0 ? `Keeps ${counted(plan.keeps.length, 'agent')} running` : '',
+    KEPT,
     NOTHING_DELETED,
     plan.warning ?? '',
   ]
@@ -83,13 +96,13 @@ export class CloseAgent {
   #tickets = 0
   #askers = new SvelteMap<number, { ticket: number; by: Asker }>()
   #calls: CloseCalls
-  #tell: (toast: Toast) => void
+  #tell: (toast: Told) => void
   #onclosed: (panes: number[]) => void
   #clock: Pick<Clock, 'after'>
 
   constructor(
     calls: CloseCalls,
-    tell: (toast: Toast) => void,
+    tell: (toast: Told) => void,
     onclosed: (panes: number[]) => void,
     clock: Pick<Clock, 'after'> = timers,
   ) {
@@ -110,7 +123,7 @@ export class CloseAgent {
 
   confirmingFor(pane: number, by: Asker) {
     const state = this.askedBy(pane) === by ? this.stateOf(pane) : undefined
-    return state?.kind === 'confirming' || state?.kind === 'rechecking' ? state : null
+    return state?.kind === 'confirming' ? state : null
   }
 
   closing(pane: number) {
@@ -141,7 +154,7 @@ export class CloseAgent {
       return
     }
     if (answer.ok) {
-      this.#states.set(pane, { kind: 'confirming', plan: answer.plan, boot, ticket })
+      this.#states.set(pane, { kind: 'confirming', plan: answer.data, boot, ticket })
       return
     }
     this.#refused(pane, answer)
@@ -153,26 +166,23 @@ export class CloseAgent {
     }
   }
 
-  async confirm(pane: number) {
+  async confirm(pane: number, label: string) {
     const entry = this.#states.get(pane)
     if (entry?.kind !== 'confirming') {
       return
     }
-    const { boot, ticket, plan: shown } = entry
-    this.#states.set(pane, { kind: 'rechecking', plan: shown, boot, ticket })
-    const answer = await asked(() => this.#calls.closeAgentCheck(pane, boot))
-    if (!this.#holds(pane, ticket)) {
-      return
+    const { boot, ticket, plan } = entry
+    const panes = [pane, ...othersOf(plan)]
+    await this.#close({ kind: 'closing', panes, plan, label, answered: false, boot, ticket }, pane)
+  }
+
+  async reopen(workspace: number, boot: string) {
+    const answer = await asked(() => this.#calls.agentsReopen(workspace, boot))
+    if (answer.ok) {
+      this.#reopened(workspace, boot)
+    } else {
+      this.#tell({ level: 'error', message: answer.code === 'unanswered' ? REOPEN_UNANSWERED : answer.message })
     }
-    if (!answer.ok) {
-      this.#refused(pane, answer)
-      return
-    }
-    if (grew(answer.plan, shown)) {
-      this.#states.set(pane, { kind: 'confirming', plan: answer.plan, boot, ticket })
-      return
-    }
-    await this.#close(pane, boot, ticket, othersOf(answer.plan))
   }
 
   seen(rows: AgentRow[]) {
@@ -180,18 +190,52 @@ export class CloseAgent {
     this.#settle()
   }
 
-  async #close(pane: number, boot: string, ticket: number, others: number[]) {
-    this.#states.set(pane, { kind: 'closing', panes: [pane, ...others], boot, ticket })
-    const answer = await asked(() => this.#calls.closeAgent(pane, boot))
-    if (!this.#holds(pane, ticket)) {
+  async #close(entry: Closed, pane: number) {
+    this.#states.set(pane, entry)
+    const { boot, plan } = entry
+    const answer = await asked(() => this.#calls.closeAgent(pane, boot, plan.tabs, panesOf(plan.stops)))
+    if (answer.ok) {
+      this.#kept(answer.data, entry)
+    }
+    if (!this.#holds(pane, entry.ticket)) {
       return
     }
     if (answer.ok) {
+      this.#states.set(pane, { ...entry, answered: true })
       this.#settle()
     } else if (answer.code === 'unanswered') {
-      this.#clock.after(UNANSWERED_WAIT_MS, () => this.#lost(pane, ticket))
+      this.#clock.after(UNANSWERED_WAIT_MS, () => this.#lost(pane, entry.ticket))
+    } else if (answer.code === 'failed') {
+      await this.#reasked(entry, pane, answer.message)
     } else {
       this.#fail(pane, answer.message)
+    }
+  }
+
+  #kept(closed: AgentClosing, { label, boot }: Closed) {
+    if (closed.closed_agents > 0) {
+      const run = () => void this.reopen(closed.workspace, boot)
+      this.#tell({ level: 'info', message: closedText(label), action: { label: REOPEN, run } })
+    }
+  }
+
+  async #reasked({ boot, ticket, plan: shown }: Closed, pane: number, message: string) {
+    const answer = await asked(() => this.#calls.closeAgentCheck(pane, boot))
+    if (!this.#holds(pane, ticket)) {
+      return
+    }
+    if (answer.ok && grew(answer.data, shown)) {
+      this.#states.set(pane, { kind: 'confirming', plan: answer.data, boot, ticket })
+      return
+    }
+    this.#fail(pane, message)
+  }
+
+  #reopened(workspace: number, boot: string) {
+    for (const [pane, entry] of this.#states) {
+      if (entry.kind === 'closing' && entry.answered && entry.plan.workspace === workspace && entry.boot === boot) {
+        this.#states.delete(pane)
+      }
     }
   }
 

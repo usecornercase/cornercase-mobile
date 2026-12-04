@@ -2,7 +2,9 @@ use cornercase_core::cli::close::AgentClosing;
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::{close_agent, close_agent_check, closing};
+use cornercase_core::cli::close;
+
+use super::{agents_reopen, close_agent, close_agent_check, closing};
 use crate::commands::error::{CommandError, ErrorCode};
 use crate::test_util::{BOOT, queueing, written};
 
@@ -15,7 +17,9 @@ const CLOSED: &str = include_str!(concat!(
     "/../crates/core/tests/fixtures/control/close-agent/0.13.31/closed.json"
 ));
 const CHECK: [&str; 8] = ["close", "--agent", "--pane", "10", "--boot", BOOT, "--check", "--json"];
-const CLOSE: [&str; 7] = ["close", "--agent", "--pane", "10", "--boot", BOOT, "--json"];
+const CLOSE: [&str; 12] =
+    ["close", "--agent", "--pane", "10", "--boot", BOOT, "--keep", "--tabs", "11,13", "--stops", "10,12", "--json"];
+const REOPEN: [&str; 7] = ["agents", "reopen", "--workspace", "8", "--boot", BOOT, "--json"];
 const NEVER: [&str; 4] = ["--remove-worktree", "--delete-branch", "--force", "--unlock"];
 
 fn printed(fixture: &str) -> Value {
@@ -26,10 +30,20 @@ fn read(fixture: &str) -> AgentClosing {
     serde_json::from_str(fixture).expect("the fixture parses")
 }
 
+fn argv(check: bool) -> Vec<String> {
+    if check { close::check_args(10, BOOT) } else { close::close_args(10, BOOT, &[11, 13], &[10, 12]) }
+}
+
 async fn closed(answer: Option<Value>, check: bool) -> (Result<AgentClosing, CommandError>, Vec<Value>) {
     let (ipc, lines) = queueing(answer).await;
-    let closed = closing(&ipc.state(), 10, BOOT, check).await;
+    let closed = closing(&ipc.state(), argv(check)).await;
     (closed, written(&lines))
+}
+
+async fn reopened(answer: Option<Value>) -> (Result<(), CommandError>, Vec<Value>) {
+    let (ipc, lines) = queueing(answer).await;
+    let reopened = agents_reopen(ipc.state(), 8, BOOT.to_owned()).await;
+    (reopened, written(&lines))
 }
 
 mod checking {
@@ -48,7 +62,7 @@ mod closing_the_agent {
     use super::*;
 
     #[tokio::test(start_paused = true)]
-    async fn queues_the_close_without_the_check() {
+    async fn queues_the_kept_close_of_what_was_confirmed_without_the_check() {
         let (closed, written) = closed(Some(printed(CLOSED)), false).await;
         assert_eq!(written, [json!({ "args": CLOSE })]);
         assert_eq!(closed, Ok(read(CLOSED)));
@@ -56,13 +70,43 @@ mod closing_the_agent {
     }
 
     #[rstest]
-    #[case::check(true)]
-    #[case::close(false)]
+    #[case::check(Some(true))]
+    #[case::close(Some(false))]
+    #[case::reopen(None)]
     #[tokio::test(start_paused = true)]
-    async fn never_asks_to_delete_anything(#[case] check: bool) {
-        let (_, written) = closed(Some(printed(CLOSED)), check).await;
+    async fn never_asks_to_delete_anything(#[case] check: Option<bool>) {
+        let written = match check {
+            Some(check) => closed(Some(printed(CLOSED)), check).await.1,
+            None => reopened(Some(printed("{}"))).await.1,
+        };
         let args = written[0]["args"].as_array().expect("the args");
         assert!(NEVER.iter().all(|flag| !args.contains(&json!(flag))));
+    }
+}
+
+mod reopening {
+    use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn queues_the_reopen_of_the_workspace_with_the_boot_of_the_row() {
+        let (reopened, written) = reopened(Some(printed(r#"{"workspace": 8, "panes": []}"#))).await;
+        assert_eq!(written, [json!({ "args": REOPEN })]);
+        assert_eq!(reopened, Ok(()));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn gives_the_reason_cornercase_gave() {
+        let refusal = json!({ "status": 1, "error": "Error: workspace 8 has no closed agents\n" });
+        let (refused, _) = reopened(Some(refusal)).await;
+        let reason = "workspace 8 has no closed agents".to_owned();
+        assert_eq!(refused, Err(CommandError { code: ErrorCode::Failed, message: reason }));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn says_the_server_restarted_on_exit_4() {
+        let stale = json!({ "status": 4, "error": "Error: stale boot: the server restarted\n" });
+        let (refused, _) = reopened(Some(stale)).await;
+        assert_eq!(refused.expect_err("a stale boot").code, ErrorCode::StaleBoot);
     }
 }
 
@@ -118,7 +162,7 @@ mod the_commands {
     #[tokio::test(start_paused = true)]
     async fn close_queues_the_close_and_returns_what_cornercase_answered() {
         let (ipc, lines) = queueing(Some(printed(CLOSED))).await;
-        let closed = close_agent(ipc.state(), 10, BOOT.to_owned()).await;
+        let closed = close_agent(ipc.state(), 10, BOOT.to_owned(), vec![11, 13], vec![10, 12]).await;
         assert_eq!(written(&lines), [json!({ "args": CLOSE })]);
         assert_eq!(closed, Ok(read(CLOSED)));
     }

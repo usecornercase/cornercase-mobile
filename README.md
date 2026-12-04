@@ -12,7 +12,7 @@ What is new in each version is in the [changelog](CHANGELOG.md).
 
 ## What you need
 
-- **cornercase 0.14.10 or later** on the computer.
+- **cornercase 0.14.13 or later** on the computer.
 - A phone on the same network as the computer, or both on your [Tailscale](https://tailscale.com) network.
 - iOS 15 or later on an iPhone, or Android 7.0 or later.
 

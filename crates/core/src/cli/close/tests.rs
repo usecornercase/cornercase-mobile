@@ -13,6 +13,8 @@ const CHECK_FLOW_MEMBER: &str = include_str!(concat!(
 ));
 const CLOSED: &str =
     include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/control/close-agent/0.13.31/closed.json"));
+const KEPT: &str =
+    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/control/close-agent/v1/answer.json"));
 
 fn parsed(text: &str) -> AgentClosing {
     serde_json::from_str(text).expect("an agent closing")
@@ -33,6 +35,7 @@ fn root_with_a_subagent(closed: bool) -> AgentClosing {
         keeps: vec![claude(17, 18, 16)],
         run: None,
         closed,
+        closed_agents: 0,
         warning: None,
     }
 }
@@ -42,36 +45,63 @@ mod argv {
 
     const FORBIDDEN: [&str; 4] = ["--remove-worktree", "--delete-branch", "--force", "--unlock"];
 
+    fn every_argv() -> [Vec<String>; 3] {
+        [check_args(7, "9-3"), close_args(7, "9-3", &[8], &[7]), reopen_args(7, "9-3")]
+    }
+
     #[test]
     fn checks_one_agent_as_json_against_one_boot() {
         let argv = ["close", "--agent", "--pane", "10", "--boot", "4242-1", "--check", "--json"];
-        assert_eq!(agent_args(10, "4242-1", true), argv);
+        assert_eq!(check_args(10, "4242-1"), argv);
     }
 
     #[test]
-    fn closes_one_agent_as_json_against_one_boot() {
-        assert_eq!(agent_args(10, "4242-1", false), ["close", "--agent", "--pane", "10", "--boot", "4242-1", "--json"]);
+    fn closes_one_agent_keeping_it_and_only_what_was_confirmed() {
+        let argv = [
+            "close", "--agent", "--pane", "10", "--boot", "4242-1", "--keep", "--tabs", "11,13", "--stops", "10,12",
+            "--json",
+        ];
+        assert_eq!(close_args(10, "4242-1", &[11, 13], &[10, 12]), argv);
     }
 
     #[test]
-    fn writes_the_whole_pane_number() {
-        assert_eq!(agent_args(u64::MAX, "b", false)[3], u64::MAX.to_string());
+    fn leaves_out_a_list_that_is_empty() {
+        assert_eq!(
+            close_args(10, "b", &[], &[]),
+            ["close", "--agent", "--pane", "10", "--boot", "b", "--keep", "--json"]
+        );
+        assert_eq!(close_args(10, "b", &[11], &[])[6..], ["--keep", "--tabs", "11", "--json"]);
+        assert_eq!(close_args(10, "b", &[], &[10])[6..], ["--keep", "--stops", "10", "--json"]);
+    }
+
+    #[test]
+    fn reopens_the_agents_of_one_workspace_as_json_against_one_boot() {
+        assert_eq!(reopen_args(7, "9-3"), ["agents", "reopen", "--workspace", "7", "--boot", "9-3", "--json"]);
+    }
+
+    #[test]
+    fn writes_the_whole_numbers() {
+        assert_eq!(check_args(u64::MAX, "b")[3], u64::MAX.to_string());
+        assert_eq!(close_args(1, "b", &[u64::MAX], &[])[8], u64::MAX.to_string());
+        assert_eq!(reopen_args(u64::MAX, "b")[3], u64::MAX.to_string());
     }
 
     #[rstest]
-    #[case::check(true)]
-    #[case::close(false)]
-    fn always_names_the_boot_right_after_its_flag(#[case] check: bool) {
-        let argv = agent_args(7, "9-3", check);
+    #[case::check(0)]
+    #[case::close(1)]
+    #[case::reopen(2)]
+    fn always_names_the_boot_right_after_its_flag(#[case] which: usize) {
+        let argv = &every_argv()[which];
         let at = argv.iter().position(|word| word == "--boot").expect("a --boot");
         assert_eq!(argv[at + 1], "9-3");
     }
 
     #[rstest]
-    #[case::check(true)]
-    #[case::close(false)]
-    fn never_removes_a_worktree_or_a_branch_nor_forces(#[case] check: bool) {
-        let argv = agent_args(7, "9-3", check);
+    #[case::check(0)]
+    #[case::close(1)]
+    #[case::reopen(2)]
+    fn never_removes_a_worktree_or_a_branch_nor_forces(#[case] which: usize) {
+        let argv = &every_argv()[which];
         let found: Vec<&String> = argv.iter().filter(|word| FORBIDDEN.contains(&word.as_str())).collect();
         assert!(found.is_empty(), "forbidden flags: {found:?}");
     }
@@ -98,6 +128,13 @@ mod reading {
         assert_eq!(closing.tabs, [24, 25, 26]);
         assert_eq!(closing.stops, [orchestrator, claude(22, 25, 19), claude(23, 26, 19)]);
         assert!(closing.keeps.is_empty(), "keeps: {:?}", closing.keeps);
+    }
+
+    #[test]
+    fn reads_how_many_agents_a_close_keeps_from_upstreams_fixture() {
+        let closing = parsed(KEPT);
+        assert_eq!((closing.closed_agents, closing.closed, closing.run), (2, true, Some(2)));
+        assert_eq!((closing.pane, closing.workspace, closing.tabs.as_slice()), (7, 3, [5, 6].as_slice()));
     }
 
     #[test]

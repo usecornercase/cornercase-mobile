@@ -9,7 +9,7 @@ use crate::cli::status::Tab;
 
 pub(super) const WORKING: &str = "working";
 pub(super) const DONE: &str = "done";
-const IDLE: &str = "idle";
+pub(super) const IDLE: &str = "idle";
 const SHORTEST: u64 = 2;
 const SPREAD: u64 = 3;
 

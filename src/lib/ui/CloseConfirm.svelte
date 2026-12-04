@@ -7,14 +7,12 @@
   let {
     plan,
     label,
-    rechecking = false,
     anchor = null,
     oncancel,
     onconfirm,
   }: {
     plan: AgentClosing
     label: string
-    rechecking?: boolean
     anchor?: HTMLElement | null
     oncancel: () => void
     onconfirm: () => void
@@ -29,8 +27,8 @@
     <p class="line">{line}</p>
   {/each}
   <div class="actions">
-    <Button tone="plain" resting={rechecking} onclick={oncancel}>Cancel</Button>
-    <Button tone="danger" busy={rechecking} onclick={onconfirm}>Close</Button>
+    <Button tone="plain" onclick={oncancel}>Cancel</Button>
+    <Button tone="primary" onclick={onconfirm}>Close</Button>
   </div>
 </Sheet>
 

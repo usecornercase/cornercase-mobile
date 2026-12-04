@@ -5,8 +5,10 @@ import { Toasts } from './toasts.svelte'
 
 const INFO: Toast = { level: 'info', message: 'Machine added' }
 const ERROR: Toast = { level: 'error', message: 'Connection refused' }
+const UNDO: toasts.Action = { label: 'Reopen', run: () => {} }
+const CLOSED: toasts.Told = { level: 'info', message: 'Closed Builder', action: UNDO }
 
-const pushed = (...steps: [Toast, number][]) =>
+const pushed = (...steps: [toasts.Told, number][]) =>
   steps.reduce((stack, [toast, now]) => toasts.push(stack, toast, now), toasts.empty)
 
 const messages = (stack: toasts.Stack) => stack.items.map((shown) => shown.message)
@@ -41,6 +43,20 @@ describe('push', () => {
     expect(stack.items.map((shown) => shown.count)).toEqual([1, 1])
   })
 
+  it('keeps the action of a toast', () => {
+    expect(pushed([CLOSED, 0]).items).toEqual([{ ...CLOSED, id: 1, count: 1, at: 0 }])
+    expect(pushed([CLOSED, 0]).items[0].action).toBe(UNDO)
+  })
+
+  it('never merges a toast with an action, nor counts it', () => {
+    const stack = pushed([CLOSED, 0], [CLOSED, 10], [{ level: 'info', message: CLOSED.message }, 20])
+    expect(stack.items.map((shown) => [shown.id, shown.count])).toEqual([
+      [1, 1],
+      [2, 1],
+      [3, 1],
+    ])
+  })
+
   it('shows a toast again as a new one once the first has expired', () => {
     expect(pushed([INFO, 0], [INFO, 4000]).items).toEqual([{ ...INFO, id: 2, count: 1, at: 4000 }])
   })
@@ -56,10 +72,49 @@ describe('expire', () => {
     expect(toasts.expire(pushed([toast, 0]), now).items).toHaveLength(left)
   })
 
+  it.each([
+    [CLOSED, 7999, 1],
+    [CLOSED, 8000, 0],
+    [{ ...CLOSED, level: 'error' as const }, 7999, 1],
+    [{ ...CLOSED, level: 'error' as const }, 8000, 0],
+  ])('keeps a toast with an action %o for 8 s whatever its level: %i ms, %i left', (toast, now, left) => {
+    expect(toasts.expire(pushed([toast, 0]), now).items).toHaveLength(left)
+    expect(toasts.ACTION_LIFETIME).toBe(8000)
+  })
+
   it('counts from the last time a merged toast arrived', () => {
     const stack = pushed([INFO, 0], [INFO, 3000])
     expect(toasts.expire(stack, 4000).items).toHaveLength(1)
     expect(toasts.expire(stack, 7000).items).toHaveLength(0)
+  })
+})
+
+describe('hold and release', () => {
+  const held = () => toasts.hold(pushed([CLOSED, 0], [INFO, 0]), 1)
+
+  it('keeps a held toast past its end, and lets the others go', () => {
+    expect(messages(toasts.expire(held(), 60_000))).toEqual([CLOSED.message])
+  })
+
+  it('leaves a held toast out of the next expiry', () => {
+    expect(toasts.nextExpiry(held())).toBe(4000)
+    expect(toasts.nextExpiry(toasts.dismiss(held(), 2))).toBeNull()
+  })
+
+  it('gives a released toast its whole time again from the release', () => {
+    const released = toasts.release(held(), 1, 30_000)
+    expect(released.items[0]).toEqual(expect.objectContaining({ held: false, at: 30_000 }))
+    expect(toasts.expire(released, 37_999).items.map((shown) => shown.id)).toEqual([1])
+    expect(toasts.expire(released, 38_000).items).toEqual([])
+  })
+
+  it('changes nothing when releasing a toast that is not held', () => {
+    const stack = pushed([CLOSED, 0], [INFO, 0])
+    expect(toasts.release(stack, 1, 30_000)).toEqual(stack)
+  })
+
+  it('holds and releases only the toast with that id', () => {
+    expect(held().items.map((shown) => shown.held)).toEqual([true, undefined])
   })
 })
 
@@ -124,6 +179,19 @@ describe('Toasts', () => {
     vi.advanceTimersByTime(1)
     expect(errors(store)).toEqual([ERROR.message])
     vi.advanceTimersByTime(3000)
+    expect(store.items).toEqual([])
+  })
+
+  it('holds a toast while asked, then gives it its time again from the release', () => {
+    const store = new Toasts()
+    store.push(CLOSED)
+    store.hold(store.items[0].id)
+    vi.advanceTimersByTime(20_000)
+    expect(store.items).toHaveLength(1)
+    store.release(store.items[0].id)
+    vi.advanceTimersByTime(7999)
+    expect(store.items).toHaveLength(1)
+    vi.advanceTimersByTime(1)
     expect(store.items).toEqual([])
   })
 
