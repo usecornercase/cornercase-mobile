@@ -628,15 +628,32 @@ describe('timers', () => {
 const followed = (status: string | null, history: Mock<History> = fakeHistory()) => {
   const { clock, tick, pending } = fakeClock()
   const chat = seen({ history, clock }, status)
+  void chat.refresh()
   const stop = chat.follow()
   return { chat, stop, tick, pending, history }
 }
 
 describe('Chat, while it is followed', () => {
-  it('reads once as it starts, as the screen comes back into sight', async () => {
+  it('reads once when its row is seen and the screen starts following, not once more for the start', async () => {
     const { history } = followed('working')
     await settle()
     expect(history).toHaveBeenCalledExactlyOnceWith(PANE, { kind: 'last' })
+  })
+
+  it('reads nothing as it first starts following', async () => {
+    const history = fakeHistory()
+    seen({ history }, 'working').follow()
+    await settle()
+    expect(history).not.toHaveBeenCalled()
+  })
+
+  it('reads once more when the screen comes back into sight', async () => {
+    const { chat, stop, history } = followed('working')
+    await settle()
+    stop()
+    chat.follow()
+    await settle()
+    expect(history).toHaveBeenCalledTimes(2)
   })
 
   it('never reads on a timer', async () => {

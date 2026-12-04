@@ -140,6 +140,7 @@ export class Chat {
   #given = $state(false)
   #cancelExpiry: () => void = () => {}
   #following = false
+  #shown = false
   #questioning = false
   #tabbedFrom: { question: Question | null; at: number } | null = null
   #watchingDone = false
@@ -334,8 +335,11 @@ export class Chat {
   }
 
   follow() {
+    if (this.#shown) {
+      void this.refresh()
+    }
+    this.#shown = true
     this.#following = true
-    void this.refresh()
     return () => {
       this.#following = false
     }

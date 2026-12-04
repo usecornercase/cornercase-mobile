@@ -32,13 +32,12 @@ impl World {
         let agent = self.agent_in(pane)?;
         let all = self.said.get(&pane).map_or(&[][..], Vec::as_slice);
         let (from, to) = window(all.len(), argv);
-        let more_before = if from < to { from > 0 } else { flagged(argv, "--after") && !all.is_empty() };
         let answer = json!({
             "pane": pane,
             "agent": agent,
             "conversation": (!all.is_empty()).then(|| format!("demo-{pane}")),
             "messages": all[from..to].iter().enumerate().map(|(at, said)| said.shown(from + at)).collect::<Vec<_>>(),
-            "more_before": more_before,
+            "more_before": from > 0,
         });
         Ok(answer.to_string())
     }

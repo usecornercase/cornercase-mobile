@@ -309,9 +309,12 @@ describe('Thread', () => {
     chat.earlier = { kind: 'failed', reason: 'the connection dropped' }
     const body = thread(chat)
     expect(body).toContain('Earlier messages were not read: the connection dropped')
+    expect(action(body, 'Retry')?.[2]).toBe(' aria-label="Retry earlier messages"')
     expect(action(body, 'Retry')?.[3]).toContain('<path d="M3 3v5h5"></path>')
     expect(at(body, 'Retry')).toBeLessThan(at(body, 'Shall I run the migration?'))
-    expect(flat(threadSource)).toContain('<Button tone="plain" onclick={() => void chat.retryEarlier()}>')
+    expect(flat(threadSource)).toContain(
+      '<Button tone="plain" label="Retry earlier messages" onclick={() => void chat.retryEarlier()}>',
+    )
     expect(flat(threadSource)).toContain(
       '.earlier { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin: 0; color: var(--muted); font-size: 13px; text-align: center; }',
     )
@@ -338,10 +341,10 @@ describe('Thread', () => {
     expect(flat(threadSource)).toContain('{#each bubbles as bubble (bubble.key)}')
   })
 
-  it("lands once drawn by the change: the end on opening and after a send, the place kept for earlier messages, a new answer's start at the end, else the end, or nowhere away from it", () => {
+  it("lands once drawn by the change: the end on opening and after a send, the place kept for earlier messages or a change of the earlier line, a new answer's start at the end, else the end, or nowhere away from it", () => {
     const source = flat(threadSource)
     expect(source).toContain(
-      '$effect.pre(() => { void chat.reading const outgoing = chat.shownSend const answer = lastAnswer(bubbles) const ends = endsOf(chat.conversation.messages) const earlier = prepended(shownEnds, ends) const was = drawn drawn = bubbles.length > 0 const sent = sentAnew(shownSend, outgoing) const fresh = answeredAnew(shownAnswer, answer) shownSend = outgoing shownAnswer = answer shownEnds = ends if (drawn) { const kept = earlier ? fromEnd(scroller()) : 0 const landing = landingAfter({ opened: !was, sent, earlier, pinned: untrack(ending), fresh }) void tick().then(() => landed(landing, answer, kept)) } })',
+      '$effect.pre(() => { void chat.reading const outgoing = chat.shownSend const answer = lastAnswer(bubbles) const ends = endsOf(chat.conversation.messages) const line = chat.earlier.kind const earlier = movedAbove(shownEnds, ends, shownLine, line) const was = drawn drawn = bubbles.length > 0 const sent = sentAnew(shownSend, outgoing) const fresh = answeredAnew(shownAnswer, answer) shownSend = outgoing shownAnswer = answer shownEnds = ends shownLine = line if (drawn) { const kept = earlier ? fromEnd(scroller()) : 0 const landing = landingAfter({ opened: !was, sent, earlier, pinned: untrack(ending), fresh }) void tick().then(() => landed(landing, answer, kept)) } })',
     )
     expect(source).toContain(
       "const landed = (landing: Landing, answer: Message | null, kept: number) => { if (landing === 'end') { toEnd() } else if (landing === 'start' && answer !== null) { toStart(answer) } else if (landing === 'keep') { keepFromEnd(scroller(), kept) } look() }",

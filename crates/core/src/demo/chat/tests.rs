@@ -184,3 +184,14 @@ mod a_shell {
         assert_eq!((answer.code, answer.stdout.as_str(), answer.stderr.as_str()), (1, "", stderr));
     }
 }
+
+mod the_replies {
+    use crate::demo::world::reply;
+
+    #[test]
+    fn rotate_with_the_pane_and_the_turn() {
+        let replies = ["a", "b", "c", "d", "e", "f"].map(str::to_owned);
+        let rotated = [reply(&replies, 2, 1), reply(&replies, 4, 3), reply(&replies, 5, 0), reply(&replies, 8, 0)];
+        assert_eq!(rotated, ["d", "b", "f", "c"]);
+    }
+}

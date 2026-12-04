@@ -1,6 +1,6 @@
 import type { AgentRow_Serialize as AgentRow, Message_Serialize as Message } from './bindings'
 import { elapsed, span } from './board'
-import type { Outgoing, Reading } from './chat.svelte'
+import type { Earlier, Outgoing, Reading } from './chat.svelte'
 import { said } from './history'
 
 export const STALL_MS = 120_000
@@ -88,6 +88,9 @@ export const answeredAnew = (before: Message | null, after: Message | null) =>
 
 export const prepended = (before: Ends, after: Ends) =>
   before.first !== undefined && after.first !== undefined && after.first < before.first && after.last === before.last
+
+export const movedAbove = (before: Ends, after: Ends, was: Earlier['kind'], line: Earlier['kind']) =>
+  prepended(before, after) || was !== line
 
 export const sentAnew = (before: Outgoing | null, after: Outgoing | null) =>
   after !== null && after !== before && after.state === 'sending'

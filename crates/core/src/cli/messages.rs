@@ -49,7 +49,7 @@ pub enum Page {
     },
 }
 
-pub const PAGE: u32 = 20;
+const PAGE: u32 = 20;
 
 pub fn args(pane: u64, asked: Page) -> Vec<String> {
     let mut args: Vec<String> = ["read", "--messages", "--pane", &pane.to_string()].map(str::to_owned).into();

@@ -73,3 +73,6 @@ impl World {
         Some(event.to_string())
     }
 }
+
+#[cfg(test)]
+mod tests;

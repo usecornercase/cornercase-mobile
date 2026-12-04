@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentRow_Serialize as AgentRow } from './bindings'
-import type { Outgoing, Reading } from './chat.svelte'
+import type { Earlier, Outgoing, Reading } from './chat.svelte'
 import { said } from './chatFakes'
 import {
   AT_END_MARGIN,
@@ -13,6 +13,7 @@ import {
   endsOf,
   landingAfter,
   lastAnswer,
+  movedAbove,
   nearTop,
   prepended,
   readingNote,
@@ -283,6 +284,21 @@ describe('the earlier messages', () => {
     ['a cleared thread', { first: 41, last: 50 }, {}, false],
   ])('tell %s apart', (_, before, after, earlier) => {
     expect(prepended(before, after)).toBe(earlier)
+  })
+
+  it.each<[string, Earlier['kind'], Earlier['kind'], boolean]>([
+    ['the line showing up', 'idle', 'loading', true],
+    ['the line failing', 'loading', 'failed', true],
+    ['the line going away', 'loading', 'idle', true],
+    ['the line as it was', 'loading', 'loading', false],
+    ['no line', 'idle', 'idle', false],
+  ])('move what is below on %s', (_, was, line, moved) => {
+    const ends = { first: 41, last: 50 }
+    expect(movedAbove(ends, ends, was, line)).toBe(moved)
+  })
+
+  it('move what is below when messages are put first, the line unchanged', () => {
+    expect(movedAbove({ first: 41, last: 50 }, { first: 21, last: 50 }, 'idle', 'idle')).toBe(true)
   })
 })
 

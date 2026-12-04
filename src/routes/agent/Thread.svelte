@@ -2,7 +2,7 @@
   import { tick, untrack } from 'svelte'
   import type { Message_Serialize as Message } from '../../lib/bindings'
   import { elapsed } from '../../lib/board'
-  import type { Chat, Outgoing } from '../../lib/chat.svelte'
+  import type { Chat, Earlier, Outgoing } from '../../lib/chat.svelte'
   import { fromEnd, keepFromEnd } from '../../lib/fromEnd'
   import { said } from '../../lib/history'
   import { under } from '../../lib/reveal'
@@ -12,8 +12,8 @@
     endsOf,
     landingAfter,
     lastAnswer,
+    movedAbove,
     nearTop,
-    prepended,
     readingNote,
     sentAnew,
     startTop,
@@ -92,6 +92,7 @@
   let shownSend: Outgoing | null = null
   let shownAnswer: Message | null = null
   let shownEnds = endsOf([])
+  let shownLine: Earlier['kind'] = 'idle'
   let wasBoxed = untrack(() => boxed)
   let pinned = true
   let left = 0
@@ -107,7 +108,8 @@
     const outgoing = chat.shownSend
     const answer = lastAnswer(bubbles)
     const ends = endsOf(chat.conversation.messages)
-    const earlier = prepended(shownEnds, ends)
+    const line = chat.earlier.kind
+    const earlier = movedAbove(shownEnds, ends, shownLine, line)
     const was = drawn
     drawn = bubbles.length > 0
     const sent = sentAnew(shownSend, outgoing)
@@ -115,6 +117,7 @@
     shownSend = outgoing
     shownAnswer = answer
     shownEnds = ends
+    shownLine = line
     if (drawn) {
       const kept = earlier ? fromEnd(scroller()) : 0
       const landing = landingAfter({ opened: !was, sent, earlier, pinned: untrack(ending), fresh })
@@ -147,7 +150,7 @@
     {:else if chat.earlier.kind === 'failed'}
       <div class="earlier">
         <p class="unread">Earlier messages were not read: {chat.earlier.reason}</p>
-        <Button tone="plain" onclick={() => void chat.retryEarlier()}><Icon name="rotate-ccw" size={16} />Retry</Button>
+        <Button tone="plain" label="Retry earlier messages" onclick={() => void chat.retryEarlier()}><Icon name="rotate-ccw" size={16} />Retry</Button>
       </div>
     {/if}
     {#each bubbles as bubble (bubble.key)}
