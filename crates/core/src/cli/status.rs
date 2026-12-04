@@ -76,6 +76,7 @@ pub struct Pane {
     pub id: u64,
     pub agent: Option<String>,
     pub status: Option<String>,
+    pub since: Option<String>,
     pub program: Option<String>,
     pub title: Option<String>,
     pub path: Option<String>,

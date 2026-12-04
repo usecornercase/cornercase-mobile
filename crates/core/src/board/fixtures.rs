@@ -8,6 +8,10 @@ pub(crate) fn agent(id: u64, status: &str) -> Pane {
     pane(id, Some("claude"), Some(status))
 }
 
+pub(crate) fn dated(pane: Pane, since: &str) -> Pane {
+    Pane { since: Some(since.to_owned()), ..pane }
+}
+
 pub(crate) fn child(id: u64, parent: u64, status: &str) -> Pane {
     Pane { parent: Some(parent), ..agent(id, status) }
 }

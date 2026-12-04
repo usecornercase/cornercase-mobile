@@ -96,6 +96,7 @@ mod the_contract {
             lacking("start-issue-prompt", Kind::Feature),
             lacking("close-agent-keep", Kind::Feature),
             lacking("close-agent-bound", Kind::Feature),
+            lacking("status-since", Kind::Feature),
         ];
         assert_eq!(settled(&store, driver).await, connections(Connection::Missing(expected)));
         assert_eq!(asked.all(), [format!("{LAN}: contract --json")]);

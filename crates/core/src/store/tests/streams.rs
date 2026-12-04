@@ -76,16 +76,28 @@ pub(super) fn snapshot(boot: &str, revision: u64, version: &str) -> String {
     json!({"boot": boot, "revision": revision, "version": version}).to_string()
 }
 
-pub(super) fn status_event(to: &str) -> String {
+fn status_event(to: &str) -> String {
     let mut event: Value = serde_json::from_str(events::STATUS).expect("the status event fixture");
     event["to"] = to.into();
     event.to_string()
 }
 
-pub(super) fn watched(revision: u64, status: &str) -> String {
+pub(super) const SINCE: &str = "2026-11-28T10:46:03.123Z";
+
+fn first_pane(watch: &mut Value) -> &mut Value {
+    &mut watch["projects"][0]["workspaces"][0]["tabs"][0]["panes"][0]
+}
+
+fn watch(revision: u64, status: &str) -> Value {
     let mut watch: Value = serde_json::from_str(snapshots::WATCH).expect("the watch fixture");
     watch["revision"] = revision.into();
-    watch["projects"][0]["workspaces"][0]["tabs"][0]["panes"][0]["status"] = status.into();
+    first_pane(&mut watch)["status"] = status.into();
+    watch
+}
+
+pub(super) fn dated(revision: u64, status: &str, since: &str) -> String {
+    let mut watch = watch(revision, status);
+    first_pane(&mut watch)["since"] = since.into();
     watch.to_string()
 }
 
@@ -196,7 +208,7 @@ mod a_line_that_does_not_parse {
 mod the_agents {
     use super::*;
 
-    const TIME: &str = "2026-10-16T09:30:00.123Z";
+    const LATER: &str = "2026-11-28T10:51:03.123Z";
 
     fn agent(pane: u64, status: &str, since: Option<&str>) -> (u64, Option<String>, Option<String>) {
         (pane, Some(status.to_owned()), since.map(str::to_owned))
@@ -209,35 +221,34 @@ mod the_agents {
         assert_eq!(store.agents(), None);
     }
 
+    #[tokio::test(start_paused = true)]
+    async fn take_the_since_of_their_pane() {
+        let lines = [Vec::new(), vec![dated(7, "waiting", SINCE)], vec![line(snapshots::APP)]];
+        assert_eq!(agents_once(lines, 1).await, [agent(4, "waiting", Some(SINCE)), agent(5, "working", None)]);
+    }
+
     #[rstest]
     #[case::before_the_snapshot(1)]
     #[case::after_the_snapshot(0)]
     #[tokio::test(start_paused = true)]
-    async fn take_the_time_of_a_status_event_heard(#[case] late: usize) {
+    async fn take_no_time_from_a_status_event(#[case] late: usize) {
         let lines = [vec![status_event("working")], vec![line(snapshots::WATCH)], vec![line(snapshots::APP)]];
-        assert_eq!(agents_once(lines, late).await, [agent(4, "working", Some(TIME)), agent(5, "working", None)]);
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn keep_the_time_of_a_status_event_through_a_late_snapshot_of_the_status_before() {
-        let snapshots = vec![watched(7, "working"), watched(8, "waiting")];
-        let lines = [vec![status_event("waiting")], snapshots, vec![line(snapshots::APP)]];
-        assert_eq!(agents_once(lines, 1).await, [agent(4, "waiting", Some(TIME)), agent(5, "working", None)]);
+        assert_eq!(agents_once(lines, late).await, [agent(4, "working", None), agent(5, "working", None)]);
     }
 
     #[rstest]
     #[case::before_the_snapshot(1)]
     #[case::after_the_snapshot(0)]
     #[tokio::test(start_paused = true)]
-    async fn have_no_time_once_some_events_were_dropped(#[case] late: usize) {
-        let events = vec![status_event("waiting"), line(events::DROPPED)];
-        let lines = [events, vec![watched(7, "waiting")], vec![line(snapshots::APP)]];
-        assert_eq!(agents_once(lines, late).await, [agent(4, "waiting", None), agent(5, "working", None)]);
+    async fn keep_their_time_through_a_dropped_event(#[case] late: usize) {
+        let lines = [vec![line(events::DROPPED)], vec![dated(7, "waiting", SINCE)], vec![line(snapshots::APP)]];
+        assert_eq!(agents_once(lines, late).await, [agent(4, "waiting", Some(SINCE)), agent(5, "working", None)]);
     }
 
     #[tokio::test(start_paused = true)]
-    async fn have_no_time_for_a_status_event_of_another_status() {
-        let lines = [vec![status_event("waiting")], vec![line(snapshots::WATCH)], vec![line(snapshots::APP)]];
-        assert_eq!(agents_once(lines, 1).await, [agent(4, "working", None), agent(5, "working", None)]);
+    async fn follow_the_since_of_each_snapshot() {
+        let snapshots = vec![dated(7, "working", SINCE), dated(8, "waiting", LATER)];
+        let lines = [Vec::new(), snapshots, vec![line(snapshots::APP)]];
+        assert_eq!(agents_once(lines, 1).await, [agent(4, "waiting", Some(LATER)), agent(5, "working", None)]);
     }
 }

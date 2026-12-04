@@ -1,31 +1,27 @@
 use rstest::rstest;
 
 use super::*;
-use crate::board::fixtures::{agent, child};
+use crate::board::fixtures::{agent, child, dated};
 
 const EARLIER: &str = "2026-11-09T12:00:00.000Z";
 const LATER: &str = "2026-11-09T12:05:00.000Z";
 const CHAIN: [(u64, u32, Option<u64>); 3] = [(4, 0, None), (5, 1, Some(4)), (6, 2, Some(5))];
 
-fn items(panes: &[Pane]) -> Vec<Item<'_>> {
-    panes.iter().map(|pane| Item { pane, since: None }).collect()
+fn panes(listed: &[Pane]) -> Vec<&Pane> {
+    listed.iter().collect()
 }
 
-fn shape(panes: &[Pane]) -> Vec<(u64, u32, Option<u64>)> {
-    order(&items(panes)).iter().map(|node| (panes[node.at].id, node.depth, node.parent)).collect()
-}
-
-fn ids(nodes: &[Node], listed: &[Pane]) -> Vec<u64> {
-    nodes.iter().map(|node| listed[node.at].id).collect()
+fn shape(listed: &[Pane]) -> Vec<(u64, u32, Option<u64>)> {
+    order(&panes(listed)).iter().map(|node| (listed[node.at].id, node.depth, node.parent)).collect()
 }
 
 fn sequence(listed: &[Pane]) -> Vec<u64> {
-    ids(&order(&items(listed)), listed)
+    order(&panes(listed)).iter().map(|node| listed[node.at].id).collect()
 }
 
-fn rank_of<'a>(items: &[Item<'a>], pane: u64) -> Rank<'a> {
-    let nodes = order(items);
-    nodes.iter().find(|node| items[node.at].pane.id == pane).expect("a node for the pane").rank
+fn rank_of(listed: &[Pane], pane: u64) -> Rank<'_> {
+    let nodes = order(&panes(listed));
+    nodes.iter().find(|node| listed[node.at].id == pane).expect("a node for the pane").rank
 }
 
 mod a_parent {
@@ -101,11 +97,8 @@ mod siblings {
 
     #[test]
     fn put_the_longest_in_its_status_first() {
-        let listed = [agent(4, "idle"), child(5, 4, "waiting"), child(6, 4, "waiting")];
-        let mut items = items(&listed);
-        items[1].since = Some(LATER);
-        items[2].since = Some(EARLIER);
-        assert_eq!(ids(&order(&items), &listed), vec![4, 6, 5]);
+        let listed = [agent(4, "idle"), dated(child(5, 4, "waiting"), LATER), dated(child(6, 4, "waiting"), EARLIER)];
+        assert_eq!(sequence(&listed), vec![4, 6, 5]);
     }
 
     #[test]
@@ -143,11 +136,13 @@ mod a_root {
 
     #[test]
     fn raised_alike_puts_the_one_raised_for_longest_first() {
-        let listed = [agent(4, "idle"), child(5, 4, "waiting"), agent(6, "idle"), child(7, 6, "waiting")];
-        let mut items = items(&listed);
-        items[1].since = Some(LATER);
-        items[3].since = Some(EARLIER);
-        assert_eq!(ids(&order(&items), &listed), vec![6, 7, 4, 5]);
+        let listed = [
+            agent(4, "idle"),
+            dated(child(5, 4, "waiting"), LATER),
+            agent(6, "idle"),
+            dated(child(7, 6, "waiting"), EARLIER),
+        ];
+        assert_eq!(sequence(&listed), vec![6, 7, 4, 5]);
     }
 }
 
@@ -156,51 +151,38 @@ mod the_rank {
 
     #[test]
     fn of_a_branch_nobody_raises_is_its_own() {
-        let listed = [agent(4, "working"), child(5, 4, "done")];
-        let mut items = items(&listed);
-        items[0].since = Some(EARLIER);
-        assert_eq!(rank_of(&items, 4), Rank { status: Some("working"), since: Some(EARLIER) });
+        let listed = [dated(agent(4, "working"), EARLIER), child(5, 4, "done")];
+        assert_eq!(rank_of(&listed, 4), Rank { status: Some("working"), since: Some(EARLIER) });
     }
 
     #[test]
     fn raised_takes_the_status_and_time_of_the_descendant_that_raises_it() {
-        let listed = [agent(4, "working"), child(5, 4, "idle"), child(6, 5, "failed")];
-        let mut items = items(&listed);
-        items[0].since = Some(EARLIER);
-        items[2].since = Some(LATER);
-        assert_eq!(rank_of(&items, 4), Rank { status: Some("failed"), since: Some(LATER) });
-        assert_eq!(rank_of(&items, 5), Rank { status: Some("failed"), since: Some(LATER) });
+        let listed = [dated(agent(4, "working"), EARLIER), child(5, 4, "idle"), dated(child(6, 5, "failed"), LATER)];
+        assert_eq!(rank_of(&listed, 4), Rank { status: Some("failed"), since: Some(LATER) });
+        assert_eq!(rank_of(&listed, 5), Rank { status: Some("failed"), since: Some(LATER) });
     }
 
     #[test]
     fn stays_its_own_when_it_is_louder_than_what_its_children_raise() {
-        let listed = [agent(4, "waiting"), child(5, 4, "failed")];
-        let mut items = items(&listed);
-        items[0].since = Some(LATER);
-        assert_eq!(rank_of(&items, 4), Rank { status: Some("waiting"), since: Some(LATER) });
+        let listed = [dated(agent(4, "waiting"), LATER), child(5, 4, "failed")];
+        assert_eq!(rank_of(&listed, 4), Rank { status: Some("waiting"), since: Some(LATER) });
     }
 
     #[test]
     fn takes_the_louder_of_two_children_that_raise_it() {
-        let listed = [agent(4, "idle"), child(5, 4, "failed"), child(6, 4, "waiting")];
-        let mut items = items(&listed);
-        items[1].since = Some(EARLIER);
-        items[2].since = Some(LATER);
-        assert_eq!(rank_of(&items, 4), Rank { status: Some("waiting"), since: Some(LATER) });
+        let listed = [agent(4, "idle"), dated(child(5, 4, "failed"), EARLIER), dated(child(6, 4, "waiting"), LATER)];
+        assert_eq!(rank_of(&listed, 4), Rank { status: Some("waiting"), since: Some(LATER) });
     }
 
     #[test]
     fn alike_takes_the_longest_time() {
-        let listed = [agent(4, "waiting"), child(5, 4, "waiting")];
-        let mut items = items(&listed);
-        items[0].since = Some(LATER);
-        items[1].since = Some(EARLIER);
-        assert_eq!(rank_of(&items, 4), Rank { status: Some("waiting"), since: Some(EARLIER) });
+        let listed = [dated(agent(4, "waiting"), LATER), dated(child(5, 4, "waiting"), EARLIER)];
+        assert_eq!(rank_of(&listed, 4), Rank { status: Some("waiting"), since: Some(EARLIER) });
     }
 
     #[test]
     fn passes_up_only_what_needs_attention() {
         let listed = [agent(4, "idle"), child(5, 4, "working"), child(6, 5, "idle")];
-        assert_eq!(rank_of(&items(&listed), 4), Rank { status: Some("idle"), since: None });
+        assert_eq!(rank_of(&listed, 4), Rank { status: Some("idle"), since: None });
     }
 }

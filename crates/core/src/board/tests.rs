@@ -1,6 +1,6 @@
 use rstest::rstest;
 
-use super::fixtures::{agent, child, member, pane, project, session, snapshot, tab, workspace};
+use super::fixtures::{agent, child, dated, member, pane, project, session, snapshot, tab, workspace};
 use super::*;
 use crate::cli::status::fixtures::{STATUS, STATUS_TREE, WATCH};
 
@@ -11,263 +11,14 @@ fn parsed(text: &str) -> Snapshot {
     serde_json::from_str(text).expect("a status line")
 }
 
-fn order(snapshot: &Snapshot, since: &Since) -> Vec<u64> {
-    agents(snapshot, since).iter().map(|row| row.pane).collect()
+fn order(snapshot: &Snapshot) -> Vec<u64> {
+    agents(snapshot).iter().map(|row| row.pane).collect()
 }
 
 fn only_row(snapshot: &Snapshot) -> AgentRow {
-    let rows = agents(snapshot, &Since::default());
+    let rows = agents(snapshot);
     assert_eq!(rows.len(), 1);
     rows[0].clone()
-}
-
-fn seen(panes: Vec<Pane>) -> Since {
-    let mut since = Since::default();
-    since.reconcile(&snapshot(panes));
-    since
-}
-
-fn seen_at(pane: u64, status: &str, time: &str) -> Since {
-    let mut since = seen(vec![agent(pane, status)]);
-    since.heard(pane, Some(status), time);
-    since
-}
-
-mod an_event {
-    use super::*;
-
-    #[test]
-    fn keeps_its_time_when_the_snapshot_then_shows_the_same_status() {
-        let mut since = Since::default();
-        since.heard(4, Some("waiting"), EARLIER);
-        since.reconcile(&snapshot(vec![agent(4, "waiting")]));
-        assert_eq!(since.of(4, Some("waiting")), Some(EARLIER));
-    }
-
-    #[test]
-    fn gives_its_time_to_a_status_the_snapshot_showed_first() {
-        let mut since = seen(vec![agent(4, "waiting")]);
-        assert_eq!(since.of(4, Some("waiting")), None);
-        since.heard(4, Some("waiting"), EARLIER);
-        assert_eq!(since.of(4, Some("waiting")), Some(EARLIER));
-    }
-
-    #[test]
-    fn keeps_its_time_when_a_later_snapshot_confirms_a_change_from_the_one_seen() {
-        let mut since = seen(vec![agent(4, "working")]);
-        since.heard(4, Some("waiting"), EARLIER);
-        since.reconcile(&snapshot(vec![agent(4, "waiting")]));
-        assert_eq!(since.of(4, Some("waiting")), Some(EARLIER));
-    }
-
-    #[test]
-    fn replaces_the_time_of_an_earlier_event() {
-        let mut since = Since::default();
-        since.heard(4, Some("working"), EARLIER);
-        since.heard(4, Some("waiting"), LATER);
-        since.reconcile(&snapshot(vec![agent(4, "waiting")]));
-        assert_eq!(since.of(4, Some("waiting")), Some(LATER));
-    }
-
-    #[test]
-    fn replaced_gives_no_time_to_the_status_it_said() {
-        let mut since = Since::default();
-        since.heard(4, Some("working"), EARLIER);
-        since.heard(4, Some("waiting"), LATER);
-        since.reconcile(&snapshot(vec![agent(4, "working")]));
-        assert_eq!(since.of(4, Some("working")), None);
-    }
-
-    #[test]
-    fn of_a_pane_whose_agent_the_snapshot_does_not_show_yet_is_kept() {
-        let mut since = Since::default();
-        since.heard(4, Some("working"), EARLIER);
-        since.reconcile(&snapshot(vec![pane(4, None, None)]));
-        since.reconcile(&snapshot(vec![agent(4, "working")]));
-        assert_eq!(since.of(4, Some("working")), Some(EARLIER));
-    }
-
-    #[test]
-    fn of_a_pane_no_snapshot_shows_yet_is_kept() {
-        let mut since = Since::default();
-        since.heard(9, Some("working"), EARLIER);
-        since.reconcile(&snapshot(vec![agent(5, "working")]));
-        since.reconcile(&snapshot(vec![agent(5, "working"), agent(9, "working")]));
-        assert_eq!(since.of(9, Some("working")), Some(EARLIER));
-    }
-
-    #[test]
-    fn of_a_pane_no_snapshot_shows_is_forgotten_on_doubt() {
-        let mut since = Since::default();
-        since.heard(9, Some("working"), EARLIER);
-        since.doubt();
-        since.reconcile(&snapshot(vec![agent(5, "working")]));
-        assert_eq!(since, seen(vec![agent(5, "working")]));
-    }
-
-    #[test]
-    fn can_say_a_pane_has_no_status() {
-        let mut since = Since::default();
-        since.heard(4, None, EARLIER);
-        since.reconcile(&snapshot(vec![pane(4, Some("claude"), None)]));
-        assert_eq!(since.of(4, None), Some(EARLIER));
-    }
-}
-
-mod an_event_ahead_of_the_snapshot {
-    use super::*;
-
-    fn ahead() -> Since {
-        let mut since = seen(vec![agent(4, "working")]);
-        since.heard(4, Some("working"), EARLIER);
-        since.heard(4, Some("waiting"), LATER);
-        since
-    }
-
-    #[test]
-    fn leaves_the_time_of_the_status_the_snapshot_still_shows() {
-        assert_eq!(ahead().of(4, Some("working")), Some(EARLIER));
-    }
-
-    #[test]
-    fn leaves_the_rows_as_they_were() {
-        let snapshot = snapshot(vec![agent(4, "working")]);
-        assert_eq!(agents(&snapshot, &ahead()), agents(&snapshot, &seen_at(4, "working", EARLIER)));
-    }
-
-    #[test]
-    fn outlives_a_late_snapshot_of_the_status_before() {
-        let mut since = ahead();
-        since.reconcile(&snapshot(vec![agent(4, "working")]));
-        assert_eq!(since.of(4, Some("working")), Some(EARLIER));
-        since.reconcile(&snapshot(vec![agent(4, "waiting")]));
-        assert_eq!(since.of(4, Some("waiting")), Some(LATER));
-    }
-
-    #[test]
-    fn outlives_a_late_snapshot_of_a_status_in_between() {
-        let mut since = seen(vec![agent(4, "working")]);
-        since.heard(4, Some("waiting"), EARLIER);
-        since.heard(4, Some("done"), LATER);
-        since.reconcile(&snapshot(vec![agent(4, "waiting")]));
-        assert_eq!(since.of(4, Some("waiting")), None);
-        since.reconcile(&snapshot(vec![agent(4, "done")]));
-        assert_eq!(since.of(4, Some("done")), Some(LATER));
-    }
-
-    #[test]
-    fn is_dropped_by_an_event_back_to_the_status_seen() {
-        let mut since = ahead();
-        since.heard(4, Some("working"), LATER);
-        assert_eq!(since.of(4, Some("working")), Some(LATER));
-        since.reconcile(&snapshot(vec![agent(4, "waiting")]));
-        assert_eq!(since.of(4, Some("waiting")), None);
-    }
-}
-
-mod doubting {
-    use super::*;
-
-    #[test]
-    fn forgets_every_time_and_keeps_every_status() {
-        let mut since = seen_at(4, "waiting", EARLIER);
-        assert!(since.doubt());
-        assert_eq!(since.of(4, Some("waiting")), None);
-        assert_eq!(since, seen(vec![agent(4, "waiting")]));
-    }
-
-    #[test]
-    fn forgets_an_event_ahead_of_the_snapshot() {
-        let mut since = seen(vec![agent(4, "working")]);
-        since.heard(4, Some("waiting"), EARLIER);
-        assert!(since.doubt());
-        since.reconcile(&snapshot(vec![agent(4, "waiting")]));
-        assert_eq!(since.of(4, Some("waiting")), None);
-    }
-
-    #[test]
-    fn says_so_only_when_there_was_a_time_to_forget() {
-        let mut since = seen(vec![agent(4, "waiting")]);
-        assert!(!since.doubt());
-    }
-
-    #[test]
-    fn says_so_when_a_pane_has_both_a_time_and_an_event_ahead() {
-        let mut since = seen_at(4, "working", EARLIER);
-        since.heard(4, Some("waiting"), LATER);
-        assert!(since.doubt());
-        assert!(!since.doubt());
-    }
-
-    #[test]
-    fn takes_the_time_of_an_event_heard_after() {
-        let mut since = seen_at(4, "waiting", EARLIER);
-        since.doubt();
-        since.heard(4, Some("waiting"), LATER);
-        assert_eq!(since.of(4, Some("waiting")), Some(LATER));
-    }
-}
-
-mod a_snapshot {
-    use super::*;
-
-    #[test]
-    fn drops_the_time_of_a_status_it_does_not_show() {
-        let mut since = Since::default();
-        since.heard(4, Some("waiting"), EARLIER);
-        since.reconcile(&snapshot(vec![agent(4, "done")]));
-        assert_eq!(since.of(4, Some("done")), None);
-        assert_eq!(since.of(4, Some("waiting")), None);
-    }
-
-    #[test]
-    fn forgets_a_pane_it_no_longer_shows() {
-        let mut since = seen_at(4, "waiting", EARLIER);
-        since.reconcile(&snapshot(vec![agent(5, "working")]));
-        assert_eq!(since, seen(vec![agent(5, "working")]));
-        since.reconcile(&snapshot(vec![agent(4, "waiting")]));
-        assert_eq!(since.of(4, Some("waiting")), None);
-    }
-
-    #[test]
-    fn leaves_the_other_panes_as_they_were() {
-        let mut since = Since::default();
-        since.heard(4, Some("waiting"), EARLIER);
-        since.heard(5, Some("working"), LATER);
-        since.reconcile(&snapshot(vec![agent(4, "waiting"), agent(5, "done")]));
-        assert_eq!(since.of(4, Some("waiting")), Some(EARLIER));
-        assert_eq!(since.of(5, Some("done")), None);
-    }
-}
-
-mod clearing {
-    use super::*;
-
-    #[test]
-    fn forgets_every_pane() {
-        let mut since = Since::default();
-        since.heard(4, Some("waiting"), EARLIER);
-        since.heard(5, Some("working"), LATER);
-        since.clear();
-        assert_eq!(since, Since::default());
-    }
-}
-
-mod asking {
-    use super::*;
-
-    #[test]
-    fn gives_no_time_for_another_status() {
-        let mut since = Since::default();
-        since.heard(4, Some("waiting"), EARLIER);
-        assert_eq!(since.of(4, Some("working")), None);
-        assert_eq!(since.of(4, None), None);
-    }
-
-    #[test]
-    fn gives_no_time_for_a_pane_it_never_heard_of() {
-        assert_eq!(Since::default().of(4, Some("waiting")), None);
-    }
 }
 
 mod a_title {
@@ -320,12 +71,14 @@ mod a_row {
     }
 
     #[test]
-    fn carries_the_time_its_status_was_heard() {
-        let snapshot = snapshot(vec![agent(4, "waiting")]);
-        let mut since = Since::default();
-        since.heard(4, Some("waiting"), EARLIER);
-        since.reconcile(&snapshot);
-        assert_eq!(agents(&snapshot, &since)[0].since.as_deref(), Some(EARLIER));
+    fn carries_the_since_of_its_pane() {
+        let row = only_row(&snapshot(vec![dated(agent(4, "waiting"), EARLIER)]));
+        assert_eq!(row.since.as_deref(), Some(EARLIER));
+    }
+
+    #[test]
+    fn has_no_time_when_its_pane_gives_none() {
+        assert_eq!(only_row(&snapshot(vec![agent(4, "waiting")])).since, None);
     }
 }
 
@@ -356,27 +109,27 @@ mod the_agents {
 
     #[test]
     fn of_a_watched_session_are_a_row_per_agent() {
-        let rows = agents(&parsed(WATCH), &Since::default());
+        let rows = agents(&parsed(WATCH));
         let coder = AgentRow { parent: Some(4), depth: 1, role: Some("coder".to_owned()), ..watched(5, None) };
         assert_eq!(rows, vec![watched(4, Some("Claude Code")), coder]);
     }
 
     #[test]
     fn of_a_session_without_agents_are_none() {
-        assert_eq!(agents(&parsed(STATUS), &Since::default()), vec![]);
+        assert_eq!(agents(&parsed(STATUS)), vec![]);
     }
 
     #[test]
     fn leave_out_the_panes_without_an_agent() {
         let snapshot = snapshot(vec![pane(4, None, Some("working")), agent(5, "idle"), pane(6, None, None)]);
-        assert_eq!(order(&snapshot, &Since::default()), vec![5]);
+        assert_eq!(order(&snapshot), vec![5]);
     }
 
     #[test]
     fn come_from_every_project() {
         let first = project(1, vec![workspace(2, vec![tab(3, vec![agent(4, "idle")])])]);
         let second = project(5, vec![workspace(6, vec![tab(7, vec![agent(8, "idle")])])]);
-        let rows = agents(&session(vec![first, second]), &Since::default());
+        let rows = agents(&session(vec![first, second]));
         assert_eq!(rows.iter().map(|row| (row.project, row.pane)).collect::<Vec<_>>(), vec![(1, 4), (5, 8)]);
     }
 }
@@ -395,7 +148,7 @@ mod the_order {
     #[case::working_over_an_unknown_status(Some("working"), Some("asleep"))]
     fn puts_the_louder_status_first(#[case] louder: Option<&str>, #[case] quieter: Option<&str>) {
         let snapshot = snapshot(vec![pane(4, Some("claude"), quieter), pane(5, Some("claude"), louder)]);
-        assert_eq!(order(&snapshot, &Since::default()), vec![5, 4]);
+        assert_eq!(order(&snapshot), vec![5, 4]);
     }
 
     #[rstest]
@@ -408,34 +161,26 @@ mod the_order {
     ) {
         let forth = snapshot(vec![pane(4, Some("claude"), one), pane(5, Some("claude"), other)]);
         let back = snapshot(vec![pane(4, Some("claude"), other), pane(5, Some("claude"), one)]);
-        assert_eq!(order(&forth, &Since::default()), vec![4, 5]);
-        assert_eq!(order(&back, &Since::default()), vec![4, 5]);
+        assert_eq!(order(&forth), vec![4, 5]);
+        assert_eq!(order(&back), vec![4, 5]);
     }
 
     #[test]
     fn puts_the_longest_in_its_status_first() {
-        let snapshot = snapshot(vec![agent(4, "waiting"), agent(5, "waiting")]);
-        let mut since = seen(vec![agent(4, "waiting"), agent(5, "waiting")]);
-        since.heard(4, Some("waiting"), LATER);
-        since.heard(5, Some("waiting"), EARLIER);
-        assert_eq!(order(&snapshot, &since), vec![5, 4]);
+        let snapshot = snapshot(vec![dated(agent(4, "waiting"), LATER), dated(agent(5, "waiting"), EARLIER)]);
+        assert_eq!(order(&snapshot), vec![5, 4]);
     }
 
     #[test]
     fn puts_an_unknown_time_before_a_known_one() {
-        let snapshot = snapshot(vec![agent(4, "waiting"), agent(5, "waiting")]);
-        let mut since = seen(vec![agent(4, "waiting"), agent(5, "waiting")]);
-        since.heard(4, Some("waiting"), EARLIER);
-        assert_eq!(order(&snapshot, &since), vec![5, 4]);
+        let snapshot = snapshot(vec![dated(agent(4, "waiting"), EARLIER), agent(5, "waiting")]);
+        assert_eq!(order(&snapshot), vec![5, 4]);
     }
 
     #[test]
     fn ranks_the_status_before_the_time() {
-        let snapshot = snapshot(vec![agent(4, "working"), agent(5, "waiting")]);
-        let mut since = seen(vec![agent(4, "working"), agent(5, "waiting")]);
-        since.heard(4, Some("working"), EARLIER);
-        since.heard(5, Some("waiting"), LATER);
-        assert_eq!(order(&snapshot, &since), vec![5, 4]);
+        let snapshot = snapshot(vec![dated(agent(4, "working"), EARLIER), dated(agent(5, "waiting"), LATER)]);
+        assert_eq!(order(&snapshot), vec![5, 4]);
     }
 
     #[test]
@@ -445,7 +190,7 @@ mod the_order {
         let second = workspace(5, vec![tab(6, vec![agent(17, "idle")])]);
         let other = project(7, vec![workspace(8, vec![tab(9, vec![agent(16, "idle")])])]);
         let snapshot = session(vec![project(1, vec![first, second]), other]);
-        assert_eq!(order(&snapshot, &Since::default()), vec![20, 19, 18, 17, 16]);
+        assert_eq!(order(&snapshot), vec![20, 19, 18, 17, 16]);
     }
 }
 
@@ -453,11 +198,11 @@ mod the_tree {
     use super::*;
 
     fn shape(snapshot: &Snapshot) -> Vec<(u64, u32, Option<u64>)> {
-        agents(snapshot, &Since::default()).iter().map(|row| (row.pane, row.depth, row.parent)).collect()
+        agents(snapshot).iter().map(|row| (row.pane, row.depth, row.parent)).collect()
     }
 
     fn row_of(snapshot: &Snapshot, pane: u64) -> AgentRow {
-        let rows = agents(snapshot, &Since::default());
+        let rows = agents(snapshot);
         rows.into_iter().find(|row| row.pane == pane).expect("a row for the pane")
     }
 
@@ -517,10 +262,8 @@ mod the_tree {
 
     #[test]
     fn keeps_the_time_of_each_row_its_own() {
-        let snapshot = snapshot(vec![agent(4, "idle"), child(5, 4, "waiting")]);
-        let mut since = seen(vec![agent(4, "idle"), child(5, 4, "waiting")]);
-        since.heard(5, Some("waiting"), EARLIER);
-        let rows = agents(&snapshot, &since);
+        let snapshot = snapshot(vec![agent(4, "idle"), dated(child(5, 4, "waiting"), EARLIER)]);
+        let rows = agents(&snapshot);
         let times: Vec<Option<&str>> = rows.iter().map(|row| row.since.as_deref()).collect();
         assert_eq!(times, vec![None, Some(EARLIER)]);
     }

@@ -92,6 +92,18 @@ mod a_launch {
         assert_eq!(status(&store, started.pane).as_deref(), Some("done"));
     }
 
+    #[tokio::test(start_paused = true)]
+    async fn dates_its_row_from_the_start() {
+        let (store, _) = entered().await;
+
+        let started = launched(&store, Place::Workspace { workspace: MAIN }).await;
+        time::sleep(Duration::from_secs(1)).await;
+
+        let rows = store.agents().expect("the demo shows a board");
+        let row = rows.into_iter().find(|row| row.pane == started.pane).expect("a row for the new agent");
+        assert!(row.since.is_some());
+    }
+
     async fn conversation(store: &Store, pane: u64) -> Messages {
         let transport = store.transport().expect("the demo is connected");
         transport::json(transport.as_ref(), messages::args(pane, Page::Last)).await.expect("a conversation")

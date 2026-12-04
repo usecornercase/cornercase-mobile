@@ -31,7 +31,7 @@ impl World {
     }
 
     pub(super) fn events(&self, told: &mut Told) -> Vec<String> {
-        let changes = places(&self.session).filter_map(|place| Some((place.pane.id, self.changed(&place)?)));
+        let changes = places(&self.session).filter_map(|place| Some((place.pane.id, changed(&place)?)));
         let mut lines: Vec<String> = changes
             .filter(|(pane, event)| told.statuses.insert(*pane, event.clone()).as_ref() != Some(event))
             .map(|(_, event)| event)
@@ -56,22 +56,22 @@ impl World {
         });
         Some(event.to_string())
     }
+}
 
-    fn changed(&self, place: &Place) -> Option<String> {
-        let (agent, changed) = (place.pane.agent.as_deref()?, self.changed.get(&place.pane.id)?);
-        let event = json!({
-            "time": clock::iso(*changed),
-            "event": "status",
-            "agent": agent,
-            "from": null,
-            "to": place.pane.status,
-            "project": place.project.id,
-            "workspace": place.workspace.id,
-            "tab": place.tab.id,
-            "pane": place.pane.id,
-        });
-        Some(event.to_string())
-    }
+fn changed(place: &Place) -> Option<String> {
+    let (agent, time) = (place.pane.agent.as_deref()?, place.pane.since.as_deref()?);
+    let event = json!({
+        "time": time,
+        "event": "status",
+        "agent": agent,
+        "from": null,
+        "to": place.pane.status,
+        "project": place.project.id,
+        "workspace": place.workspace.id,
+        "tab": place.tab.id,
+        "pane": place.pane.id,
+    });
+    Some(event.to_string())
 }
 
 #[cfg(test)]

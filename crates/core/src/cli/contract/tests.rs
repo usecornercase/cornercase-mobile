@@ -151,7 +151,7 @@ mod missing {
         expected.iter().map(|(name, kind, since)| ((*name).to_owned(), *kind, Some(*since))).collect()
     }
 
-    const SINCE_TLS: [(&str, Kind, &str); 13] = [
+    const SINCE_TLS: [(&str, Kind, &str); 14] = [
         ("cli-tls", Kind::Feature, "0.14.7"),
         ("pending-question", Kind::Feature, "0.14.2"),
         ("read-messages", Kind::Feature, "0.14.5"),
@@ -165,6 +165,7 @@ mod missing {
         ("start-issue-prompt", Kind::Feature, "0.14.12"),
         ("close-agent-keep", Kind::Feature, "0.14.13"),
         ("close-agent-bound", Kind::Feature, "0.14.13"),
+        ("status-since", Kind::Feature, "0.14.8"),
     ];
 
     #[test]
@@ -285,6 +286,7 @@ mod missing {
     #[case::start_issue_prompt("start-issue-prompt")]
     #[case::close_agent_keep("close-agent-keep")]
     #[case::close_agent_bound("close-agent-bound")]
+    #[case::status_since("status-since")]
     fn reports_a_feature_the_server_lacks(#[case] name: &str) {
         let descriptor = real_but(|value| without(value, "features", name));
         assert_eq!(missing(&descriptor), [one(name, Kind::Feature, None)]);

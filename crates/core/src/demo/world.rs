@@ -5,6 +5,7 @@ use tokio::sync::watch;
 use tokio::time::Instant;
 
 use super::changes::{self, Diffs};
+use super::clock;
 use super::data;
 use super::files::Tree;
 use super::messages::{ASSISTANT, Said};
@@ -19,7 +20,6 @@ const BOOT: &str = "demo";
 
 pub(crate) struct World {
     pub(super) session: Snapshot,
-    pub(super) changed: HashMap<u64, SystemTime>,
     pub(super) said: HashMap<u64, Vec<Said>>,
     pub(super) replied: HashMap<u64, SystemTime>,
     pub(super) replies: Vec<String>,
@@ -42,7 +42,7 @@ pub(crate) struct World {
 impl Default for World {
     fn default() -> Self {
         let entered = SystemTime::now();
-        let session = Snapshot {
+        let mut session = Snapshot {
             boot: BOOT.to_owned(),
             revision: 1,
             version: served::version().to_owned(),
@@ -56,6 +56,7 @@ impl Default for World {
         let issued = issued.max().unwrap_or_default();
         let changed: HashMap<u64, SystemTime> =
             data::ages().map(|(pane, ago)| (pane, entered.checked_sub(ago).unwrap_or(entered))).collect();
+        dated(&mut session, &changed);
         let replies = data::replies();
         let said = seeded(&session, &changed, &replies);
         Self {
@@ -63,7 +64,6 @@ impl Default for World {
             session,
             said,
             replied: HashMap::new(),
-            changed,
             replies,
             turns: HashMap::new(),
             due: HashMap::new(),
@@ -80,6 +80,17 @@ impl Default for World {
             started: Instant::now(),
         }
     }
+}
+
+fn dated(session: &mut Snapshot, changed: &HashMap<u64, SystemTime>) {
+    for pane in tabs(session).flat_map(|tab| tab.panes.iter_mut()) {
+        pane.since = changed.get(&pane.id).map(|time| clock::iso(*time));
+    }
+}
+
+pub(super) fn tabs(session: &mut Snapshot) -> impl Iterator<Item = &mut Tab> {
+    let workspaces = session.projects.iter_mut().flat_map(|project| project.workspaces.iter_mut());
+    workspaces.flat_map(|workspace| workspace.tabs.iter_mut())
 }
 
 fn seeded(session: &Snapshot, changed: &HashMap<u64, SystemTime>, replies: &[String]) -> HashMap<u64, Vec<Said>> {
