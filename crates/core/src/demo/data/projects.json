@@ -114,16 +114,16 @@
         "tabs": [
           {
             "id": 12,
-            "name": "codex",
+            "name": "claude",
             "custom_name": null,
             "status": "waiting",
             "active": true,
             "panes": [
               {
                 "id": 13,
-                "agent": "codex",
+                "agent": "claude",
                 "status": "waiting",
-                "program": "codex",
+                "program": "claude",
                 "title": "Fix rounding in the cart totals",
                 "path": "/Users/demo/src/acme-store-fix-cart-totals",
                 "parent": null,

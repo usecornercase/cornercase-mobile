@@ -1,10 +1,14 @@
+use std::sync::Arc;
+
 use super::grid::{Grid, Line};
 use super::live::{Live, Source, holds};
-use super::question::{Card, Choice, card, cropped, options};
+use super::question::{Card, Choice, card, cropped, options, recorded};
+use crate::cli::pending::{self, Pending};
 use crate::cli::surface::{Colours, Size};
 use crate::error::Error;
 use crate::follow::{self, Notice, Opened, Reached, Step};
 use crate::store::Store;
+use crate::transport::Transport;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Question {
@@ -16,7 +20,7 @@ pub struct Question {
 }
 
 impl Question {
-    fn of(asked: u64, grid: &Grid) -> Self {
+    fn of(asked: u64, grid: &Grid, pending: Option<&Pending>) -> Self {
         let Some(pane) = grid.panes.iter().find(|pane| pane.pane == asked) else {
             return Self {
                 pane: asked,
@@ -27,7 +31,8 @@ impl Question {
             };
         };
         let rows = cropped(pane);
-        let card = card(rows, pane.size.cols);
+        let screen = card(rows, pane.size.cols);
+        let card = pending.and_then(|pending| recorded(pending, rows, screen.as_ref())).or(screen);
         Self { pane: pane.pane, colours: pane.colours.clone(), rows: rows.to_vec(), options: options(rows), card }
     }
 }
@@ -59,8 +64,11 @@ pub struct Asking {
 impl Asking {
     pub async fn run(self, store: Store, sink: impl FnMut(Asked) + Send) {
         let reading = |reached: Reached| Reading {
+            transport: Arc::clone(&reached.transport),
             live: Live::open(reached.transport, reached.queue, Source::Tab { tab: self.tab, size: self.size }),
             pane: self.pane,
+            pending: None,
+            recalled: false,
             last: None,
         };
         follow::reopen(&store, |session| holds(session, self.tab), reading, sink).await;
@@ -68,14 +76,24 @@ impl Asking {
 }
 
 struct Reading {
+    transport: Arc<dyn Transport>,
     live: Live,
     pane: u64,
+    pending: Option<Pending>,
+    recalled: bool,
     last: Option<Question>,
 }
 
 impl Reading {
+    async fn recall(&mut self) {
+        if !self.recalled {
+            self.pending = pending::read(self.transport.as_ref(), self.pane).await;
+            self.recalled = true;
+        }
+    }
+
     fn asked(&mut self) -> Option<Asked> {
-        let question = Question::of(self.pane, self.live.grid());
+        let question = Question::of(self.pane, self.live.grid(), self.pending.as_ref());
         if self.last.as_ref() == Some(&question) {
             return None;
         }
@@ -88,6 +106,7 @@ impl Opened for Reading {
     type Said = Asked;
 
     async fn next(&mut self) -> Step<Option<Asked>> {
+        self.recall().await;
         let step = self.live.next().await;
         if matches!(step, Step::Warned(_)) {
             self.last = None;

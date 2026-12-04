@@ -11,6 +11,7 @@ pub mod keys;
 pub mod last_message;
 pub mod mark;
 pub mod paste_file;
+pub(crate) mod pending;
 pub mod start;
 pub mod status;
 pub mod surface;

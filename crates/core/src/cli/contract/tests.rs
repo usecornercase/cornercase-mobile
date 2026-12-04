@@ -142,25 +142,33 @@ mod missing {
     }
 
     #[test]
-    fn cornercase_0_13_78_lacks_only_tls_from_0_14_7() {
+    fn cornercase_0_13_78_lacks_tls_and_the_pending_question() {
         let descriptor: Descriptor = BEFORE_TLS.parse().expect("the contract of 0.13.78");
         let lacking = missing(&descriptor);
-        assert_eq!(lacking, [one("cli-tls", Kind::Feature, None)]);
-        assert_eq!(lacking[0].since(), Some("0.14.7"));
+        let expected = [
+            one("pending-question", Kind::Operation, None),
+            one("cli-tls", Kind::Feature, None),
+            one("pending-question", Kind::Feature, None),
+        ];
+        assert_eq!(lacking, expected);
+        let since: Vec<Option<&str>> = lacking.iter().map(Missing::since).collect();
+        assert_eq!(since, [Some("0.14.2"), Some("0.14.7"), Some("0.14.2")]);
     }
 
     #[test]
-    fn cornercase_0_13_19_lacks_the_cli_and_its_routes_from_0_13_78_and_tls_from_0_14_7() {
+    fn cornercase_0_13_19_lacks_the_cli_and_its_routes_tls_and_the_pending_question() {
         let descriptor: Descriptor = BEFORE_THE_CLI.parse().expect("the contract of 0.13.19");
         let lacking = missing(&descriptor);
         let expected = [
             one("app-routes", Kind::Operation, None),
+            one("pending-question", Kind::Operation, None),
             one("cli-endpoint", Kind::Feature, None),
             one("cli-tls", Kind::Feature, None),
+            one("pending-question", Kind::Feature, None),
         ];
         assert_eq!(lacking, expected);
         let since: Vec<Option<&str>> = lacking.iter().map(Missing::since).collect();
-        assert_eq!(since, [Some("0.13.78"), Some("0.13.78"), Some("0.14.7")]);
+        assert_eq!(since, [Some("0.13.78"), Some("0.14.2"), Some("0.13.78"), Some("0.14.7"), Some("0.14.2")]);
     }
 
     #[test]
@@ -218,6 +226,12 @@ mod missing {
     }
 
     #[test]
+    fn reports_a_server_that_cannot_read_what_an_agent_asks() {
+        let descriptor = real_but(|value| unavailable(value, "pending-question", "no project is open"));
+        assert_eq!(missing(&descriptor), [one("pending-question", Kind::Operation, Some("no project is open"))]);
+    }
+
+    #[test]
     fn reports_a_server_that_cannot_list_the_routes_of_its_phone_app() {
         let descriptor = real_but(|value| unavailable(value, "app-routes", "the phone app is off"));
         assert_eq!(missing(&descriptor), [one("app-routes", Kind::Operation, Some("the phone app is off"))]);
@@ -230,6 +244,7 @@ mod missing {
     #[case::account_switch("account-switch")]
     #[case::close_agent_tabs("close-agent-tabs")]
     #[case::cli_endpoint("cli-endpoint")]
+    #[case::pending_question("pending-question")]
     fn reports_a_feature_the_server_lacks(#[case] name: &str) {
         let descriptor = real_but(|value| without(value, "features", name));
         assert_eq!(missing(&descriptor), [one(name, Kind::Feature, None)]);

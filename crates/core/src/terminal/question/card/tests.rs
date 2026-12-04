@@ -12,7 +12,7 @@ const COLS: u16 = 8;
 const PLAIN: [&str; 2] = ["1. Pear", "2. Plum"];
 
 fn option(number: u8, label: &str, detail: Option<&str>, selected: bool) -> CardOption {
-    CardOption { number, label: label.to_owned(), detail: detail.map(str::to_owned), selected }
+    CardOption { number, label: label.to_owned(), detail: detail.map(str::to_owned), selected, checked: None }
 }
 
 fn tab(label: &str, answered: bool) -> Tab {
@@ -186,6 +186,7 @@ mod captures {
             blocks: vec![text("Which colour do you prefer?")],
             options: colours(),
             help: vec!["Enter to select · ↑/↓ to navigate · Esc to cancel".to_owned()],
+            multi_select: false,
         };
         assert_eq!(of(ASK_ONE), Some(expected));
     }
@@ -198,6 +199,7 @@ mod captures {
             blocks: vec![text("Which colour do you prefer?")],
             options: colours(),
             help: vec!["Enter to select · Tab/Arrow keys to navigate · Esc to cancel".to_owned()],
+            multi_select: false,
         };
         assert_eq!(of(ASK_TABS), Some(expected));
     }
@@ -216,6 +218,7 @@ mod captures {
                 option(4, "No", None, false),
             ],
             help: vec!["Esc to cancel · Tab to amend".to_owned()],
+            multi_select: false,
         };
         assert_eq!(of(PERMISSION), Some(expected));
     }
@@ -236,6 +239,7 @@ mod captures {
                 option(4, "No", None, false),
             ],
             help: vec!["Esc to cancel · Tab to amend".to_owned()],
+            multi_select: false,
         };
         assert_eq!(of(PERMISSION_GUTTER), Some(expected));
     }
@@ -288,6 +292,7 @@ mod captures {
             blocks: vec![text(asked)],
             options: databases(),
             help: vec!["Enter to select · Tab/Arrow keys to navigate · Esc to cancel".to_owned()],
+            multi_select: false,
         };
         assert_eq!(of(ASK_LONG), Some(expected));
     }
@@ -308,6 +313,7 @@ mod captures {
             blocks: vec![text("Review your answers"), text(&summary.join("\n")), text("Ready to submit your answers?")],
             options: vec![option(1, "Submit answers", None, true), option(2, "Cancel", None, false)],
             help: Vec::new(),
+            multi_select: false,
         };
         assert_eq!(of(ASK_REVIEW), Some(expected));
     }

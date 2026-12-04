@@ -33,11 +33,25 @@ const PERMISSION: Card = {
     { kind: 'text', text: 'Do you want to proceed?' },
   ],
   options: [
-    { number: 1, label: 'Yes', detail: null, selected: true },
-    { number: 2, label: 'Yes, and always allow access to', detail: '/Users/dev/web-shop from this project', selected: false },
-    { number: 3, label: 'No', detail: null, selected: false },
+    { number: 1, label: 'Yes', detail: null, selected: true, checked: null },
+    { number: 2, label: 'Yes, and always allow access to', detail: '/Users/dev/web-shop from this project', selected: false, checked: null },
+    { number: 3, label: 'No', detail: null, selected: false, checked: null },
   ],
   help: ['Esc to cancel · Tab to amend'],
+  multi_select: false,
+}
+
+const CHECKS: Card = {
+  tabs: [{ label: 'Checks', answered: false }],
+  open: 0,
+  blocks: [{ kind: 'text', text: 'Which checks should run on every push?' }],
+  options: [
+    { number: 1, label: 'Lint', detail: 'clippy and fmt', selected: true, checked: false },
+    { number: 2, label: 'Tests', detail: 'The whole suite', selected: false, checked: true },
+    { number: 3, label: 'Type something.', detail: null, selected: false, checked: null },
+  ],
+  help: ['Enter to select · ↑/↓ to navigate · Esc to cancel'],
+  multi_select: true,
 }
 
 const tabbed = (open: number | null, labels = ['Colour', 'Size', 'Submit']): Card => ({
@@ -215,6 +229,35 @@ describe('Question, as a card', () => {
     )
   })
 
+  it('says a multi-select takes more than one answer, under the question', () => {
+    const body = carded(CHECKS)
+    expect(body).toMatch(/<p class="note[^"]*">Choose one or more<\/p>/)
+    expect(body.indexOf('Which checks should run on every push?')).toBeLessThan(body.indexOf('Choose one or more'))
+    expect(body.indexOf('Choose one or more')).toBeLessThan(body.indexOf('aria-label="Options"'))
+  })
+
+  it('draws the box of each option the screen shows, and names it for VoiceOver', () => {
+    const answers = [...carded(CHECKS).matchAll(/aria-label="(Option [^"]+)"[^>]*>.*?<span class="label[^"]*">([^<]*)<\/span>/g)]
+    expect(answers.map((found) => [found[1], found[2]])).toEqual([
+      ['Option 1, Lint, clippy and fmt, not checked', '☐\uFE0E 1. Lint'],
+      ['Option 2, Tests, The whole suite, checked', '☑\uFE0E 2. Tests'],
+      ['Option 3, Type something.', '3. Type something.'],
+    ])
+  })
+
+  it('keeps a single choice free of the note and the boxes', () => {
+    const body = carded(PERMISSION)
+    expect(body).not.toContain('Choose one or more')
+    expect(body).not.toMatch(/[☐☑]/)
+  })
+
+  it('draws no box on a multi-select whose screen shows none', () => {
+    const body = carded({ ...CHECKS, options: CHECKS.options.map((option) => ({ ...option, checked: null })) })
+    expect(body).toContain('Choose one or more')
+    expect(body).not.toMatch(/[☐☑]/)
+    expect(body).not.toContain('checked"')
+  })
+
   it('draws no tabs when the question has none', () => {
     expect(carded(PERMISSION)).not.toContain('aria-label="Questions"')
   })
@@ -236,10 +279,10 @@ describe('Question, as a card', () => {
   it.each([
     '.text { font-family: var(--font-ui); white-space: pre-line; }',
     'font-family: var(--font-mono); font-size: 13px; white-space: pre-wrap; }',
-    '.text, .code, .help { margin: 0; overflow-wrap: anywhere; }',
+    '.text, .code, .help, .note { margin: 0; overflow-wrap: anywhere; }',
     '.options { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }',
     'white-space: normal; overflow-wrap: anywhere; }',
-    '.detail, .help { color: var(--muted); }',
+    '.detail, .help, .note { color: var(--muted); }',
   ])('wraps every line to the width of the phone: %s', (text) => {
     expect(flat(cardSource)).toContain(text)
   })

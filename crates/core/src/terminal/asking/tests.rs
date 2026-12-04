@@ -8,6 +8,9 @@ use crate::follow::fake::{BOOT, Host, Said, Watched, connected, exits, refused, 
 const TAB: [&str; 8] = ["surface", "--tab", "3", "--cols", "80", "--rows", "24", "--patches"];
 const SIZE: Size = Size { cols: 80, rows: 24 };
 const RED: &str = "941: ❯ 1. Red (5)";
+const PENDING: [&str; 5] = ["read", "--pending", "--pane", "941", "--json"];
+const WARM: &str = "A warm, bold colour associated with energy and passion.";
+const RECORDED: &str = "Warm and bold, the colour of the shop's sale banners.";
 
 fn on_screen(edit: impl FnOnce(&mut Value)) -> Said {
     let mut frame: Value = serde_json::from_str(ASK_ONE).expect("the question fixture");
@@ -75,9 +78,27 @@ impl Read {
         })
     }
 
+    fn details(&mut self) -> Vec<(u64, Option<String>)> {
+        self.0.seen(|asked| match asked {
+            Asked::Question(question) => question.card.and_then(|card| card.options.first()?.detail.clone()),
+            Asked::Failed(_) | Asked::Closed => None,
+        })
+    }
+
     fn launched(&mut self) -> Vec<String> {
         self.0.launched(&["surface", "view "])
     }
+}
+
+fn recorded() -> Vec<Said> {
+    let options: Vec<Value> = [("Red", RECORDED), ("Green", "Calm"), ("Blue", "Steady")]
+        .iter()
+        .zip(1..)
+        .map(|((label, description), number)| json!({ "number": number, "label": label, "description": description }))
+        .collect();
+    let asked = json!({ "header": "Colour", "question": "Which colour do you prefer?", "multi_select": false, "options": options });
+    let record = json!({ "pane": 941, "agent": "claude", "source": "question", "questions": [asked], "open": null });
+    vec![Said::Line(record.to_string()), exits()]
 }
 
 fn reading(surfaces: Vec<Vec<Said>>) -> Host {
@@ -168,5 +189,34 @@ mod the_question {
     async fn is_read_from_the_pane_asked_in_a_split_tab(#[case] pane: u64, #[case] expected: &str) {
         let mut read = Read::of_pane(pane, reading(vec![vec![beside_a_shell()]])).await;
         assert_eq!(read.seen(), [(0, expected.to_owned())]);
+    }
+}
+
+mod the_record {
+    use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn gives_the_first_card_its_content() {
+        let host = reading(vec![vec![asked()]]).also(&PENDING, vec![recorded()]);
+        let mut read = Read::after_a_minute(host).await;
+        assert_eq!(read.details(), [(0, Some(RECORDED.to_owned()))]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn is_read_once_per_opening() {
+        let surfaces = vec![vec![asked(), Said::After(5), exits()], vec![asked()]];
+        let host = reading(surfaces).also(&PENDING, vec![recorded()]);
+        let mut read = Read::after_a_minute(host).await;
+        assert_eq!(read.0.launched(&["read"]), [PENDING.join(" "), PENDING.join(" ")]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn leaves_the_card_of_the_screen_when_it_is_refused() {
+        let refusal = refused(
+            "Error: pane 941 runs codex, and cornercase reads what an agent asks only from Claude Code's records",
+        );
+        let host = reading(vec![vec![asked()]]).also(&PENDING, vec![vec![refusal]]);
+        let mut read = Read::after_a_minute(host).await;
+        assert_eq!(read.details(), [(0, Some(WARM.to_owned()))]);
     }
 }

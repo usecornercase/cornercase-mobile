@@ -17,8 +17,18 @@
     ontab: (index: number) => void
   } = $props()
 
+  const CHECKED = '☑\uFE0E'
+
+  const UNCHECKED = '☐\uFE0E'
+
+  const boxed = (checked: boolean | null) => (checked === null ? '' : `${checked ? CHECKED : UNCHECKED} `)
+
+  const ticked = (checked: boolean | null) => (checked === null ? [] : [checked ? 'checked' : 'not checked'])
+
   const named = (option: CardOption) =>
-    [`Option ${option.number}`, option.label, ...(option.detail === null ? [] : [option.detail])].join(', ')
+    [`Option ${option.number}`, option.label, ...(option.detail === null ? [] : [option.detail]), ...ticked(option.checked)].join(
+      ', ',
+    )
 
   const chosen = $derived(card.options.find((option) => option.selected)?.number ?? null)
 
@@ -60,11 +70,14 @@
       <p class="text">{block.text}</p>
     {/if}
   {/each}
+  {#if card.multi_select}
+    <p class="note">Choose one or more</p>
+  {/if}
   <div class="options" role="group" aria-label="Options">
     {#each card.options as option (option.number)}
       <Button tone="plain" current={option.selected} label={named(option)} onclick={() => onoption(option.number)}
         ><span class="mark" aria-hidden="true">{option.selected ? '❯' : ''}</span><span class="answer"
-          ><span class="label">{option.number}. {option.label}</span>{#if option.detail !== null}<span class="detail"
+          ><span class="label">{boxed(option.checked)}{option.number}. {option.label}</span>{#if option.detail !== null}<span class="detail"
               >{option.detail}</span
             >{/if}</span
         ></Button
@@ -93,7 +106,8 @@
 
   .text,
   .code,
-  .help {
+  .help,
+  .note {
     margin: 0;
     overflow-wrap: anywhere;
   }
@@ -139,7 +153,8 @@
   }
 
   .detail,
-  .help {
+  .help,
+  .note {
     color: var(--muted);
   }
 
@@ -147,7 +162,8 @@
     font-size: 14px;
   }
 
-  .help {
+  .help,
+  .note {
     font-size: 13px;
   }
 </style>

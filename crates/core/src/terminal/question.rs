@@ -3,8 +3,10 @@ use serde::Serialize;
 use super::grid::{Line, PaneGrid};
 
 mod card;
+mod recorded;
 
 pub use card::{Block, Card, CardOption, Tab, card};
+pub(crate) use recorded::recorded;
 
 pub const QUESTION_ROWS: usize = 24;
 

@@ -77,10 +77,15 @@ mod the_contract {
     async fn a_server_before_the_cli_stops_on_what_it_lacks() {
         let asked = Asked::default();
         let (store, driver) = store_on(vec![route(LAN)], vec![(LAN, contract(BEFORE_THE_CLI))], &asked);
-        let routes = Missing { name: "app-routes".to_owned(), kind: Kind::Operation, reason: None };
-        let endpoint = Missing { name: "cli-endpoint".to_owned(), kind: Kind::Feature, reason: None };
-        let tls = Missing { name: "cli-tls".to_owned(), kind: Kind::Feature, reason: None };
-        assert_eq!(settled(&store, driver).await, connections(Connection::Missing(vec![routes, endpoint, tls])));
+        let lacking = |name: &str, kind: Kind| Missing { name: name.to_owned(), kind, reason: None };
+        let expected = vec![
+            lacking("app-routes", Kind::Operation),
+            lacking("pending-question", Kind::Operation),
+            lacking("cli-endpoint", Kind::Feature),
+            lacking("cli-tls", Kind::Feature),
+            lacking("pending-question", Kind::Feature),
+        ];
+        assert_eq!(settled(&store, driver).await, connections(Connection::Missing(expected)));
         assert_eq!(asked.all(), [format!("{LAN}: contract --json")]);
     }
 
