@@ -90,8 +90,8 @@ type Seen = {
   trackers?: Trackers
   issues?: IssueInfo[] | null
   listed?: ListedInfo[]
-  more?: Partial<Pick<IssuesState, 'query' | 'filters' | 'loading' | 'error' | 'loadingMore' | 'moreError'>>
-  offered?: Partial<Pick<IssuesState, 'more' | 'searchedHere'>>
+  more?: Partial<Pick<IssuesState, 'query' | 'filters' | 'loading' | 'error' | 'loadingMore'>>
+  offered?: Partial<Pick<IssuesState, 'more' | 'searchedHere' | 'listedQuery' | 'moreFailures'>>
 }
 
 const CALLS = { startProjects: pending, issueSources: pending, issueList: pending, issuePage: pending }
@@ -207,7 +207,8 @@ describe('Issues', () => {
   it.each<[string, Seen, string]>([
     ['nothing is open', {}, 'No open issues'],
     ['closed ones are asked for too', { more: { filters: { closed: true, mine: false, source: null } } }, 'No issues'],
-    ['the search matches nothing', { more: { query: 'payments' } }, 'No issue matches the search'],
+    ['the search matches nothing', { offered: { listedQuery: 'payments' } }, 'No issue matches the search'],
+    ['words are typed that were not searched yet', { more: { query: 'payments' } }, 'No open issues'],
   ])('says so when %s', (_, seen, text) => {
     expect(textsOf(screenOf(seen), 'note svelte-')).toEqual([text])
   })
@@ -253,20 +254,27 @@ describe('Issues', () => {
     const body = screenOf({ issues: [COUPON], offered: { more: true } })
     expect(body).toMatch(/<ul class="issues[^]*<\/ul>[^]*<div class="more svelte-[\w-]+"><button[^]*?More issues/)
     expect(screenOf({ issues: [COUPON] })).not.toContain('More issues')
-    expect(one(issuesSource)).toContain('<Button tone="plain" onclick={loadMore}>More issues</Button>')
+    expect(one(issuesSource)).toContain('<Button tone="plain" busy={issues.loadingMore} onclick={loadMore}>')
     expect(one(issuesSource)).toContain('<svelte:window onscroll={reachEnd} />')
   })
 
-  it('says it reads more issues while a page is read', () => {
+  it('keeps More issues in its place while a page is read, busy and saying so', () => {
     const body = screenOf({ issues: [COUPON], offered: { more: true }, more: { loadingMore: true } })
-    expect(body).toMatch(/<p class="note svelte-[\w-]+"><span class="spinner[^]*?Reading more issues…<\/p>/)
-    expect(body).not.toContain('More issues</')
+    expect(body).toMatch(
+      /<div class="more svelte-[\w-]+"><button[^>]*disabled=""[^>]*aria-busy="true"[^]*?Reading more issues…/,
+    )
+    expect(body).not.toContain('More issues')
   })
 
-  it('shows why a page failed above More issues', () => {
-    const body = screenOf({ issues: [COUPON], offered: { more: true }, more: { moreError: 'GitHub is rate limited' } })
-    expect(textsOf(body, 'note failing svelte-')).toEqual(['GitHub is rate limited'])
+  it('shows which tracker failed a page and why, above More issues', () => {
+    const failed = [{ source: 'github', name: 'GitHub', error: 'GitHub is rate limited' }]
+    const body = screenOf({ issues: [COUPON], offered: { more: true, moreFailures: failed } })
+    expect(textsOf(body, 'note failing svelte-')).toEqual(['GitHub: GitHub is rate limited'])
     expect(body).toMatch(/GitHub is rate limited<\/p>(?:<!--[^>]*-->|\s)*<div class="more/)
+  })
+
+  it('loads more on reaching the end only while no page has failed, leaving the retry to More issues', () => {
+    expect(one(issuesSource)).toContain('if (issues.more && issues.moreFailures.length === 0 && nearEnd())')
   })
 
   it('says a tracker has no search of its own', () => {
@@ -294,7 +302,7 @@ describe('Issues', () => {
 describe('Connect', () => {
   const connect = (sources: SourceInfo[]) => render(Connect, { props: { sources, onretry: () => {} } }).body
 
-  it('says what each tracker misses, why it fails and where on the machine it is connected, with no token field', () => {
+  it("says what each tracker misses, why it fails and where on the machine it is connected, with no token field", () => {
     const body = connect([{ ...GITHUB, state: 'missing', missing: ['repository'] }, LINEAR, JIRA])
     expect(textsOf(body, 'name svelte-')).toEqual(['GitHub', 'Linear', 'Jira'])
     expect(textsOf(body, 'why svelte-')).toEqual(['Missing: repository', LINEAR.reason, 'Missing: site, token'])

@@ -265,7 +265,9 @@ describe('IssuesState across projects', () => {
     })
     const places = [place(PROJECT, null, 'shop · new worktree'), place(NOTES, 3, 'notes › main')]
     const calls = both()
-    calls.issueSources.mockImplementation((project) => answered({ ...sources(tracker('github')), project, places }))
+    calls.issueSources.mockImplementation((project) =>
+      answered({ ...sources(tracker('github')), project, places }),
+    )
     const { state } = await opened(calls)
     expect([
       state.whereOf({ project: NOTES, repository: false }, 3),
@@ -377,7 +379,11 @@ describe('IssuesState cached then live', () => {
       filter.cached === true ? answered(lists([])) : refusal('gh failed'),
     )
     await state.refresh()
-    expect([state.issues, state.error, state.loading]).toEqual([[found(ACME_41), found(ACME_38)], 'gh failed', false])
+    expect([state.issues, state.error, state.loading]).toEqual([
+      [found(ACME_41), found(ACME_38)],
+      'gh failed',
+      false,
+    ])
     calls.issueList.mockImplementation(live(lists([ACME_38])))
     await state.retry()
     expect([state.issues, state.error]).toEqual([[found(ACME_38)], null])
@@ -570,14 +576,49 @@ describe('IssuesState pages', () => {
     )
     const { state } = await opened(calls)
     await state.loadMore()
-    expect([state.moreError, state.more, state.issues]).toEqual([
-      'GitHub is rate limited',
+    expect([state.moreFailures, state.more, state.issues]).toEqual([
+      [{ source: 'github', name: 'GITHUB', error: 'GitHub is rate limited' }],
       true,
       [found(ACME_41), found(STORY_7)],
     ])
     calls.issuePage.mockClear()
     await state.loadMore()
     expect(calls.issuePage.mock.calls.map(([, filter, after]) => [filter.source, after])).toEqual([['github', '100']])
+  })
+
+  it('takes a page whose tracker failed in its answer as a failed page, keeping its next', async () => {
+    const failing = (project: number) =>
+      answered({ project, issues: [], sources: [listed('github', 0, { project, error: 'GitHub rate limit' })] })
+    const calls = withPages((project, filter, after) =>
+      filter.source === 'github' ? failing(project) : paged()(project, filter, after),
+    )
+    const { state } = await opened(calls)
+    await state.loadMore()
+    expect([state.moreFailures, state.more, state.failures, state.issues]).toEqual([
+      [{ source: 'github', name: 'GITHUB', error: 'GitHub rate limit' }],
+      true,
+      [],
+      [found(ACME_41), found(STORY_7)],
+    ])
+    calls.issuePage.mockClear()
+    await state.loadMore()
+    expect(calls.issuePage.mock.calls.map(([project, , after]) => [project, after])).toEqual([[NOTES, '100']])
+  })
+
+  it('names each tracker whose page failed once, and forgets them on the next try', async () => {
+    const calls = withPages((project) =>
+      answered({ project, issues: [], sources: [listed('github', 0, { error: `down in ${project}` })] }),
+    )
+    const state = new IssuesState(MACHINE, calls)
+    const twice = [PROJECT, NOTES].map((project) => listed('github', 1, { project, next: `${project}` }))
+    calls.issueList.mockImplementation(live(lists([ACME_41], twice)))
+    await state.load()
+    await state.loadMore()
+    const first = state.moreFailures
+    calls.issuePage.mockImplementation(paged())
+    await state.loadMore()
+    const once = [{ source: 'github', name: 'GITHUB', error: `down in ${PROJECT}` }]
+    expect([first, state.moreFailures]).toEqual([once, []])
   })
 
   it('asks nothing more while the list or other pages are read', async () => {
@@ -636,6 +677,20 @@ describe('IssuesState local searches', () => {
   it('names none without a search', async () => {
     const { state } = await opened(fakes(sources(tracker('github'), tracker('asana')), live(searched)))
     expect(state.searchedHere).toEqual([])
+  })
+
+  it('follows the words the rows were listed with, not the words being typed', async () => {
+    vi.useFakeTimers()
+    const calls = fakes(sources(tracker('github'), tracker('asana')), live(searched, searched))
+    const state = new IssuesState(MACHINE, calls)
+    state.query = 'login'
+    await state.load()
+    calls.issueList.mockImplementation(held<Lists>().call)
+    state.search('')
+    const typing = [state.listedQuery, state.searchedHere]
+    await waited()
+    vi.useRealTimers()
+    expect([typing, state.listedQuery]).toEqual([['login', ['ASANA']], ''])
   })
 })
 

@@ -43,12 +43,10 @@ export const standing = (answers: Sources[]): SourceInfo[] => {
 const samePlace = (place: PlaceInfo) => `${place.project}\n${place.workspace}`
 
 export const placesIn = (answers: Sources[]): PlaceInfo[] =>
-  firstBy(
-    answers.flatMap((answer) => answer.places),
-    samePlace,
-  )
+  firstBy(answers.flatMap((answer) => answer.places), samePlace)
 
-const sameIssue = (found: Found) => (found.url !== '' ? found.url : `${found.source}\n${found.key}\n${found.project}`)
+const sameIssue = (found: Found) =>
+  found.url !== '' ? found.url : `${found.source}\n${found.key}\n${found.project}`
 
 const instant = (at: string) => {
   const time = Date.parse(at.replace(/([+-]\d{2})(\d{2})$/, '$1:$2'))
@@ -74,6 +72,9 @@ export const nextOf = (page: Lists): Next[] =>
       ? []
       : [{ source: listed.source, project: listed.project ?? page.project, after: listed.next }],
   )
+
+export const refusedPage = (page: Lists, source: string): string | null =>
+  page.sources.find((listed) => listed.source === source && listed.error !== null)?.error ?? null
 
 export const searchedHere = (page: Lists): string[] =>
   firstBy(

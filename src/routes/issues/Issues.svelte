@@ -61,7 +61,7 @@
   ])
 
   const empty = $derived.by(() => {
-    if (issues.query.trim() !== '') {
+    if (issues.listedQuery !== '') {
       return 'No issue matches the search'
     }
     return filters.closed ? 'No issues' : 'No open issues'
@@ -78,8 +78,10 @@
 
   const loadMore = () => void issues.loadMore()
 
+  const nearEnd = () => atEnd(scrollY, innerHeight, document.documentElement.scrollHeight, MORE_MARGIN)
+
   const reachEnd = () => {
-    if (issues.more && atEnd(scrollY, innerHeight, document.documentElement.scrollHeight, MORE_MARGIN)) {
+    if (issues.more && issues.moreFailures.length === 0 && nearEnd()) {
       loadMore()
     }
   }
@@ -160,16 +162,14 @@
       <p class="note">{empty}</p>
     {/if}
     {#if issues.more}
-      {#if issues.loadingMore}
-        <p class="note"><Spinner />Reading more issues…</p>
-      {:else}
-        {#if issues.moreError !== null}
-          <p class="note failing">{issues.moreError}</p>
-        {/if}
-        <div class="more">
-          <Button tone="plain" onclick={loadMore}>More issues</Button>
-        </div>
-      {/if}
+      {#each issues.moreFailures as failure (failure.source)}
+        <p class="note failing">{failure.name}: {failure.error}</p>
+      {/each}
+      <div class="more">
+        <Button tone="plain" busy={issues.loadingMore} onclick={loadMore}>
+          {issues.loadingMore ? 'Reading more issues…' : 'More issues'}
+        </Button>
+      </div>
     {/if}
   {/if}
 </section>

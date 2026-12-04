@@ -4,6 +4,7 @@ use crate::demo::DemoTransport;
 use crate::transport::{self, partial_json};
 
 const SHOP: u64 = 1;
+const OTHER: u64 = 14;
 
 #[tokio::test]
 async fn the_issues_have_no_tracker_connected() {
@@ -29,6 +30,14 @@ async fn the_issue_list_of_every_project_is_empty() {
 async fn a_search_is_empty() {
     let filter = ListFilter { query: "cart".to_owned(), ..ListFilter::default() };
     empty_in_the_shop(listed(issues::list_args(&filter)).await);
+}
+
+#[tokio::test]
+async fn a_list_of_one_project_names_that_project_not_the_shown_one() {
+    let filter = ListFilter { source: Some("github".to_owned()), ..ListFilter::default() };
+    let page = listed(issues::page_args(OTHER, &filter, "100")).await;
+    let one = listed(["issue", "list", "--project", "14", "--json"].map(str::to_owned).to_vec()).await;
+    assert_eq!((page.project, one.project), (OTHER, OTHER));
 }
 
 #[tokio::test]

@@ -13,8 +13,10 @@ import {
   limited,
   nextOf,
   placesIn,
+  refusedPage,
   searchedHere,
   standing,
+  type Failed,
   type Found,
   type Next,
 } from './issueSweep'
@@ -74,11 +76,11 @@ export class IssuesState {
   loading = $state(false)
   error = $state<string | null>(null)
   loadingMore = $state(false)
-  moreError = $state<string | null>(null)
   #projects = $state.raw<ProjectChoice[]>([])
   #nexts = $state.raw<Next[]>([])
   #live = $state(false)
-  #round: Round | null = null
+  #pageFailures = $state.raw<Failed[]>([])
+  #round = $state.raw<Round | null>(null)
   #timer: ReturnType<typeof setTimeout> | undefined
   #calls: IssueCalls
   #left = false
@@ -116,9 +118,17 @@ export class IssuesState {
     return this.#nexts.length > 0
   }
 
+  get moreFailures(): Failure[] {
+    return this.#pageFailures.map(({ source, error }) => ({ source, name: this.nameOf(source), error }))
+  }
+
+  get listedQuery() {
+    return this.#round?.filter.query ?? ''
+  }
+
   get searchedHere(): string[] {
     const first = this.pages?.[0]
-    if (first === undefined || !this.#live || this.loading || this.query.trim() === '') {
+    if (first === undefined || !this.#live || this.loading || this.listedQuery === '') {
       return []
     }
     return searchedHere(first).map((source) => this.nameOf(source))
@@ -217,7 +227,7 @@ export class IssuesState {
     this.loading = true
     this.loadingMore = false
     this.error = null
-    this.moreError = null
+    this.#pageFailures = []
     await this.#listed(asked, { ...filter, cached: true })
     await this.#listed(asked, filter)
     if (asked === this.#listsAsked) {
@@ -232,7 +242,7 @@ export class IssuesState {
     }
     const wanted = this.#nexts
     this.loadingMore = true
-    this.moreError = null
+    this.#pageFailures = []
     await limited(wanted.map((next) => () => this.#page(round, next)))
     if (round.asked === this.#listsAsked) {
       this.loadingMore = false
@@ -246,11 +256,7 @@ export class IssuesState {
     }
     const { projects } = chosen.data
     const replies = await limited(
-      projects.map(
-        ({ id }) =>
-          () =>
-            ask(() => this.#calls.issueSources(id), CHOICES_UNANSWERED),
-      ),
+      projects.map(({ id }) => () => ask(() => this.#calls.issueSources(id), CHOICES_UNANSWERED)),
     )
     const answers = replies.flatMap((reply) => (reply.ok ? [reply.data] : []))
     return refusedIn(replies) ?? { ok: true, data: { projects, answers } }
@@ -301,11 +307,22 @@ export class IssuesState {
       return
     }
     if (!reply.ok) {
-      this.moreError = reply.error
+      this.#pageFailed(next.source, reply.error)
+      return
+    }
+    const error = refusedPage(reply.data, next.source)
+    if (error !== null) {
+      this.#pageFailed(next.source, error)
       return
     }
     this.pages = [...(this.pages ?? []), reply.data]
     this.#nexts = [...this.#nexts.filter((known) => known !== next), ...nextOf(reply.data)]
+  }
+
+  #pageFailed(source: string, error: string) {
+    if (!this.#pageFailures.some((failure) => failure.source === source)) {
+      this.#pageFailures = [...this.#pageFailures, { source, error }]
+    }
   }
 
   #unread(reason: string) {
