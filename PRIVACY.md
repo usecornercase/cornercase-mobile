@@ -2,7 +2,7 @@
 
 This policy covers Cornercase remote, the cornercase app for iPhone and Android.
 
-Last updated: 2026-11-17.
+Last updated: 2026-12-04.
 
 ## In short
 
@@ -25,20 +25,21 @@ Links you tap in an agent's message open in your phone's browser, outside the ap
 
 ## What the app keeps on your phone
 
-The app keeps only these three things:
+The app keeps only these two things:
 
 - **Your machines.** Each machine's name, the addresses the app reaches it at, and which machine you used last.
 - **Secrets.** The phone's own key, and the secret each machine gives the phone when you pair. They are kept in the iOS Keychain or the Android Keystore, for this phone only, and never move to another phone.
-- **A cache of the conversations.** For each machine, what you sent and the agents' messages, so that a conversation shows at once when you open it. The cache is capped in size and kept out of the phone's backups.
+
+The conversations are read from your machine each time you open them, and are not kept on the phone.
 
 ## Camera and photos
 
 - **The camera** is used only to scan a computer's pairing QR code. The code is read on the phone, and no picture is kept or sent.
-- **Photos.** On iPhone, you can attach images from your photos. The system's picker gives the app only the images you choose, never the rest of your library. The app shrinks each image on the phone and encodes it again without its metadata, so its location is removed. It then sends the image only to the machine of the agent you are answering. The app deletes its own copy as soon as it has read it, and does not keep the image in the conversation cache.
+- **Photos.** On iPhone, you can attach images from your photos. The system's picker gives the app only the images you choose, never the rest of your library. The app shrinks each image on the phone and encodes it again without its metadata, so its location is removed. It then sends the image only to the machine of the agent you are answering. The app deletes its own copy as soon as it has read it.
 
 ## Deleting your data
 
-- **Removing a machine** from the app deletes its addresses, its secrets and its cached conversations.
+- **Removing a machine** from the app deletes its addresses and its secrets.
 - **Uninstalling the app** deletes everything it kept, with one exception on iPhone. iOS keeps Keychain items after an app is deleted, so the phone's key and the pairing secrets stay in the Keychain, where nothing but the app can use them. If you install the app again, it gets the same key back. To cut a phone off from a computer, forget the phone in cornercase on that computer.
 - **On Android**, uninstalling also deletes the Keystore's key and the secrets it protects.
 

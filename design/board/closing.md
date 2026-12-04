@@ -47,7 +47,7 @@ A topic of [Board](../board.md): closing an agent from the phone, as the machine
 
 ## The close
 
-- **Both commands go through the queue** (`reach::asked`), so they never overtake a send queued before them. Rejected: the check one-shot like `read --last-message`, which could answer about a pane that a queued send is still changing.
+- **Both commands go through the queue** (`reach::asked`), so they never overtake a send queued before them. Rejected: the check one-shot like `read --messages`, which could answer about a pane that a queued send is still changing.
 - **`--boot` from the row** (`AgentRow.boot`): a restart between the check and the close makes cornercase refuse with exit 4 (`StaleBoot`), so the close never reaches the agent that inherited the pane's id. A row without a `boot` offers no close.
 - **`Closing…` until the rows go**: from the close on, the agent's row, the rows of its `stops` that are on the board, and its screen read `Closing…` and take no other close. The state ends when none of those panes is in an `agents-changed` any more, even if the command answered first and the rows stay a while; then the rows leave with the list's usual animation. A failure ends it with a toast of cornercase's reason. `Unanswered` (the close may have gone) keeps `Closing…` for 15 s waiting for the rows to go, then says `cornercase did not answer, so the agent may still close: look at the board before trying again.` That text is its own rather than the generic `maybe_sent`, since the board shows whether it did. `Skipped` says `not_sent`, as every send.
 - **Switching the active machine drops the states**, since a `CloseAgent` belongs to a machine: a close under way finishes on the machine without its `Closing…`, and its failure still shows a toast.
