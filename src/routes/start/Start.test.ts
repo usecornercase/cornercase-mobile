@@ -49,6 +49,7 @@ const CALLS: StartCalls = {
       ],
     }),
   installedAgents: () => answer(installed('claude', 'codex')),
+  agentModels: (agent) => answer({ agent, models: [] }),
   startAgent: never,
   startIssue: never,
   issueFlows: never,
@@ -343,6 +344,55 @@ describe('Start, its way to the issues', () => {
 
   it('holds Show issues while not connected', () => {
     expect(submit(showIssues(false))?.[1]).toContain('disabled=""')
+  })
+})
+
+describe('Start, the model', () => {
+  const CLAUDE = { agentModels: (agent: string) => answer({ agent, models: agent === 'claude' ? ['opus', 'sonnet', 'haiku'] : [] }) }
+
+  const modelsOf = (body: string) =>
+    optionsOf(body.slice(body.indexOf('>Model</label>'))).slice(0, 5)
+
+  const MODELS = ["* The agent's default", ' opus opus', ' sonnet sonnet', ' haiku haiku', '  another Another model…']
+
+  it("offers the agent's models between its default and another model", async () => {
+    const body = agentForm(await formOf(CLAUDE))
+    expect(labels(body)).toEqual(['Workspace', 'Agent', 'Model', 'Prompt'])
+    expect(modelsOf(body)).toEqual(MODELS)
+    expect(body).not.toContain('placeholder="The agent&#39;s default"')
+  })
+
+  it('shows a model not suggested as another model, with its name in a field of its own', async () => {
+    const form = await formOf(CLAUDE)
+    form.model = 'gpt-5'
+    const body = agentForm(form)
+    expect(labels(body)).toEqual(['Workspace', 'Agent', 'Model', 'Model name', 'Prompt'])
+    expect(modelsOf(body).at(-1)).toBe('* another Another model…')
+    expect(body).toMatch(/placeholder="As the agent names it"[^>]*value="gpt-5"/)
+  })
+
+  const reading = async (calls: Partial<StartCalls>) => {
+    const form = new StartForm({ ...CALLS, ...calls }, () => {}, { agent: null, workspace: null })
+    void form.load()
+    await vi.waitFor(() => expect(form.agent).toBe('claude'))
+    return form
+  }
+
+  it.each<[string, Partial<StartCalls>]>([
+    ['no models', {}],
+    ['a failed read', { agentModels: refusing('unknown agent') }],
+    ['a read still coming', { agentModels: never }],
+  ])('leaves the model as free text for %s', async (_, calls) => {
+    const body = agentForm(await reading(calls))
+    expect(labels(body)).toEqual(['Workspace', 'Agent', 'Model', 'Prompt'])
+    expect(body).toMatch(/>Model<\/label>[^]*?<input[^>]*placeholder="The agent's default"/)
+    expect(body).not.toContain('unknown agent')
+  })
+
+  it("offers the same models on an issue", async () => {
+    const body = onIssue(await formOf(CLAUDE))
+    expect(labels(body)).toEqual(['Where', 'Branch', 'Agent', 'Model', 'Your words'])
+    expect(modelsOf(body)).toEqual(MODELS)
   })
 })
 

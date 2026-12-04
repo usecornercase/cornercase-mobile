@@ -7,6 +7,7 @@
   import AccountPicker from './AccountPicker.svelte'
   import AgentPicker from './AgentPicker.svelte'
   import FormFrame from './FormFrame.svelte'
+  import ModelPicker from './ModelPicker.svelte'
   import WorkspacePicker from './WorkspacePicker.svelte'
 
   let { form, sendable }: { form: StartForm; sendable: boolean } = $props()
@@ -25,7 +26,7 @@
   </div>
   <AgentPicker {form} />
   <AccountPicker label="Account" accounts={form.accounts} agent={form.agent} disabled={form.sending} />
-  <Field label="Model" placeholder="The agent's default" bind:value={form.model} disabled={form.sending} />
+  <ModelPicker {form} />
   <TextArea label="Prompt" bind:value={form.prompt} error={form.promptError} disabled={form.sending} />
   {#snippet button()}
     <Button type="submit" resting={!sendable || form.noAgents || form.noWorkspaces} busy={form.sending}>

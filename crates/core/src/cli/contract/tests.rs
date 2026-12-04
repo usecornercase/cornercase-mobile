@@ -177,10 +177,11 @@ mod missing {
     }
 
     #[test]
-    fn cornercase_0_13_19_lacks_the_cli_its_routes_tls_the_pending_question_the_messages_the_view_the_pastes_the_issues_and_the_kept_close()
+    fn cornercase_0_13_19_lacks_the_cli_its_routes_tls_the_pending_question_the_messages_the_models_the_view_the_pastes_the_issues_and_the_kept_close()
      {
         let older = [
             ("read-messages", Kind::Operation, "0.14.5"),
+            ("agent-models", Kind::Operation, "0.13.52"),
             ("app-routes", Kind::Operation, "0.13.78"),
             ("pending-question", Kind::Operation, "0.14.2"),
             ("cli-endpoint", Kind::Feature, "0.13.78"),

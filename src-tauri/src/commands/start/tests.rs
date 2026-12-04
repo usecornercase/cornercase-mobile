@@ -1,4 +1,5 @@
 use cornercase_core::cli::agents::{AccountChoice, AgentAccounts, AgentChoice, Login, StartAgents};
+use cornercase_core::cli::models::AgentModels;
 use cornercase_core::cli::start::Place;
 use cornercase_core::transport::fake::FakeTransport;
 use rstest::rstest;
@@ -18,6 +19,12 @@ const WITH_ACCOUNTS: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../crates/core/tests/fixtures/control/account-list/0.13.31/accounts.json"
 ));
+
+const CLAUDE_MODELS: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../crates/core/tests/fixtures/control/agent-models/0.14.15/claude.json"
+));
+const MODELS_OF_CLAUDE: [&str; 5] = ["config", "models", "--json", "--", "claude"];
 
 const STARTED: &str =
     include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../crates/core/tests/fixtures/control/start/0.13.19.json"));
@@ -147,6 +154,36 @@ mod agents {
     #[tokio::test]
     async fn refuses_without_a_connected_machine() {
         let error = installed(&Studio::new().state).await.expect_err("no machine");
+        assert_eq!(error.code, ErrorCode::NotConnected);
+    }
+}
+
+mod models {
+    use super::*;
+
+    fn asked(stdout: &[&str], stderr: &[&str], code: i32) -> FakeTransport {
+        serving(&[two_projects()]).answer(&MODELS_OF_CLAUDE, stdout, stderr, code)
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn gives_the_models_cornercase_0_14_15_suggests_for_the_agent() {
+        let studio = connected(asked(&[CLAUDE_MODELS], &[], 0)).await;
+        let models = ["opus", "sonnet", "haiku"].map(str::to_owned).to_vec();
+        assert_eq!(suggested(&studio.state, " claude ").await, Ok(AgentModels { agent: "claude".to_owned(), models }));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn passes_on_an_agent_cornercase_does_not_know() {
+        let refusal = "Error: unknown agent `claude`; cornercase knows codex";
+        let studio = connected(asked(&[], &[refusal], 1)).await;
+        let error = suggested(&studio.state, "claude").await.expect_err("a refusal");
+        let message = "unknown agent `claude`; cornercase knows codex".to_owned();
+        assert_eq!(error, CommandError { code: ErrorCode::Failed, message });
+    }
+
+    #[tokio::test]
+    async fn refuses_without_a_connected_machine() {
+        let error = suggested(&Studio::new().state, "claude").await.expect_err("no machine");
         assert_eq!(error.code, ErrorCode::NotConnected);
     }
 }

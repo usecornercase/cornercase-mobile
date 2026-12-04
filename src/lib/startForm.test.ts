@@ -62,6 +62,7 @@ const gate = <T>() => {
 const calls = (overrides: Partial<StartCalls> = {}) => ({
   startProjects: vi.fn(overrides.startProjects ?? (() => ok(choices(SESSION)))),
   installedAgents: vi.fn(overrides.installedAgents ?? (() => ok(installed('claude', 'codex')))),
+  agentModels: vi.fn(overrides.agentModels ?? ((agent: string) => ok({ agent, models: [] }))),
   startAgent: vi.fn(overrides.startAgent ?? (() => ok(STARTED))),
   startIssue: vi.fn(overrides.startIssue ?? (() => ok(STARTED))),
   issueFlows: vi.fn(overrides.issueFlows ?? (() => ok({ flows: [] }))),

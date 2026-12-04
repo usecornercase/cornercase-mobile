@@ -34,6 +34,7 @@ const SINCE: &[(Kind, &str, &str)] = &[
     (Kind::Feature, "close-agent-keep", "0.14.13"),
     (Kind::Feature, "close-agent-bound", "0.14.13"),
     (Kind::Feature, "status-since", "0.14.8"),
+    (Kind::Operation, "agent-models", "0.13.52"),
 ];
 
 pub const REQUIRED: Required = Required {
@@ -55,6 +56,7 @@ pub const REQUIRED: Required = Required {
         "view-set",
         "start",
         "account-list",
+        "agent-models",
         "issue-sources",
         "issue-list",
         "issue-read",

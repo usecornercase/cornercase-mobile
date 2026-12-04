@@ -8,7 +8,7 @@
 <Picker
   label="Agent"
   choices={form.agents}
-  bind:value={form.agent}
+  bind:value={() => form.agent, (agent) => form.chooseAgent(agent)}
   of={(choice) => ({ value: choice.agent, name: choice.agent })}
   error={form.agentError}
   reading="Reading the agents…"

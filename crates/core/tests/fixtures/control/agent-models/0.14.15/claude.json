@@ -1,0 +1,8 @@
+{
+  "agent": "claude",
+  "models": [
+    "opus",
+    "sonnet",
+    "haiku"
+  ]
+}
