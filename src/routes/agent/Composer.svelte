@@ -81,7 +81,11 @@
     <KeyRow {chat} {onfailed} />
   {/if}
   {#if chat.attachments.chips.length > 0}
-    <Thumbnails chips={chat.attachments.chips} onremove={(id) => void remove(id)} />
+    <Thumbnails
+      chips={chat.attachments.chips}
+      takingBack={chat.attachments.takingBack}
+      onremove={(id) => void remove(id)}
+    />
   {/if}
   <div class="capsule">
     <button

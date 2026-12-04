@@ -2,7 +2,8 @@
   import type { Chip } from '../../lib/attach.svelte'
   import Icon from '../../lib/ui/Icon.svelte'
 
-  let { chips, onremove }: { chips: Chip[]; onremove: (id: number) => void } = $props()
+  let { chips, takingBack, onremove }: { chips: Chip[]; takingBack: number[]; onremove: (id: number) => void } =
+    $props()
 
   const named = (chip: Chip) => `${chip.name}, ${chip.size}${chip.pasted !== null ? ', on the machine' : ''}`
 </script>
@@ -22,6 +23,8 @@
         class="remove"
         type="button"
         aria-label="Remove {chip.name}"
+        disabled={takingBack.includes(chip.id)}
+        aria-busy={takingBack.includes(chip.id) ? 'true' : undefined}
         onclick={() => onremove(chip.id)}
         ontouchstart={() => {}}
       >
@@ -105,11 +108,16 @@
     background: var(--raised);
   }
 
-  .remove:active .disc {
+  .remove:disabled .disc {
+    color: var(--faint);
+    opacity: 0.6;
+  }
+
+  .remove:not(:disabled):active .disc {
     background: var(--hover);
   }
 
-  :global(html.pointing) .remove:hover .disc {
+  :global(html.pointing) .remove:not(:disabled):hover .disc {
     background: var(--hover);
   }
 </style>

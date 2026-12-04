@@ -88,6 +88,7 @@ export class Attachments {
   readonly pane: number
   attaching = $state(false)
   chips = $state<Chip[]>([])
+  takingBack = $state<number[]>([])
   #images: Images
 
   constructor(pane: number, images: Images) {
@@ -133,7 +134,12 @@ export class Attachments {
     }
   }
 
+  get untaking() {
+    return this.takingBack.length === 0
+  }
+
   async takeBack(id: number, placed: Placed): Promise<TakenBack> {
+    this.takingBack = [...this.takingBack, id]
     try {
       const answer = await this.#images.unpaste(this.pane, placed.path)
       if (answer.status === 'error') {
@@ -146,6 +152,8 @@ export class Attachments {
       return { kind: 'removed' }
     } catch (error) {
       return { kind: 'failed', reason: messageOf(error) }
+    } finally {
+      this.takingBack = this.takingBack.filter((taken) => taken !== id)
     }
   }
 

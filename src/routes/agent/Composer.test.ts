@@ -277,11 +277,24 @@ describe('Composer, its attachments', () => {
     const body = draw(withChips())
     expect(button(body, 'Remove IMG_0042.jpg')?.[1]).toMatch(/^remove svelte-[\w-]+$/)
     expect(button(body, 'Remove pasted.png')?.[3]).toContain('<path d="M18 6 6 18"></path>')
-    expect(flat(thumbnailsSource)).toContain('aria-label="Remove {chip.name}" onclick={() => onremove(chip.id)}')
+    expect(flat(thumbnailsSource)).toContain('aria-label="Remove {chip.name}"')
+    expect(flat(thumbnailsSource)).toContain('onclick={() => onremove(chip.id)}')
     expect(flat(thumbnailsSource)).toContain('width: 44px; height: 44px;')
     expect(flat(composerSource)).toContain(
-      '<Thumbnails chips={chat.attachments.chips} onremove={(id) => void remove(id)} />',
+      '<Thumbnails chips={chat.attachments.chips} takingBack={chat.attachments.takingBack} onremove={(id) => void remove(id)} />',
     )
+    expect(button(body, 'Remove IMG_0042.jpg')?.[2]).not.toContain('disabled')
+  })
+
+  it('rests the cross of an image being taken back, busy, and keeps the others', () => {
+    const chat = withChips('', CHIPS.map((chip, index) => ({ ...chip, pasted: index === 0 ? PLACED : null })))
+    chat.attachments.takingBack = [1]
+    const body = draw(chat)
+    expect(button(body, 'Remove IMG_0042.jpg')?.[2]).toContain('disabled')
+    expect(button(body, 'Remove IMG_0042.jpg')?.[2]).toContain('aria-busy="true"')
+    expect(button(body, 'Remove pasted.png')?.[2]).not.toContain('disabled')
+    expect(button(body, 'Remove pasted.png')?.[2]).not.toContain('aria-busy')
+    expect(flat(thumbnailsSource)).toContain('.remove:disabled .disc { color: var(--faint); opacity: 0.6; }')
   })
 
   it('shows one thumbnail fewer once one is removed, the other kept', async () => {

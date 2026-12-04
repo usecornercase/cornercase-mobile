@@ -249,6 +249,24 @@ describe('Attachments, taking a paste back', () => {
     expect(attachments.chips.map((chip) => chip.id)).toEqual([1])
   })
 
+  it('holds the id as being taken back until the undo answers, whatever it says', async () => {
+    let answer: (value: Awaited<ReturnType<Unpaste>>) => void = () => {}
+    const unpaste: Unpaste = () => new Promise((resolve) => (answer = resolve))
+    const attachments = await holding(2, { unpaste })
+    expect(attachments.untaking).toBe(true)
+    const taken = attachments.takeBack(1, placed)
+    expect([attachments.takingBack, attachments.untaking]).toEqual([[1], false])
+    answer({ status: 'error', error: { code: 'failed', message: 'pane 543 is busy' } })
+    await taken
+    expect([attachments.takingBack, attachments.untaking]).toEqual([[], true])
+  })
+
+  it('forgets the id being taken back when the undo throws', async () => {
+    const attachments = await holding(1, { unpaste: () => Promise.reject(new Error('IPC is gone')) })
+    await attachments.takeBack(1, placed)
+    expect(attachments.takingBack).toEqual([])
+  })
+
   it('drops a chip without asking anything', async () => {
     const discard = vi.fn(discarded)
     const attachments = await holding(2, { discard })

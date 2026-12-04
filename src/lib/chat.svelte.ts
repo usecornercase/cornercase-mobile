@@ -207,7 +207,8 @@ export class Chat {
   }
 
   #free() {
-    return !this.sending && !this.attachments.attaching && this.row !== null && !this.asking
+    const attachments = this.attachments
+    return !this.sending && !attachments.attaching && attachments.untaking && this.row !== null && !this.asking
   }
 
   get canPress() {
@@ -453,6 +454,9 @@ export class Chat {
   }
 
   async remove(id: number): Promise<Toast | null> {
+    if (this.attachments.takingBack.includes(id)) {
+      return null
+    }
     const placed = this.attachments.chips.find((chip) => chip.id === id)?.pasted ?? null
     if (placed !== null) {
       return this.#takeBack(id, placed)

@@ -239,6 +239,19 @@ describe('Chat, a send that fails half-way through its images', () => {
 })
 
 describe('Chat, removing an image', () => {
+  it('asks one undo for a cross tapped twice, and rests Send and Retry until it answers', async () => {
+    const undone = gate<Awaited<ReturnType<Unpaste>>>()
+    const unpaste = vi.fn<Unpaste>(() => undone.promise)
+    const { chat } = await halfWay({ unpaste })
+    const removing = chat.remove(1)
+    expect(await chat.remove(1)).toBeNull()
+    expect(unpaste).toHaveBeenCalledTimes(1)
+    expect([chat.canSend, chat.canRetry]).toEqual([false, false])
+    undone.open(ok({ pane: PANE, path: PASTED_PATH, removed: true, why: null }))
+    expect(await removing).toBeNull()
+    expect([chat.canSend, chat.canRetry, chat.attachments.chips.map((chip) => chip.id)]).toEqual([true, true, [2]])
+  })
+
   it('forgets one not pasted yet, with nothing to tell', async () => {
     const discard = vi.fn(discardedOk)
     const chat = await holdingTwo({ discard })
