@@ -80,6 +80,7 @@ mod the_contract {
         let lacking = |name: &str, kind: Kind| Missing { name: name.to_owned(), kind, reason: None };
         let expected = vec![
             lacking("read-messages", Kind::Operation),
+            lacking("agent-models", Kind::Operation),
             lacking("app-routes", Kind::Operation),
             lacking("pending-question", Kind::Operation),
             lacking("cli-endpoint", Kind::Feature),

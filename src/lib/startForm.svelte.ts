@@ -13,11 +13,12 @@ import type {
 } from './bindings'
 import type { StartingIssue, Where } from './router.svelte'
 import { StartAccounts } from './startAccounts.svelte'
+import { ANOTHER_MODEL, StartModels, modelChoice } from './startModels.svelte'
 import { messageOf } from './toasts'
 
 export type StartCalls = Pick<
   typeof commands,
-  'startProjects' | 'installedAgents' | 'startAgent' | 'startIssue' | 'issueFlows' | 'startFlow'
+  'startProjects' | 'installedAgents' | 'agentModels' | 'startAgent' | 'startIssue' | 'issueFlows' | 'startFlow'
 >
 
 export type Choices<T> = { kind: 'loading' } | { kind: 'failed'; reason: string } | { kind: 'ready'; items: T[] }
@@ -116,6 +117,8 @@ export class StartForm {
   formError = $state<string | null>(null)
   sending = $state(false)
   accounts = new StartAccounts()
+  models: StartModels
+  anotherModel = $state(false)
   #calls: StartCalls
   #onstarted: (started: Started, agent: string) => void
   #memory: Memory
@@ -133,10 +136,30 @@ export class StartForm {
     this.#calls = calls
     this.#onstarted = onstarted
     this.#memory = memory
+    this.models = new StartModels((agent) => ask(() => calls.agentModels(agent), CHOICES_UNANSWERED))
   }
 
   get boot() {
     return this.#boot
+  }
+
+  get modelChoice() {
+    return modelChoice(this.models.of(this.agent), this.model, this.anotherModel)
+  }
+
+  chooseAgent(agent: string) {
+    this.agent = agent
+    this.anotherModel = false
+    void this.models.read(agent)
+  }
+
+  chooseModel(value: string) {
+    this.anotherModel = value === ANOTHER_MODEL
+    if (!this.anotherModel) {
+      this.model = value
+    } else if (this.models.of(this.agent).includes(this.model.trim())) {
+      this.model = ''
+    }
   }
 
   get issueBranch() {
@@ -228,6 +251,7 @@ export class StartForm {
       this.agents = choicesOf(agentsOf(reply))
       this.accounts.read(reply.ok ? reply.data.accounts : [])
       this.#pickAgent()
+      await this.models.read(this.agent)
     }
   }
 
@@ -271,6 +295,7 @@ export class StartForm {
     this.workspace = null
     this.place = null
     this.accounts.forget()
+    this.models.forget()
     this.#placesStale = this.issue !== null
   }
 

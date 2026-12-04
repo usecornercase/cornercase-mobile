@@ -122,6 +122,7 @@ const formWith = (installedAgents: StartCalls['installedAgents'], boots: string[
   const calls = {
     startProjects: () => ok({ boot: boots.shift() ?? 'boot-1', projects: [] }),
     installedAgents: vi.fn(installedAgents),
+    agentModels: (agent: string) => ok({ agent, models: [] }),
     startAgent: vi.fn(),
     startIssue: vi.fn(),
     issueFlows: vi.fn(),

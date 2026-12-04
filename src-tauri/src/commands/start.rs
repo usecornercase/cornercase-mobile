@@ -1,4 +1,5 @@
 use cornercase_core::cli::agents::{self, StartAgents};
+use cornercase_core::cli::models::{self, AgentModels};
 use cornercase_core::cli::start::{self, StartAgent, StartIssue, Started};
 use cornercase_core::error::Error;
 use cornercase_core::queue::Outcome;
@@ -26,6 +27,12 @@ pub(crate) async fn installed_agents(state: State<'_, AppState>) -> Result<Start
 
 #[tauri::command]
 #[specta::specta]
+pub(crate) async fn agent_models(state: State<'_, AppState>, agent: String) -> Result<AgentModels, CommandError> {
+    suggested(&state, &agent).await
+}
+
+#[tauri::command]
+#[specta::specta]
 pub(crate) async fn start_agent(state: State<'_, AppState>, form: StartAgent) -> Result<Started, CommandError> {
     run(&state, form.argv()).await
 }
@@ -46,6 +53,11 @@ pub(crate) fn projects(state: &AppState) -> Result<StartChoices, CommandError> {
 pub(crate) async fn installed(state: &AppState) -> Result<StartAgents, CommandError> {
     let queue = queue(state)?;
     answered(queue.ask(ACCOUNT_LIST.map(str::to_owned).to_vec(), None).await, agents::installed)
+}
+
+pub(crate) async fn suggested(state: &AppState, agent: &str) -> Result<AgentModels, CommandError> {
+    let queue = queue(state)?;
+    answered(queue.ask(models::argv(agent), None).await, models::listed)
 }
 
 pub(crate) async fn run(state: &AppState, argv: Vec<String>) -> Result<Started, CommandError> {

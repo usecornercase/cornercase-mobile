@@ -5,6 +5,7 @@ use tokio::time;
 
 use crate::cli::agents::{self, Login, StartAgents};
 use crate::cli::messages::{self, Messages, Page, Role};
+use crate::cli::models::{self, AgentModels};
 use crate::cli::start::{self, Place, StartAgent, StartIssue, Started};
 use crate::demo::tests::{entered, status};
 use crate::demo::world::BOOT;
@@ -62,6 +63,18 @@ mod the_choices {
             claude.options.iter().map(|option| (option.label.as_str(), option.login)).collect();
         let expected = [("work", Login::SignedIn), ("personal", Login::SignedIn), ("side projects", Login::SignedOut)];
         assert_eq!((claude.default.as_str(), offered.as_slice()), ("personal", expected.as_slice()));
+    }
+
+    #[rstest]
+    #[case::claude("claude", &["opus", "sonnet", "haiku"])]
+    #[case::codex("codex", &[])]
+    #[tokio::test(start_paused = true)]
+    async fn offer_the_models_cornercase_suggests(#[case] agent: &str, #[case] expected: &[&str]) {
+        let (store, _) = entered().await;
+        let text = asked(&store, models::argv(agent)).await.expect("the demo lists the models");
+        let expected =
+            AgentModels { agent: agent.to_owned(), models: expected.iter().map(|&model| model.to_owned()).collect() };
+        assert_eq!(models::listed(&text), Ok(expected));
     }
 
     #[tokio::test(start_paused = true)]
@@ -232,8 +245,10 @@ mod a_launch {
     #[rstest]
     #[case::without_json(&["account", "list", "--check"])]
     #[case::another_subcommand(&["account", "show", "--json"])]
+    #[case::models_without_json(&["config", "models", "--", "claude"])]
+    #[case::another_config(&["config", "show", "--json"])]
     #[tokio::test(start_paused = true)]
-    async fn refuses_an_account_request_it_does_not_know(#[case] argv: &[&str]) {
+    async fn refuses_a_choices_request_it_does_not_know(#[case] argv: &[&str]) {
         let (store, _) = entered().await;
         let refused = asked(&store, argv.iter().map(|word| (*word).to_owned()).collect()).await;
         assert!(matches!(refused, Err(Error::Failed { code: 2, .. })), "{refused:?}");

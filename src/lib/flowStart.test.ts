@@ -71,6 +71,7 @@ const built = (overrides: Calls, memory: FlowMemory) => {
     startFlow: vi.fn(overrides.startFlow ?? (() => reply(ORCHESTRATOR))),
     startProjects: vi.fn(overrides.startProjects ?? (() => booted('boot-1'))),
     installedAgents: overrides.installedAgents ?? (() => reply({ agents: [], accounts: [] })),
+    agentModels: (agent: string) => reply({ agent, models: [] }),
     startAgent: vi.fn(),
     startIssue: vi.fn(),
   }

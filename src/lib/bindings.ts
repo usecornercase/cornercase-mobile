@@ -41,6 +41,7 @@ export const commands = {
 	terminalScroll: (pane: number, rowsUp: number) => typedError<null, CommandError>(__TAURI_INVOKE("terminal_scroll", { pane, rowsUp })),
 	startProjects: () => typedError<StartChoices_Serialize, CommandError>(__TAURI_INVOKE("start_projects")),
 	installedAgents: () => typedError<StartAgents_Serialize, CommandError>(__TAURI_INVOKE("installed_agents")),
+	agentModels: (agent: string) => typedError<AgentModels, CommandError>(__TAURI_INVOKE("agent_models", { agent })),
 	startAgent: (form: StartAgent) => typedError<Started_Serialize, CommandError>(__TAURI_INVOKE("start_agent", { form })),
 	startIssue: (form: StartIssue) => typedError<Started_Serialize, CommandError>(__TAURI_INVOKE("start_issue", { form })),
 	changesFile: (workspace: number, boot: string, path: string, mode: Mode) => typedError<Patch_Serialize, CommandError>(__TAURI_INVOKE("changes_file", { workspace, boot, path, mode })),
@@ -150,6 +151,11 @@ export type AgentClosing_Serialize = {
 	closed: boolean,
 	closed_agents: number,
 	warning: string | null,
+};
+
+export type AgentModels = {
+	agent: string,
+	models: string[],
 };
 
 export type AgentRow = AgentRow_Serialize | AgentRow_Deserialize;

@@ -65,6 +65,7 @@ macro_rules! app_commands {
             terminal::input::terminal_scroll,
             start::start_projects,
             start::installed_agents,
+            start::agent_models,
             start::start_agent,
             start::start_issue,
             changes::changes_file,

@@ -10,6 +10,7 @@
   import AgentPicker from './AgentPicker.svelte'
   import FlowPicker from './FlowPicker.svelte'
   import FormFrame from './FormFrame.svelte'
+  import ModelPicker from './ModelPicker.svelte'
   import Picker from './Picker.svelte'
   import Segmented from './Segmented.svelte'
 
@@ -89,7 +90,7 @@
   {:else}
     <AgentPicker {form} />
     <AccountPicker label="Account" accounts={form.accounts} agent={form.agent} disabled={form.sending} />
-    <Field label="Model" placeholder="The agent's default" bind:value={form.model} disabled={form.sending} />
+    <ModelPicker {form} />
   {/if}
   {#if starting !== null}
     <details class="prompt">

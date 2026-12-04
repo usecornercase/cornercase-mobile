@@ -4,6 +4,7 @@ use super::dispatch::{Answer, flagged, json, number};
 use super::messages::USER;
 use super::surface::{Tone, row};
 use super::world::World;
+use crate::cli::models::AgentModels;
 use crate::cli::start::Started;
 use crate::cli::status::{Pane, Tab, Workspace};
 
@@ -20,6 +21,16 @@ pub(super) fn accounts(argv: &[String]) -> Answer {
     } else {
         Answer::unknown(argv)
     }
+}
+
+const CLAUDE_MODELS: &[&str] = &["opus", "sonnet", "haiku"];
+
+pub(super) fn models(argv: &[String]) -> Answer {
+    let agent = argv.last().filter(|_| argv.get(1).map(String::as_str) == Some("models") && flagged(argv, "--json"));
+    let Some(agent) = agent else { return Answer::unknown(argv) };
+    let suggested: &[&str] = if agent == "claude" { CLAUDE_MODELS } else { &[] };
+    let models = suggested.iter().map(|&model| model.to_owned()).collect();
+    Answer::printed(json(&AgentModels { agent: agent.clone(), models }))
 }
 
 pub(super) fn answer(world: &mut World, argv: &[String]) -> Answer {
