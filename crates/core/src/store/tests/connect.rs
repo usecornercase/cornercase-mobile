@@ -91,6 +91,9 @@ mod the_contract {
             lacking("mark-seen", Kind::Feature),
             lacking("paste-then-send", Kind::Feature),
             lacking("paste-undo", Kind::Feature),
+            lacking("issue-search", Kind::Feature),
+            lacking("issue-list-all-projects", Kind::Feature),
+            lacking("start-issue-prompt", Kind::Feature),
             lacking("close-agent-keep", Kind::Feature),
             lacking("close-agent-bound", Kind::Feature),
         ];

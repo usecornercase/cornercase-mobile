@@ -5,6 +5,7 @@
   import { placeKey, type StartForm } from '../../lib/startForm.svelte'
   import Button from '../../lib/ui/Button.svelte'
   import Field from '../../lib/ui/Field.svelte'
+  import TextArea from '../../lib/ui/TextArea.svelte'
   import AccountPicker from './AccountPicker.svelte'
   import AgentPicker from './AgentPicker.svelte'
   import FlowPicker from './FlowPicker.svelte'
@@ -96,6 +97,18 @@
       <p class="said">{starting.prompt}</p>
     </details>
   {/if}
+  {#if !inFlow}
+    <div class="words">
+      <TextArea
+        label="Your words"
+        placeholder="Optional"
+        bind:value={form.prompt}
+        error={null}
+        disabled={form.sending}
+      />
+      <p class="note">The agent gets the issue's prompt, a blank line, then these words.</p>
+    </div>
+  {/if}
   {#snippet button()}
     <Button type="submit" resting={!sendable || (!inFlow && form.noAgents)} busy={form.sending}>
       {form.sending ? 'Starting…' : 'Start'}
@@ -105,7 +118,8 @@
 
 <style>
   .issue,
-  .where {
+  .where,
+  .words {
     display: flex;
     flex-direction: column;
   }

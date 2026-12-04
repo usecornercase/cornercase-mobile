@@ -47,6 +47,7 @@ pub struct StartIssue {
     pub key: String,
     pub source: String,
     pub issue_branch: String,
+    pub prompt: String,
     pub accounts: Vec<AccountPick>,
 }
 
@@ -102,6 +103,7 @@ impl StartIssue {
         argv.extend(optional("--source", &self.source));
         argv.extend(optional("--worktree", other_branch(self.place.branch(), &self.issue_branch)));
         argv.extend(optional("--model", &self.model));
+        argv.extend(optional("--prompt", &self.prompt));
         argv.extend(account_args(&self.accounts));
         argv.extend(words(&["--placed", "--json"]));
         argv

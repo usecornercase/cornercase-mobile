@@ -27,7 +27,7 @@ pub(super) fn answer(world: &mut World, argv: &[String]) -> Answer {
     let placed = agent.and_then(|agent| Some((agent, world.placed(argv)?)));
     let Some((agent, (project, workspace))) = placed else { return Answer::unknown(argv) };
     let prompt = given(argv, "--prompt=");
-    let title = prompt.or_else(|| given(argv, "--issue=")).unwrap_or(agent);
+    let title = given(argv, "--issue=").or(prompt).unwrap_or(agent);
     let (tab, pane) = world.opened(&Opened { project, workspace, agent, title });
     if let Some(prompt) = prompt {
         world.said(pane, USER, prompt.to_owned());

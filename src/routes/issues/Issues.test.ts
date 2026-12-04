@@ -5,7 +5,7 @@ import type {
   ListedInfo_Serialize as ListedInfo,
   SourceInfo_Serialize as SourceInfo,
 } from '../../lib/bindings'
-import { CAP, IssuesState, type Trackers } from '../../lib/issues.svelte'
+import { IssuesState, type Trackers } from '../../lib/issues.svelte'
 import Connect from './Connect.svelte'
 import connectSource from './Connect.svelte?raw'
 import IssueRow from './IssueRow.svelte'
@@ -51,6 +51,7 @@ const COUPON: IssueInfo = {
   author: 'grace',
   updated_at: '2026-11-07T09:20:24Z',
   branch: 'issue-41-checkout-forgets-the-coupon',
+  project: 7,
 }
 
 const THEME: IssueInfo = {
@@ -72,6 +73,7 @@ const REFUNDS: IssueInfo = {
   title: 'Refunds by bank transfer',
   url: 'https://app.shortcut.com/acme/story/7',
   labels: ['payments'],
+  project: null,
 }
 
 const counted = (source: string, count: number, error: string | null = null): ListedInfo => ({
@@ -79,21 +81,34 @@ const counted = (source: string, count: number, error: string | null = null): Li
   count,
   cached: false,
   error,
+  project: null,
+  next: null,
+  search: null,
 })
 
 type Seen = {
   trackers?: Trackers
   issues?: IssueInfo[] | null
   listed?: ListedInfo[]
-  more?: Partial<Pick<IssuesState, 'query' | 'filters' | 'loading' | 'error'>>
+  more?: Partial<Pick<IssuesState, 'query' | 'filters' | 'loading' | 'error' | 'loadingMore' | 'moreError'>>
+  offered?: Partial<Pick<IssuesState, 'more' | 'searchedHere'>>
 }
 
-const stateOf = ({ trackers = { kind: 'ready', sources: [GITHUB] }, issues = [], listed, more = {} }: Seen) => {
-  const state = new IssuesState(3, { startProjects: pending, issueSources: pending, issueList: pending })
+const CALLS = { startProjects: pending, issueSources: pending, issueList: pending, issuePage: pending }
+
+const stateOf = ({
+  trackers = { kind: 'ready', sources: [GITHUB] },
+  issues = [],
+  listed,
+  more = {},
+  offered = {},
+}: Seen) => {
+  const state = new IssuesState(3, CALLS)
   state.trackers = trackers
   const lists = { project: 7, issues: issues ?? [], sources: listed ?? [counted('github', issues?.length ?? 0)] }
-  state.swept = issues === null ? null : [{ wanted: { project: 7, source: 'github', repository: true }, lists }]
+  state.pages = issues === null ? null : [lists]
   Object.assign(state, more)
+  Object.entries(offered).forEach(([name, value]) => Object.defineProperty(state, name, { value }))
   return state
 }
 
@@ -111,13 +126,10 @@ const NOTED: IssueInfo = {
   title: 'Notes lose their order',
   url: 'https://github.com/acme/notes/issues/12',
   updated_at: '2026-11-09T09:20:24Z',
+  project: NOTES,
 }
 
-const LISTED: Record<string, IssueInfo[]> = {
-  [`github ${SHOP}`]: [COUPON],
-  [`github ${NOTES}`]: [NOTED],
-  [`shortcut ${SHOP}`]: [{ ...REFUNDS, updated_at: '2026-11-08T09:20:24Z' }],
-}
+const LISTED = [COUPON, NOTED, { ...REFUNDS, updated_at: '2026-11-08T09:20:24Z' }]
 
 const everyProject = async () => {
   const projects = [
@@ -127,10 +139,8 @@ const everyProject = async () => {
   const state = new IssuesState(3, {
     startProjects: () => ok({ boot: null, projects }),
     issueSources: (project) => ok({ project, sources: [GITHUB, SHORTCUT], places: [] }),
-    issueList: (project, { source }) => {
-      const issues = LISTED[`${source} ${project}`] ?? []
-      return ok({ project, issues, sources: [counted(source ?? '', issues.length)] })
-    },
+    issueList: () => ok({ project: SHOP, issues: LISTED, sources: [counted('github', 2), counted('shortcut', 1)] }),
+    issuePage: pending,
   })
   await state.refresh()
   return drawn(state)
@@ -185,17 +195,19 @@ describe('Issues', () => {
     expect(body).not.toContain('<select')
   })
 
-  it('keeps only the issues whose key, title or labels hold every word typed, without asking again', () => {
-    const body = screenOf({ issues: [COUPON, THEME, REFUNDS], more: { query: 'PAY transfer' } })
-    expect(textsOf(body, 'key svelte-')).toEqual(['sc-7'])
-    expect(body).toMatch(/<input class="query svelte-[\w-]+" type="search" aria-label="Search issues"/)
-    expect(one(issuesSource)).toContain('bind:value={issues.query}')
+  it('searches through the machine on input, with the words it shows', () => {
+    const body = screenOf({ issues: [COUPON], more: { query: 'coupon' } })
+    expect(body).toMatch(
+      /<input class="query svelte-[\w-]+" type="search" aria-label="Search issues"[^>]*value="coupon"/,
+    )
+    expect(one(issuesSource)).toContain('oninput={(event) => issues.search(event.currentTarget.value)}')
+    expect(one(issuesSource)).not.toContain('bind:value={issues.query}')
   })
 
   it.each<[string, Seen, string]>([
     ['nothing is open', {}, 'No open issues'],
     ['closed ones are asked for too', { more: { filters: { closed: true, mine: false, source: null } } }, 'No issues'],
-    ['the search matches nothing', { issues: [COUPON], more: { query: 'payments' } }, 'No issue matches the search'],
+    ['the search matches nothing', { more: { query: 'payments' } }, 'No issue matches the search'],
   ])('says so when %s', (_, seen, text) => {
     expect(textsOf(screenOf(seen), 'note svelte-')).toEqual([text])
   })
@@ -237,12 +249,31 @@ describe('Issues', () => {
     expect(textsOf(body, 'note failing svelte-')).toEqual([`Linear: ${LINEAR.reason}`])
   })
 
-  it('asks to narrow the filters when a tracker gave as many issues as it can, without a number', () => {
-    const body = screenOf({ issues: [COUPON], listed: [counted('github', CAP)] })
+  it('offers More issues at the end when a tracker has more', () => {
+    const body = screenOf({ issues: [COUPON], offered: { more: true } })
+    expect(body).toMatch(/<ul class="issues[^]*<\/ul>[^]*<div class="more svelte-[\w-]+"><button[^]*?More issues/)
+    expect(screenOf({ issues: [COUPON] })).not.toContain('More issues')
+    expect(one(issuesSource)).toContain('<Button tone="plain" onclick={loadMore}>More issues</Button>')
+    expect(one(issuesSource)).toContain('<svelte:window onscroll={reachEnd} />')
+  })
+
+  it('says it reads more issues while a page is read', () => {
+    const body = screenOf({ issues: [COUPON], offered: { more: true }, more: { loadingMore: true } })
+    expect(body).toMatch(/<p class="note svelte-[\w-]+"><span class="spinner[^]*?Reading more issues…<\/p>/)
+    expect(body).not.toContain('More issues</')
+  })
+
+  it('shows why a page failed above More issues', () => {
+    const body = screenOf({ issues: [COUPON], offered: { more: true }, more: { moreError: 'GitHub is rate limited' } })
+    expect(textsOf(body, 'note failing svelte-')).toEqual(['GitHub is rate limited'])
+    expect(body).toMatch(/GitHub is rate limited<\/p>(?:<!--[^>]*-->|\s)*<div class="more/)
+  })
+
+  it('says a tracker has no search of its own', () => {
+    const body = screenOf({ issues: [COUPON], more: { query: 'login' }, offered: { searchedHere: ['Asana'] } })
     expect(textsOf(body, 'note svelte-')).toEqual([
-      'A tracker has more issues than these. Narrow the filters to see the rest.',
+      'Asana has no search of its own: cornercase filtered what it lists.',
     ])
-    expect(screenOf({ issues: [COUPON] })).not.toContain('Narrow the filters')
   })
 
   it('keeps the rows under a failed refresh and offers to try again', () => {
@@ -263,7 +294,7 @@ describe('Issues', () => {
 describe('Connect', () => {
   const connect = (sources: SourceInfo[]) => render(Connect, { props: { sources, onretry: () => {} } }).body
 
-  it("says what each tracker misses, why it fails and where on the machine it is connected, with no token field", () => {
+  it('says what each tracker misses, why it fails and where on the machine it is connected, with no token field', () => {
     const body = connect([{ ...GITHUB, state: 'missing', missing: ['repository'] }, LINEAR, JIRA])
     expect(textsOf(body, 'name svelte-')).toEqual(['GitHub', 'Linear', 'Jira'])
     expect(textsOf(body, 'why svelte-')).toEqual(['Missing: repository', LINEAR.reason, 'Missing: site, token'])

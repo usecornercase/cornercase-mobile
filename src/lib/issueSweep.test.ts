@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest'
 import type {
   IssueInfo_Serialize as IssueInfo,
   ListedInfo_Serialize as ListedInfo,
+  Lists_Serialize as Lists,
   PlaceInfo_Serialize as PlaceInfo,
   SourceInfo_Serialize as SourceInfo,
   Sources_Serialize as Sources,
 } from './bindings'
-import { CAP, LIMIT, capped, failed, gathered, limited, placesIn, standing, toList, type Swept, type Wanted } from './issueSweep'
+import { LIMIT, failed, gathered, limited, nextOf, placesIn, searchedHere, standing } from './issueSweep'
 
 const SHOP = 4
 const NOTES = 8
@@ -33,7 +34,15 @@ const place = (project: number, workspace: number | null, label: string): PlaceI
   worktree: workspace === null,
 })
 
-const issue = (source: string, key: string, updated: string, url = `https://example.com/${source}/${key}`): IssueInfo => ({
+const repositoryOf = (source: string) => source === 'github' || source === 'gitlab'
+
+const issue = (
+  source: string,
+  key: string,
+  updated: string,
+  url = `https://example.com/${source}/${key}`,
+  project: number | null = null,
+): IssueInfo => ({
   source,
   key,
   title: `Issue ${key}`,
@@ -44,59 +53,36 @@ const issue = (source: string, key: string, updated: string, url = `https://exam
   author: 'grace',
   updated_at: updated,
   branch: `issue-${key}`,
+  project,
 })
 
-const listed = (source: string, count: number, error: string | null = null): ListedInfo => ({
+const listed = (source: string, count: number, more: Partial<ListedInfo> = {}): ListedInfo => ({
   source,
   count,
   cached: false,
-  error,
+  error: null,
+  project: null,
+  next: null,
+  search: null,
+  ...more,
 })
 
-const wanted = (project: number, source: string): Wanted => ({
+const page = (project: number, issues: IssueInfo[], sources = [listed('github', issues.length)]): Lists => ({
   project,
-  source,
-  repository: source === 'github' || source === 'gitlab',
+  issues,
+  sources,
 })
 
-const swept = (want: Wanted, issues: IssueInfo[], sources = [listed(want.source, issues.length)]): Swept => ({
-  wanted: want,
-  lists: { project: want.project, issues, sources },
-})
+const inProject = (project: number, source: string, key: string, updated: string, url?: string) =>
+  issue(source, key, updated, url, repositoryOf(source) ? project : null)
+
+const listedIn = (project: number, source: string, issues: IssueInfo[]) =>
+  page(
+    project,
+    issues.map((one) => ({ ...one, project: repositoryOf(source) ? project : null })),
+  )
 
 const keysOf = (found: { key: string; project: number }[]) => found.map(({ key, project }) => `${key}@${project}`)
-
-describe('what to list', () => {
-  it('lists a tracker of the account once, with the first project that has it connected', () => {
-    const answers = [answer(SHOP, tracker('shortcut')), answer(NOTES, tracker('shortcut'))]
-    expect(toList(answers, null)).toEqual([wanted(SHOP, 'shortcut')])
-  })
-
-  it('lists GitHub and GitLab in each project that has them connected', () => {
-    const answers = [answer(SHOP, tracker('github')), answer(NOTES, tracker('gitlab')), answer(BLOG, tracker('github'))]
-    expect(toList(answers, null)).toEqual([wanted(SHOP, 'github'), wanted(NOTES, 'gitlab'), wanted(BLOG, 'github')])
-  })
-
-  it('leaves out a project that is not a repository', () => {
-    const answers = [answer(SHOP, unrepo, tracker('linear')), answer(NOTES, tracker('github'), tracker('linear'))]
-    expect(toList(answers, null)).toEqual([wanted(SHOP, 'linear'), wanted(NOTES, 'github')])
-  })
-
-  it('skips the trackers that are not connected', () => {
-    const failing = tracker('jira', { state: 'failing', reason: '401' })
-    const answers = [answer(SHOP, failing, tracker('asana', { state: 'missing', missing: ['token'] }))]
-    expect(toList(answers, null)).toEqual([])
-  })
-
-  it('lists only the chosen tracker', () => {
-    const answers = [answer(SHOP, tracker('github'), tracker('shortcut')), answer(NOTES, tracker('github'))]
-    expect(toList(answers, 'github')).toEqual([wanted(SHOP, 'github'), wanted(NOTES, 'github')])
-  })
-
-  it('lists nothing without projects', () => {
-    expect(toList([], null)).toEqual([])
-  })
-})
 
 describe('each tracker', () => {
   it('is shown once, in the order they first come, connected if it is in some project', () => {
@@ -150,36 +136,48 @@ describe('the places', () => {
 })
 
 describe('the gathered issues', () => {
-  it('are the newest first, each with the project it was listed with', () => {
+  it('are the newest first, a repository issue with its own project and an account tracker issue with the answer s', () => {
     const story = issue('shortcut', 'sc-7', '2026-11-08T10:00:00Z')
-    const bug = issue('github', '#41', '2026-11-09T10:00:00Z')
-    const theme = issue('github', '#38', '2026-11-07T10:00:00Z')
-    const found = gathered([swept(wanted(SHOP, 'shortcut'), [story]), swept(wanted(NOTES, 'github'), [bug, theme])])
-    expect(found).toEqual([
+    const bug = inProject(NOTES, 'github', '#41', '2026-11-09T10:00:00Z')
+    const theme = inProject(BLOG, 'github', '#38', '2026-11-07T10:00:00Z')
+    expect(gathered([page(SHOP, [story, bug, theme])])).toEqual([
       { ...bug, project: NOTES, repository: true },
       { ...story, project: SHOP, repository: false },
-      { ...theme, project: NOTES, repository: true },
+      { ...theme, project: BLOG, repository: true },
     ])
   })
 
+  it('merge the later pages newest first', () => {
+    const first = inProject(SHOP, 'github', '#41', '2026-11-09T10:00:00Z')
+    const later = inProject(SHOP, 'github', '#12', '2026-09-14T10:00:00Z')
+    const story = issue('shortcut', 'sc-7', '2026-10-01T10:00:00Z')
+    const found = gathered([page(SHOP, [first, later]), page(SHOP, [story])])
+    expect(keysOf(found)).toEqual([`#41@${SHOP}`, `sc-7@${SHOP}`, `#12@${SHOP}`])
+  })
+
   it('show an issue of a repository opened as two projects once, with the first project', () => {
-    const bug = issue('github', '#41', '2026-11-09T10:00:00Z', 'https://github.com/acme/shop/issues/41')
-    const found = gathered([swept(wanted(SHOP, 'github'), [bug]), swept(wanted(NOTES, 'github'), [bug])])
-    expect(keysOf(found)).toEqual([`#41@${SHOP}`])
+    const url = 'https://github.com/acme/shop/issues/41'
+    const bug = (project: number) => inProject(project, 'github', '#41', '2026-11-09T10:00:00Z', url)
+    expect(keysOf(gathered([page(SHOP, [bug(SHOP), bug(NOTES)])]))).toEqual([`#41@${SHOP}`])
+  })
+
+  it('show an issue that comes on two pages once, the first time', () => {
+    const bug = inProject(SHOP, 'github', '#41', '2026-11-09T10:00:00Z')
+    const again = { ...bug, title: 'Renamed since' }
+    expect(gathered([page(SHOP, [bug]), page(SHOP, [again])]).map(({ title }) => title)).toEqual(['Issue #41'])
   })
 
   it('keep the same number in two repositories apart', () => {
-    const shop = issue('github', '#12', '2026-11-09T10:00:00Z', 'https://github.com/acme/shop/issues/12')
-    const notes = issue('github', '#12', '2026-11-08T10:00:00Z', 'https://github.com/acme/notes/issues/12')
-    const found = gathered([swept(wanted(SHOP, 'github'), [shop]), swept(wanted(NOTES, 'github'), [notes])])
-    expect(keysOf(found)).toEqual([`#12@${SHOP}`, `#12@${NOTES}`])
+    const shop = inProject(SHOP, 'github', '#12', '2026-11-09T10:00:00Z', 'https://github.com/acme/shop/issues/12')
+    const notes = inProject(NOTES, 'github', '#12', '2026-11-08T10:00:00Z', 'https://github.com/acme/notes/issues/12')
+    expect(keysOf(gathered([page(SHOP, [shop, notes])]))).toEqual([`#12@${SHOP}`, `#12@${NOTES}`])
   })
 
   it('tell issues without a url apart by tracker, key and project', () => {
-    const bug = issue('github', '#41', '2026-11-09T10:00:00Z', '')
-    const twice = gathered([swept(wanted(SHOP, 'github'), [bug, bug]), swept(wanted(NOTES, 'github'), [bug])])
-    const story = { ...bug, source: 'gitlab' }
-    const other = gathered([swept(wanted(SHOP, 'github'), [bug]), swept(wanted(SHOP, 'gitlab'), [story])])
+    const bug = (project: number) => inProject(project, 'github', '#41', '2026-11-09T10:00:00Z', '')
+    const twice = gathered([page(SHOP, [bug(SHOP), bug(SHOP), bug(NOTES)])])
+    const story = { ...bug(SHOP), source: 'gitlab' }
+    const other = gathered([page(SHOP, [bug(SHOP), story])])
     expect([keysOf(twice), other.map(({ source }) => source)]).toEqual([
       [`#41@${SHOP}`, `#41@${NOTES}`],
       ['github', 'gitlab'],
@@ -189,7 +187,7 @@ describe('the gathered issues', () => {
   it('keep the order they came in when updated at the same time', () => {
     const one = issue('linear', 'ENG-1', '2026-11-09T10:00:00Z')
     const two = issue('linear', 'ENG-2', '2026-11-09T10:00:00Z')
-    expect(keysOf(gathered([swept(wanted(SHOP, 'linear'), [one, two])]))).toEqual([`ENG-1@${SHOP}`, `ENG-2@${SHOP}`])
+    expect(keysOf(gathered([page(SHOP, [one, two])]))).toEqual([`ENG-1@${SHOP}`, `ENG-2@${SHOP}`])
   })
 
   it.each<[string, [string, string], [string, string]]>([
@@ -197,16 +195,15 @@ describe('the gathered issues', () => {
     ['milliseconds next to whole seconds', ['gitlab', '2026-11-09T10:00:00.123Z'], ['github', '2026-11-09T10:00:00Z']],
     ['an offset with a colon', ['linear', '2026-11-09T05:30:00-05:00'], ['github', '2026-11-09T10:15:00Z']],
   ])('are ordered by the instant they were updated, with %s', (_, [newSource, newer], [oldSource, older]) => {
-    const old = swept(wanted(SHOP, oldSource), [issue(oldSource, 'OLD', older)])
-    const found = gathered([old, swept(wanted(NOTES, newSource), [issue(newSource, 'NEW', newer)])])
+    const old = listedIn(SHOP, oldSource, [issue(oldSource, 'OLD', older)])
+    const found = gathered([old, listedIn(NOTES, newSource, [issue(newSource, 'NEW', newer)])])
     expect(keysOf(found)).toEqual([`NEW@${NOTES}`, `OLD@${SHOP}`])
   })
 
   it('put an issue whose time cannot be read last', () => {
     const unread = issue('plane', 'WEB-2', 'yesterday')
-    const dated = issue('github', '#41', '2026-11-09T10:00:00Z')
-    const found = gathered([swept(wanted(SHOP, 'plane'), [unread]), swept(wanted(NOTES, 'github'), [dated])])
-    expect(keysOf(found)).toEqual([`#41@${NOTES}`, `WEB-2@${SHOP}`])
+    const dated = inProject(NOTES, 'github', '#41', '2026-11-09T10:00:00Z')
+    expect(keysOf(gathered([page(SHOP, [unread, dated])]))).toEqual([`#41@${NOTES}`, `WEB-2@${SHOP}`])
   })
 
   it('are none when nothing was listed', () => {
@@ -216,26 +213,43 @@ describe('the gathered issues', () => {
 
 describe('the failures', () => {
   it('show a tracker that failed in every project once, with its first error', () => {
-    const jira = (project: number, error: string) => swept(wanted(project, 'jira'), [], [listed('jira', 0, error)])
+    const jira = (project: number, error: string) => page(project, [], [listed('jira', 0, { error })])
     expect(failed([jira(SHOP, '401'), jira(NOTES, '500')])).toEqual([{ source: 'jira', error: '401' }])
   })
 
   it('leave out the trackers that answered', () => {
-    const both = swept(wanted(SHOP, 'github'), [], [listed('github', 3), listed('shortcut', 0, 'timed out')])
+    const both = page(SHOP, [], [listed('github', 3), listed('shortcut', 0, { error: 'timed out' })])
     expect(failed([both])).toEqual([{ source: 'shortcut', error: 'timed out' }])
   })
 })
 
-describe('the cap', () => {
-  it('is reached when a tracker that answered listed as many as the cap', () => {
-    const full = swept(wanted(NOTES, 'github'), [], [listed('github', CAP)])
-    expect(capped([swept(wanted(SHOP, 'github'), []), full])).toBe(true)
+describe('the next pages', () => {
+  it('are asked of a repository tracker in its own project', () => {
+    const answer = page(SHOP, [], [listed('github', 100, { project: NOTES, next: '100' })])
+    expect(nextOf(answer)).toEqual([{ source: 'github', project: NOTES, after: '100' }])
   })
 
-  it('is not reached below it or by a tracker that failed', () => {
-    const under = swept(wanted(SHOP, 'github'), [], [listed('github', CAP - 1)])
-    const broken = swept(wanted(NOTES, 'jira'), [], [listed('jira', CAP, 'timed out')])
-    expect(capped([under, broken])).toBe(false)
+  it('are asked of an account tracker in the project the answer names', () => {
+    const answer = page(SHOP, [], [listed('shortcut', 25, { next: 'c2hvcnRjdXQ' })])
+    expect(nextOf(answer)).toEqual([{ source: 'shortcut', project: SHOP, after: 'c2hvcnRjdXQ' }])
+  })
+
+  it('are none for the trackers that listed everything', () => {
+    const answer = page(SHOP, [], [listed('github', 3, { project: SHOP }), listed('linear', 0)])
+    expect(nextOf(answer)).toEqual([])
+  })
+})
+
+describe('the local searches', () => {
+  it('name each tracker that cornercase searched for, once', () => {
+    const local = (project: number | null) => listed('asana', 1, { search: 'local', project })
+    const answer = page(SHOP, [], [listed('github', 1, { search: 'tracker' }), local(null), local(NOTES)])
+    expect(searchedHere(answer)).toEqual(['asana'])
+  })
+
+  it('are none when every tracker searched on its own or none was asked to', () => {
+    const answer = page(SHOP, [], [listed('github', 1, { search: 'tracker' }), listed('linear', 1)])
+    expect(searchedHere(answer)).toEqual([])
   })
 })
 

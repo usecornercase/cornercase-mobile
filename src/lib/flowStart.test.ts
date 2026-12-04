@@ -333,6 +333,7 @@ const ISSUE: IssueInfo = {
   author: 'mara',
   updated_at: '2026-11-09T10:12:00Z',
   branch: ISSUE_BRANCH,
+  project: 8,
 }
 
 const IN_SHOP: PlaceInfo = { project: 8, workspace: null, label: 'shop', worktree: true }

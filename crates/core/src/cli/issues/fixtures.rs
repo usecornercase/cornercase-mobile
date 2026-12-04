@@ -8,3 +8,9 @@ pub(crate) const PARTIAL_LIST: &str =
     include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/control/issue-list/v1/partial.json"));
 pub(crate) const WITH_COMMENTS: &str =
     include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/control/issue-read/v1/comments.json"));
+pub(crate) const ALL_PROJECTS: &str =
+    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/control/issue-list/0.14.15/all-projects.json"));
+pub(crate) const SEARCHED: &str =
+    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/control/issue-list/0.14.15/search.json"));
+pub(crate) const PAGE: &str =
+    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/control/issue-list/0.14.15/page.json"));

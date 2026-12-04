@@ -64,7 +64,7 @@ const formOf = async (calls: Partial<StartCalls> = {}) => {
 const refusing = (message: string) => () =>
   Promise.resolve({ status: 'error' as const, error: { code: 'failed' as const, message } })
 
-const READ = comments as ReadIssue
+const READ: ReadIssue = { ...comments, issue: { ...comments.issue, project: 7 } }
 
 const API = { project: 2, workspace: null, label: 'api', worktree: true }
 
@@ -124,6 +124,8 @@ const filled = async (calls: Partial<StartCalls> = {}) => {
 }
 
 const flat = (text: string) => text.replace(/\s+/g, ' ')
+
+const WORDS_NOTE = "The agent gets the issue's prompt, a blank line, then these words."
 
 describe('Start', () => {
   it('goes back to the agents from a bar with its title, and starts on Agent, with Issue as the only other action', async () => {
@@ -324,7 +326,7 @@ describe('Start, the account its agent starts with', () => {
   })
 
   it('offers the accounts on an issue under its agent', async () => {
-    expect(labels(onIssue(await onCodex()))).toEqual(['Where', 'Branch', 'Agent', 'Account', 'Model'])
+    expect(labels(onIssue(await onCodex()))).toEqual(['Where', 'Branch', 'Agent', 'Account', 'Model', 'Your words'])
   })
 })
 
@@ -345,12 +347,12 @@ describe('Start, its way to the issues', () => {
 })
 
 describe('Start, on an issue', () => {
-  it('shows only the issue form, with no other action to switch to and no prompt to write', async () => {
+  it('shows only the issue form, with no other action to switch to and only words of the user\'s own to write', async () => {
     const body = onIssue(await formOf())
     expect(body).not.toContain('aria-label="What to start"')
     expect(body).not.toContain('Show issues')
-    expect(labels(body)).toEqual(['Where', 'Branch', 'Agent', 'Model'])
-    expect(body).not.toContain('<textarea')
+    expect(labels(body)).toEqual(['Where', 'Branch', 'Agent', 'Model', 'Your words'])
+    expect(body.match(/<textarea/g)).toHaveLength(1)
     expect(label(submit(body))).toBe('Start')
   })
 
@@ -363,7 +365,7 @@ describe('Start, on an issue', () => {
   it("fills the branch with the issue's and says where the agent works", async () => {
     const body = flat(onIssue(await formOf()))
     expect(body).toMatch(/placeholder="issue-41-checkout-forgets-the-coupon"[^>]*value="issue-41-checkout-forgets-the-coupon"/)
-    expect(body.match(/>Branch<\/label>[^]*<p class="note[^"]*">([^<]*)<\/p>/)?.[1]).toBe(
+    expect(body.match(/>Branch<\/label>[^]*?<p class="note[^"]*">([^<]*)<\/p>/)?.[1]).toBe(
       "The agent works in its own worktree on this branch. If the project's folder is not the root of a git repository, it starts in a new tab there instead.",
     )
   })
@@ -379,7 +381,7 @@ describe('Start, on an issue', () => {
   it('starts it in the workspace Start was opened on, in a new tab with no branch', async () => {
     const body = flat(onIssue(await formOf(), CONNECTED, { ...COUPON, workspace: 9 }))
     expect(optionsOf(body)).toContain('*workspace-9 api › Login · new tab')
-    expect(labels(body)).toEqual(['Where', 'Agent', 'Model'])
+    expect(labels(body)).toEqual(['Where', 'Agent', 'Model', 'Your words'])
     expect(body).toMatch(/<p class="note[^"]*">The agent starts in a new tab there.<\/p>/)
   })
 
@@ -394,13 +396,23 @@ describe('Start, on an issue', () => {
     await form.startIssue()
     const body = screen(form)
     expect(errorOf(body, 'Where')).toBe('Choose where to start')
-    expect(labels(body)).toEqual(['Where', 'Agent', 'Model'])
-    expect(body).not.toContain('note')
+    expect(labels(body)).toEqual(['Where', 'Agent', 'Model', 'Your words'])
+    expect(body.match(/class="note/g)).toHaveLength(1)
+    expect(body).toContain(WORDS_NOTE)
   })
 
   it('says there is nowhere to start it when there is no place', async () => {
     const body = onIssue(await formOf(), CONNECTED, { ...COUPON, places: [] })
     expect(body).toContain('There is no place to start an agent on this issue.')
+  })
+
+  it('offers Your words on an issue for an agent, under the prompt cornercase will use', async () => {
+    const form = await formOf()
+    form.prompt = 'Keep it small'
+    const body = flat(onIssue(form))
+    expect(body).toMatch(/Prompt cornercase will use[^]*?>Your words<\/label>[^]*?placeholder="Optional"[^]*?>Keep it small<\/textarea>/)
+    expect(body).toContain(`<p class="note svelte-${body.match(/class="note svelte-([\w-]+)"/)?.[1]}">${WORDS_NOTE}</p>`)
+    expect(flat(issueSource)).toContain('bind:value={form.prompt} error={null} disabled={form.sending}')
   })
 
   it('folds the prompt cornercase will use, to read and not to change', async () => {
@@ -461,7 +473,7 @@ describe('Start, on an issue', () => {
     await sent('project-2')
     await sent('workspace-9')
     const branch = READ.issue.branch
-    const issue = { agent: 'claude', model: '', key: '#41', source: 'github', issue_branch: branch, accounts: [] }
+    const issue = { agent: 'claude', model: '', key: '#41', source: 'github', issue_branch: branch, prompt: '', accounts: [] }
     expect(startIssue.mock.calls).toEqual([
       [{ ...issue, place: { kind: 'worktree', project: 2, branch: READ.issue.branch } }],
       [{ ...issue, place: { kind: 'workspace', workspace: 9 } }],
@@ -534,7 +546,7 @@ describe('Start, a flow on an issue', () => {
     const body = drawn(await looked())
     expect(modes(body)).toEqual(['true Agent', 'false Flow'])
     expect(body.indexOf('aria-label="Who works"')).toBeLessThan(body.indexOf('>Where</label>'))
-    expect(labels(body)).toEqual(['Where', 'Branch', 'Agent', 'Model'])
+    expect(labels(body)).toEqual(['Where', 'Branch', 'Agent', 'Model', 'Your words'])
   })
 
   it.each<[string, Partial<StartCalls>, StartingIssue]>([
@@ -548,6 +560,13 @@ describe('Start, a flow on an issue', () => {
     const opening = await opened({ issueFlows: never })
     void opening.flows.look()
     expect(drawn(opening)).not.toContain('aria-label="Who works"')
+  })
+
+  it('offers no words for a flow', async () => {
+    const body = drawn(await flowing())
+    expect(body).not.toContain('Your words')
+    expect(body).not.toContain('<textarea')
+    expect(body).not.toContain(WORDS_NOTE)
   })
 
   it("in Flow asks for no agent nor model, keeps Branch and offers only the project's new worktree", async () => {
@@ -648,7 +667,7 @@ describe('Start, a flow on an issue', () => {
     await opening.flows.use('flow')
     await opening.flows.use('agent')
     const body = drawn(opening)
-    expect(labels(body)).toEqual(['Where', 'Agent', 'Model'])
+    expect(labels(body)).toEqual(['Where', 'Agent', 'Model', 'Your words'])
     expect(optionsOf(body)).toContain('*workspace-9 api › Login · new tab')
   })
 

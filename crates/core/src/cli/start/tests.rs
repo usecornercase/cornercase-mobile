@@ -28,6 +28,7 @@ fn issue(model: &str, branch: &str) -> StartIssue {
         key: "#41".to_owned(),
         source: "github".to_owned(),
         issue_branch: "issue-41-checkout".to_owned(),
+        prompt: String::new(),
         accounts: vec![],
     }
 }
@@ -157,10 +158,29 @@ mod start_issue {
         assert_eq!(form.argv()[4..8], ["--issue=-48", "--source=shortcut", "--worktree=-b", "--model=-m"]);
     }
 
-    #[test]
-    fn never_sends_a_prompt_nor_moves_the_window_of_the_machine() {
-        let argv = issue("opus", "fix/coupon").argv();
+    #[rstest]
+    #[case::no_words("")]
+    #[case::blank_words(" \n\t ")]
+    fn sends_no_prompt_without_words_and_never_moves_the_window_of_the_machine(#[case] words: &str) {
+        let argv = StartIssue { prompt: words.to_owned(), ..issue("opus", "fix/coupon") }.argv();
         assert!(!argv.iter().any(|word| word.starts_with("--prompt") || word == "--focus"), "{argv:?}");
+    }
+
+    #[test]
+    fn sends_the_user_s_words_after_the_model_and_before_the_accounts() {
+        let form = StartIssue {
+            prompt: "  Keep the old API ".to_owned(),
+            accounts: vec![pick("claude", "work")],
+            ..issue("opus", "fix/coupon")
+        };
+        let rest = ["--worktree=fix/coupon", "--model=opus", "--prompt=Keep the old API", "--account=claude=work"];
+        assert_eq!(form.argv(), after_the_head(&[&rest[..], &["--placed", "--json"]].concat()));
+    }
+
+    #[test]
+    fn keeps_words_over_two_lines_in_one_argument() {
+        let form = StartIssue { prompt: "Keep the old API\nand its tests".to_owned(), ..issue("", "") };
+        assert_eq!(form.argv()[6], "--prompt=Keep the old API\nand its tests");
     }
 
     #[rstest]

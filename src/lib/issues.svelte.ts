@@ -8,22 +8,20 @@ import type {
   commands,
 } from './bindings'
 import {
-  CAP,
-  capped as reachedCap,
   failed,
   gathered,
   limited,
+  nextOf,
   placesIn,
+  searchedHere,
   standing,
-  toList,
   type Found,
-  type Swept,
-  type Wanted,
+  type Next,
 } from './issueSweep'
 import type { Where } from './router.svelte'
 import { CHOICES_UNANSWERED, ask, type Reply } from './startForm.svelte'
 
-export type IssueCalls = Pick<typeof commands, 'startProjects' | 'issueSources' | 'issueList'>
+export type IssueCalls = Pick<typeof commands, 'startProjects' | 'issueSources' | 'issueList' | 'issuePage'>
 
 export type ReadCalls = Pick<typeof commands, 'issueRead'>
 
@@ -39,33 +37,22 @@ export type IssueReading = { kind: 'reading' } | { kind: 'read'; read: ReadIssue
 
 type Read = { projects: ProjectChoice[]; answers: Sources[] }
 
-type Round = { asked: number; wanted: Wanted[]; filters: Filters; slots: (Lists | null)[] }
+type Asked = Filters & { query: string; cached: boolean }
+
+type Round = { asked: number; filter: Asked }
 
 type Refused = { ok: false; error: string }
 
-export { CAP }
-
 export const ANY_FILTERS: Filters = { closed: false, mine: false, source: null }
 
-const termsOf = (query: string) => query.toLowerCase().split(/\s+/).filter((term) => term !== '')
-
-const matches = (issue: Found, terms: string[]) => {
-  const words = [issue.key, issue.title, ...issue.labels].map((word) => word.toLowerCase())
-  return terms.every((term) => words.some((word) => word.includes(term)))
-}
+export const SEARCH_DELAY = 400
 
 const sameFilters = (one: Filters, other: Filters) =>
   one.closed === other.closed && one.mine === other.mine && one.source === other.source
 
-const sameWanted = (one: Wanted, other: Wanted) => one.project === other.project && one.source === other.source
+const sameAsked = (one: Asked, other: Asked) => sameFilters(one, other) && one.query === other.query
 
 const refusedIn = <T>(replies: Reply<T>[]) => replies.find((reply): reply is Refused => !reply.ok)
-
-const filled = (round: Round): Swept[] =>
-  round.wanted.flatMap((wanted, at) => {
-    const lists = round.slots[at]
-    return lists === null ? [] : [{ wanted, lists }]
-  })
 
 class Sight {
   #connected: boolean | null = null
@@ -82,12 +69,17 @@ export class IssuesState {
   trackers = $state.raw<Trackers>({ kind: 'loading' })
   filters = $state.raw<Filters>(ANY_FILTERS)
   query = $state('')
-  swept = $state.raw<Swept[] | null>(null)
+  pages = $state.raw<Lists[] | null>(null)
   places = $state.raw<PlaceInfo[]>([])
   loading = $state(false)
   error = $state<string | null>(null)
+  loadingMore = $state(false)
+  moreError = $state<string | null>(null)
   #projects = $state.raw<ProjectChoice[]>([])
-  #answers: Sources[] = []
+  #nexts = $state.raw<Next[]>([])
+  #live = $state(false)
+  #round: Round | null = null
+  #timer: ReturnType<typeof setTimeout> | undefined
   #calls: IssueCalls
   #left = false
   #sourcesAsked = 0
@@ -113,16 +105,23 @@ export class IssuesState {
   }
 
   get issues(): Found[] {
-    const terms = termsOf(this.query)
-    return gathered(this.swept ?? []).filter((issue) => matches(issue, terms))
+    return gathered(this.pages ?? [])
   }
 
   get failures(): Failure[] {
-    return failed(this.swept ?? []).map(({ source, error }) => ({ source, name: this.nameOf(source), error }))
+    return failed(this.pages ?? []).map(({ source, error }) => ({ source, name: this.nameOf(source), error }))
   }
 
-  get capped() {
-    return reachedCap(this.swept ?? [])
+  get more() {
+    return this.#nexts.length > 0
+  }
+
+  get searchedHere(): string[] {
+    const first = this.pages?.[0]
+    if (first === undefined || !this.#live || this.loading || this.query.trim() === '') {
+      return []
+    }
+    return searchedHere(first).map((source) => this.nameOf(source))
   }
 
   nameOf(source: string) {
@@ -163,7 +162,6 @@ export class IssuesState {
       return
     }
     this.#projects = reply.data.projects
-    this.#answers = reply.data.answers
     this.places = placesIn(reply.data.answers)
     this.trackers = { kind: 'ready', sources: standing(reply.data.answers) }
     this.#keepSource()
@@ -183,8 +181,16 @@ export class IssuesState {
       return Promise.resolve()
     }
     this.filters = next
-    this.swept = null
+    this.pages = null
     return this.list()
+  }
+
+  search(query: string) {
+    this.query = query
+    clearTimeout(this.#timer)
+    if (!this.#left) {
+      this.#timer = setTimeout(() => void this.#searchNow(), SEARCH_DELAY)
+    }
   }
 
   async see(connected: boolean) {
@@ -195,24 +201,41 @@ export class IssuesState {
 
   stop() {
     this.#left = true
+    clearTimeout(this.#timer)
     this.#sourcesAsked += 1
     this.#listsAsked += 1
   }
 
   async list() {
-    if (this.#left || this.connect) {
+    if (this.#left || this.connected.length === 0) {
       return
     }
-    const wanted = toList(this.#answers, this.filters.source)
-    const shown = this.swept ?? []
-    const slots = wanted.map((one) => shown.find((swept) => sameWanted(swept.wanted, one))?.lists ?? null)
-    const round = { asked: ++this.#listsAsked, wanted, filters: this.filters, slots }
+    const filter = this.#asking()
+    const asked = ++this.#listsAsked
+    this.#round = { asked, filter }
+    this.#nexts = []
     this.loading = true
+    this.loadingMore = false
     this.error = null
-    await this.#sweep(round, true)
-    await this.#sweep(round, false)
-    if (round.asked === this.#listsAsked) {
+    this.moreError = null
+    await this.#listed(asked, { ...filter, cached: true })
+    await this.#listed(asked, filter)
+    if (asked === this.#listsAsked) {
       this.loading = false
+    }
+  }
+
+  async loadMore() {
+    const round = this.#round
+    if (this.#left || this.loading || this.loadingMore || this.#nexts.length === 0 || round === null) {
+      return
+    }
+    const wanted = this.#nexts
+    this.loadingMore = true
+    this.moreError = null
+    await limited(wanted.map((next) => () => this.#page(round, next)))
+    if (round.asked === this.#listsAsked) {
+      this.loadingMore = false
     }
   }
 
@@ -223,39 +246,66 @@ export class IssuesState {
     }
     const { projects } = chosen.data
     const replies = await limited(
-      projects.map(({ id }) => () => ask(() => this.#calls.issueSources(id), CHOICES_UNANSWERED)),
+      projects.map(
+        ({ id }) =>
+          () =>
+            ask(() => this.#calls.issueSources(id), CHOICES_UNANSWERED),
+      ),
     )
     const answers = replies.flatMap((reply) => (reply.ok ? [reply.data] : []))
     return refusedIn(replies) ?? { ok: true, data: { projects, answers } }
   }
 
-  #sweep(round: Round, cached: boolean) {
-    return limited(round.wanted.map((_, at) => () => this.#read(round, at, cached)))
+  #asking(): Asked {
+    return { ...this.filters, query: this.query.trim(), cached: false }
   }
 
-  async #read(round: Round, at: number, cached: boolean) {
-    if (round.asked !== this.#listsAsked) {
+  async #searchNow() {
+    if (this.#left || (this.#round !== null && sameAsked(this.#round.filter, this.#asking()))) {
       return
     }
-    const { project, source } = round.wanted[at]
-    const filter = { ...round.filters, source, cached }
-    const reply = await ask(() => this.#calls.issueList(project, filter), CHOICES_UNANSWERED)
-    if (round.asked === this.#listsAsked && !this.#left) {
-      this.#adopt(round, at, reply, cached)
+    this.pages = null
+    this.#nexts = []
+    await this.list()
+  }
+
+  async #listed(asked: number, filter: Asked) {
+    if (asked !== this.#listsAsked) {
+      return
+    }
+    const reply = await ask(() => this.#calls.issueList(filter), CHOICES_UNANSWERED)
+    if (asked === this.#listsAsked && !this.#left) {
+      this.#adopt(reply, filter.cached)
     }
   }
 
-  #adopt(round: Round, at: number, reply: Reply<Lists>, cached: boolean) {
+  #adopt(reply: Reply<Lists>, cached: boolean) {
     if (!reply.ok) {
       this.error = cached || this.error !== null ? this.error : reply.error
       return
     }
-    const lists = reply.data
-    if (lists.project !== round.wanted[at].project || (cached && lists.issues.length === 0)) {
+    if (cached && reply.data.issues.length === 0) {
       return
     }
-    round.slots[at] = lists
-    this.swept = filled(round)
+    this.pages = [reply.data]
+    this.#live = !cached
+    if (!cached) {
+      this.#nexts = nextOf(reply.data)
+    }
+  }
+
+  async #page(round: Round, next: Next) {
+    const filter = { ...round.filter, source: next.source, cached: false }
+    const reply = await ask(() => this.#calls.issuePage(next.project, filter, next.after), CHOICES_UNANSWERED)
+    if (round.asked !== this.#listsAsked || this.#left) {
+      return
+    }
+    if (!reply.ok) {
+      this.moreError = reply.error
+      return
+    }
+    this.pages = [...(this.pages ?? []), reply.data]
+    this.#nexts = [...this.#nexts.filter((known) => known !== next), ...nextOf(reply.data)]
   }
 
   #unread(reason: string) {
@@ -270,7 +320,7 @@ export class IssuesState {
     const source = this.filters.source
     if (source !== null && !this.connected.some((tracker) => tracker.source === source)) {
       this.filters = { ...this.filters, source: null }
-      this.swept = null
+      this.pages = null
     }
   }
 }

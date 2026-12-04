@@ -1,0 +1,53 @@
+{
+  "issues": [
+    {
+      "assignees": ["ada"],
+      "author": "grace",
+      "branch": "issue-41-checkout-forgets-the-coupon",
+      "closed": false,
+      "key": "#41",
+      "labels": ["bug", "checkout"],
+      "number": 41,
+      "project": 7,
+      "source": "github",
+      "state": "open",
+      "title": "Checkout forgets the coupon after a refresh",
+      "updated_at": "2026-11-09T09:20:24Z",
+      "url": "https://github.com/acme/shop/issues/41"
+    },
+    {
+      "assignees": [],
+      "author": "linus",
+      "branch": "issue-3-sync-the-drafts",
+      "closed": false,
+      "key": "#3",
+      "labels": [],
+      "number": 3,
+      "project": 9,
+      "source": "github",
+      "state": "open",
+      "title": "Sync the drafts between devices",
+      "updated_at": "2026-11-08T15:12:00Z",
+      "url": "https://github.com/acme/notes/issues/3"
+    },
+    {
+      "assignees": ["ada"],
+      "author": "ada",
+      "branch": "sc-48-export-the-orders",
+      "closed": false,
+      "key": "sc-48",
+      "labels": ["reports"],
+      "source": "shortcut",
+      "state": "In Development",
+      "title": "Export the orders as CSV",
+      "updated_at": "2026-11-07T11:30:00Z",
+      "url": "https://app.shortcut.com/acme/story/48"
+    }
+  ],
+  "project": 7,
+  "sources": [
+    { "cached": false, "count": 100, "next": "100", "project": 7, "source": "github" },
+    { "cached": false, "count": 1, "project": 9, "source": "github" },
+    { "account": "@ada in acme", "cached": false, "count": 2, "next": "c2hvcnRjdXQ", "source": "shortcut" }
+  ]
+}

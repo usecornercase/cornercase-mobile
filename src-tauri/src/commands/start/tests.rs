@@ -245,6 +245,7 @@ mod issue {
             key: "#41".to_owned(),
             source: "github".to_owned(),
             issue_branch: "issue-41-coupon".to_owned(),
+            prompt: String::new(),
             accounts: vec![],
         }
     }
@@ -278,6 +279,24 @@ mod issue {
             "--json",
         ];
         assert_eq!(started_on("fix", &argv).await, Ok(ids(3, 12, 40, 57)));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn sends_the_user_s_words_as_the_prompt() {
+        let argv = [
+            "start",
+            "claude",
+            "--workspace",
+            "12",
+            "--issue=#41",
+            "--source=github",
+            "--prompt=Keep it small",
+            "--placed",
+            "--json",
+        ];
+        let studio = connected(serving(&[two_projects()]).answer(&argv, &[STARTED], &[], 0)).await;
+        let form = StartIssue { prompt: "Keep it small".to_owned(), ..form(Place::Workspace { workspace: 12 }) };
+        assert_eq!(run(&studio.state, form.argv()).await, Ok(ids(3, 12, 40, 57)));
     }
 
     #[tokio::test(start_paused = true)]
@@ -343,7 +362,7 @@ mod over_ipc {
         let started = ipc.invoke("start_agent", json!({ "form": agent })).expect_err("no machine");
         let issue = json!({
             "place": { "kind": "worktree", "project": 5, "branch": "issue-41" }, "agent": "claude", "model": "",
-            "key": "#41", "source": "github", "issue_branch": "issue-41", "accounts": []
+            "key": "#41", "source": "github", "issue_branch": "issue-41", "prompt": "", "accounts": []
         });
         let from_issue = ipc.invoke("start_issue", json!({ "form": issue })).expect_err("no machine");
         let codes = [&started["code"], &from_issue["code"]];

@@ -63,6 +63,19 @@ pub struct IssueInfo {
     pub author: String,
     pub updated_at: String,
     pub branch: String,
+    #[cfg_attr(feature = "specta", specta(type = Option<u32>))]
+    pub project: Option<u64>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "lowercase")]
+pub enum SearchedBy {
+    Tracker,
+    Local,
+    #[default]
+    #[serde(other)]
+    Other,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
@@ -73,6 +86,10 @@ pub struct ListedInfo {
     pub count: u32,
     pub cached: bool,
     pub error: Option<String>,
+    #[cfg_attr(feature = "specta", specta(type = Option<u32>))]
+    pub project: Option<u64>,
+    pub next: Option<String>,
+    pub search: Option<SearchedBy>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
@@ -112,6 +129,7 @@ pub struct ListFilter {
     pub closed: bool,
     pub mine: bool,
     pub cached: bool,
+    pub query: String,
 }
 
 pub fn sources_args(project: u64) -> Vec<String> {
@@ -120,14 +138,18 @@ pub fn sources_args(project: u64) -> Vec<String> {
     argv
 }
 
-pub fn list_args(project: u64, filter: &ListFilter) -> Vec<String> {
-    let mut argv = command("list", project);
-    argv.extend(source(filter.source.as_deref().unwrap_or_default()));
-    argv.extend(filter.closed.then(|| "--closed".to_owned()));
-    if filter.mine {
-        argv.extend(["--assignee", "me"].map(str::to_owned));
-    }
+pub fn list_args(filter: &ListFilter) -> Vec<String> {
+    let mut argv: Vec<String> = ["issue", "list", "--all-projects"].map(str::to_owned).into();
+    argv.extend(filters(filter));
     argv.extend(filter.cached.then(|| "--cached".to_owned()));
+    argv.push("--json".to_owned());
+    argv
+}
+
+pub fn page_args(project: u64, filter: &ListFilter, after: &str) -> Vec<String> {
+    let mut argv = command("list", project);
+    argv.extend(filters(filter));
+    argv.push(format!("--after={}", after.trim()));
     argv.push("--json".to_owned());
     argv
 }
@@ -143,9 +165,23 @@ fn command(action: &str, project: u64) -> Vec<String> {
     ["issue", action, "--project", &project.to_string()].map(str::to_owned).into()
 }
 
+fn filters(filter: &ListFilter) -> Vec<String> {
+    let mut argv: Vec<String> = source(filter.source.as_deref().unwrap_or_default()).into_iter().collect();
+    argv.extend(filter.closed.then(|| "--closed".to_owned()));
+    if filter.mine {
+        argv.extend(["--assignee", "me"].map(str::to_owned));
+    }
+    argv.extend(valued("--query", &filter.query));
+    argv
+}
+
 fn source(id: &str) -> Option<String> {
-    let id = id.trim();
-    (!id.is_empty()).then(|| format!("--source={id}"))
+    valued("--source", id)
+}
+
+fn valued(flag: &str, value: &str) -> Option<String> {
+    let value = value.trim();
+    (!value.is_empty()).then(|| format!("{flag}={value}"))
 }
 
 #[cfg(test)]

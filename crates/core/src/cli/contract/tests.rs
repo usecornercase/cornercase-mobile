@@ -141,84 +141,51 @@ mod missing {
         assert_eq!(missing(&Descriptor::from_value(real()).expect("the real contract")), []);
     }
 
+    fn lacking_since(contract: &str) -> Vec<(String, Kind, Option<&'static str>)> {
+        let lacking = missing(&contract.parse().expect("an older contract"));
+        assert!(lacking.iter().all(|missing| missing.reason.is_none()), "{lacking:?}");
+        lacking.iter().map(|missing| (missing.name.clone(), missing.kind, missing.since())).collect()
+    }
+
+    fn named(expected: &[(&str, Kind, &'static str)]) -> Vec<(String, Kind, Option<&'static str>)> {
+        expected.iter().map(|(name, kind, since)| ((*name).to_owned(), *kind, Some(*since))).collect()
+    }
+
+    const SINCE_TLS: [(&str, Kind, &str); 13] = [
+        ("cli-tls", Kind::Feature, "0.14.7"),
+        ("pending-question", Kind::Feature, "0.14.2"),
+        ("read-messages", Kind::Feature, "0.14.5"),
+        ("last-message-events", Kind::Feature, "0.14.6"),
+        ("view-no-claim", Kind::Feature, "0.14.3"),
+        ("mark-seen", Kind::Feature, "0.14.3"),
+        ("paste-then-send", Kind::Feature, "0.14.9"),
+        ("paste-undo", Kind::Feature, "0.14.10"),
+        ("issue-search", Kind::Feature, "0.14.11"),
+        ("issue-list-all-projects", Kind::Feature, "0.14.11"),
+        ("start-issue-prompt", Kind::Feature, "0.14.12"),
+        ("close-agent-keep", Kind::Feature, "0.14.13"),
+        ("close-agent-bound", Kind::Feature, "0.14.13"),
+    ];
+
     #[test]
-    fn cornercase_0_13_78_lacks_tls_the_pending_question_the_messages_the_unclaimed_view_the_pastes_and_the_kept_close()
-    {
-        let descriptor: Descriptor = BEFORE_TLS.parse().expect("the contract of 0.13.78");
-        let lacking = missing(&descriptor);
-        let expected = [
-            one("read-messages", Kind::Operation, None),
-            one("pending-question", Kind::Operation, None),
-            one("cli-tls", Kind::Feature, None),
-            one("pending-question", Kind::Feature, None),
-            one("read-messages", Kind::Feature, None),
-            one("last-message-events", Kind::Feature, None),
-            one("view-no-claim", Kind::Feature, None),
-            one("mark-seen", Kind::Feature, None),
-            one("paste-then-send", Kind::Feature, None),
-            one("paste-undo", Kind::Feature, None),
-            one("close-agent-keep", Kind::Feature, None),
-            one("close-agent-bound", Kind::Feature, None),
-        ];
-        assert_eq!(lacking, expected);
-        let since: Vec<Option<&str>> = lacking.iter().map(Missing::since).collect();
-        let versions = [
-            Some("0.14.5"),
-            Some("0.14.2"),
-            Some("0.14.7"),
-            Some("0.14.2"),
-            Some("0.14.5"),
-            Some("0.14.6"),
-            Some("0.14.3"),
-            Some("0.14.3"),
-            Some("0.14.9"),
-            Some("0.14.10"),
-            Some("0.14.13"),
-            Some("0.14.13"),
-        ];
-        assert_eq!(since, versions);
+    fn cornercase_0_13_78_lacks_tls_the_pending_question_the_messages_the_unclaimed_view_the_pastes_the_issues_and_the_kept_close()
+     {
+        let older = [("read-messages", Kind::Operation, "0.14.5"), ("pending-question", Kind::Operation, "0.14.2")];
+        let expected = [&older[..], &SINCE_TLS].concat();
+        assert_eq!(lacking_since(BEFORE_TLS), named(&expected));
     }
 
     #[test]
-    fn cornercase_0_13_19_lacks_the_cli_its_routes_tls_the_pending_question_the_messages_the_view_the_pastes_and_the_kept_close()
+    fn cornercase_0_13_19_lacks_the_cli_its_routes_tls_the_pending_question_the_messages_the_view_the_pastes_the_issues_and_the_kept_close()
      {
-        let descriptor: Descriptor = BEFORE_THE_CLI.parse().expect("the contract of 0.13.19");
-        let lacking = missing(&descriptor);
-        let expected = [
-            one("read-messages", Kind::Operation, None),
-            one("app-routes", Kind::Operation, None),
-            one("pending-question", Kind::Operation, None),
-            one("cli-endpoint", Kind::Feature, None),
-            one("cli-tls", Kind::Feature, None),
-            one("pending-question", Kind::Feature, None),
-            one("read-messages", Kind::Feature, None),
-            one("last-message-events", Kind::Feature, None),
-            one("view-no-claim", Kind::Feature, None),
-            one("mark-seen", Kind::Feature, None),
-            one("paste-then-send", Kind::Feature, None),
-            one("paste-undo", Kind::Feature, None),
-            one("close-agent-keep", Kind::Feature, None),
-            one("close-agent-bound", Kind::Feature, None),
+        let older = [
+            ("read-messages", Kind::Operation, "0.14.5"),
+            ("app-routes", Kind::Operation, "0.13.78"),
+            ("pending-question", Kind::Operation, "0.14.2"),
+            ("cli-endpoint", Kind::Feature, "0.13.78"),
         ];
-        assert_eq!(lacking, expected);
-        let since: Vec<Option<&str>> = lacking.iter().map(Missing::since).collect();
-        let versions = [
-            Some("0.14.5"),
-            Some("0.13.78"),
-            Some("0.14.2"),
-            Some("0.13.78"),
-            Some("0.14.7"),
-            Some("0.14.2"),
-            Some("0.14.5"),
-            Some("0.14.6"),
-            Some("0.14.3"),
-            Some("0.14.3"),
-            Some("0.14.9"),
-            Some("0.14.10"),
-            Some("0.14.13"),
-            Some("0.14.13"),
-        ];
-        assert_eq!(since, versions);
+        let expected = [&older[..], &SINCE_TLS].concat();
+        assert_eq!(lacking_since(BEFORE_THE_CLI), named(&expected));
     }
 
     #[test]
@@ -313,6 +280,9 @@ mod missing {
     #[case::mark_seen("mark-seen")]
     #[case::paste_then_send("paste-then-send")]
     #[case::paste_undo("paste-undo")]
+    #[case::issue_search("issue-search")]
+    #[case::issue_list_all_projects("issue-list-all-projects")]
+    #[case::start_issue_prompt("start-issue-prompt")]
     #[case::close_agent_keep("close-agent-keep")]
     #[case::close_agent_bound("close-agent-bound")]
     fn reports_a_feature_the_server_lacks(#[case] name: &str) {
@@ -399,6 +369,24 @@ mod minimum_version {
         let lacking: Vec<_> =
             pasting.missing(&descriptor).iter().map(|missing| (missing.name.clone(), missing.since())).collect();
         assert_eq!(lacking, named(&[("paste-then-send", Some("0.14.9")), ("paste-undo", Some("0.14.10"))]));
+    }
+
+    #[test]
+    fn names_the_version_that_brought_the_issue_search_every_project_and_the_issue_prompt() {
+        let issues = Required {
+            operations: &[],
+            features: &["issue-search", "issue-list-all-projects", "start-issue-prompt"],
+            streams: &[],
+        };
+        let descriptor = Descriptor::from_value(json!({ "contract": 1 })).expect("a descriptor");
+        let lacking: Vec<_> =
+            issues.missing(&descriptor).iter().map(|missing| (missing.name.clone(), missing.since())).collect();
+        let expected = named(&[
+            ("issue-search", Some("0.14.11")),
+            ("issue-list-all-projects", Some("0.14.11")),
+            ("start-issue-prompt", Some("0.14.12")),
+        ]);
+        assert_eq!(lacking, expected);
     }
 
     #[test]

@@ -52,7 +52,8 @@ export const commands = {
 	filesSearch: (workspace: number, query: string) => typedError<Searched_Serialize, CommandError>(__TAURI_INVOKE("files_search", { workspace, query })),
 	filesSearchStop: (workspace: number) => __TAURI_INVOKE<void>("files_search_stop", { workspace }),
 	issueSources: (project: number) => typedError<Sources_Serialize, CommandError>(__TAURI_INVOKE("issue_sources", { project })),
-	issueList: (project: number, filter: ListFilter_Deserialize) => typedError<Lists_Serialize, CommandError>(__TAURI_INVOKE("issue_list", { project, filter })),
+	issueList: (filter: ListFilter_Deserialize) => typedError<Lists_Serialize, CommandError>(__TAURI_INVOKE("issue_list", { filter })),
+	issuePage: (project: number, filter: ListFilter_Deserialize, after: string) => typedError<Lists_Serialize, CommandError>(__TAURI_INVOKE("issue_page", { project, filter, after })),
 	issueRead: (project: number, source: string, key: string) => typedError<ReadIssue_Serialize, CommandError>(__TAURI_INVOKE("issue_read", { project, source, key })),
 	issueFlows: (project: number) => typedError<Flows_Serialize, CommandError>(__TAURI_INVOKE("issue_flows", { project })),
 	startFlow: (form: StartFlow) => typedError<FlowStarted_Serialize, CommandError>(__TAURI_INVOKE("start_flow", { form })),
@@ -632,6 +633,7 @@ export type IssueInfo_Deserialize = {
 	author?: string,
 	updated_at?: string,
 	branch?: string,
+	project?: number | null,
 };
 
 export type IssueInfo_Serialize = {
@@ -645,6 +647,7 @@ export type IssueInfo_Serialize = {
 	author: string,
 	updated_at: string,
 	branch: string,
+	project: number | null,
 };
 
 export type Key = Key_Serialize | Key_Deserialize;
@@ -703,6 +706,7 @@ export type ListFilter_Deserialize = {
 	closed?: boolean,
 	mine?: boolean,
 	cached?: boolean,
+	query?: string,
 };
 
 export type ListFilter_Serialize = {
@@ -710,6 +714,7 @@ export type ListFilter_Serialize = {
 	closed: boolean,
 	mine: boolean,
 	cached: boolean,
+	query: string,
 };
 
 export type ListedInfo = ListedInfo_Serialize | ListedInfo_Deserialize;
@@ -719,6 +724,9 @@ export type ListedInfo_Deserialize = {
 	count?: number,
 	cached?: boolean,
 	error?: string | null,
+	project?: number | null,
+	next?: string | null,
+	search?: SearchedBy_Deserialize | null,
 };
 
 export type ListedInfo_Serialize = {
@@ -726,6 +734,9 @@ export type ListedInfo_Serialize = {
 	count: number,
 	cached: boolean,
 	error: string | null,
+	project: number | null,
+	next: string | null,
+	search: SearchedBy_Serialize | null,
 };
 
 export type Listing = Listing_Serialize | Listing_Deserialize;
@@ -1118,6 +1129,12 @@ export type SearchMode_Serialize = "text" | "names" | "other";
 
 export type Searched = Searched_Serialize | Searched_Deserialize;
 
+export type SearchedBy = SearchedBy_Serialize | SearchedBy_Deserialize;
+
+export type SearchedBy_Deserialize = "tracker" | "local" | string;
+
+export type SearchedBy_Serialize = "tracker" | "local" | "other";
+
 export type Searched_Deserialize = { searched: "found"; found: Found_Deserialize } | { searched: "cancelled" };
 
 export type Searched_Serialize = { searched: "found"; found: Found_Serialize } | { searched: "cancelled" };
@@ -1241,6 +1258,7 @@ export type StartIssue = {
 	key: string,
 	source: string,
 	issue_branch: string,
+	prompt: string,
 	accounts: AccountPick[],
 };
 

@@ -8,7 +8,7 @@ import issueSource from './Issue.svelte?raw'
 
 const AT = Date.parse('2026-11-10T09:20:24Z')
 
-const READ = comments as ReadIssue
+const READ: ReadIssue = { ...comments, issue: { ...comments.issue, project: 7 } }
 
 const unanswered = () => new Promise<never>(() => {})
 
