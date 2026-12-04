@@ -5,6 +5,13 @@ use super::*;
 
 const PASTED: &str =
     include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/control/paste-file/0.13.19/pasted.json"));
+const PASTED_0_14_10: &str =
+    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/control/paste-file/0.14.10/pasted.json"));
+const UNDONE: &str =
+    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/control/paste-file/0.14.10/undone.json"));
+const KEPT: &str =
+    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/control/paste-file/0.14.10/kept.json"));
+const PATH: &str = "/Users/me/.local/state/cornercase/pasted/2026-12-04T10-12-03Z/IMG_0042.jpg";
 
 fn words(words: &[&str]) -> Vec<String> {
     words.iter().map(|word| (*word).to_owned()).collect()
@@ -19,21 +26,68 @@ mod reading {
             pane: 543,
             path: "/Users/me/.local/state/cornercase/pasted/2026-11-09T19-40-12Z/IMG_0042.jpg".to_owned(),
             bytes: 48_213,
+            paste: 0,
         };
         assert_eq!(serde_json::from_str::<Pasted>(PASTED).expect("a pasted file"), expected);
+    }
+
+    #[test]
+    fn reads_the_paste_id_cornercase_0_14_10_prints() {
+        let expected = Pasted { pane: 543, path: PATH.to_owned(), bytes: 48_213, paste: 7 };
+        assert_eq!(serde_json::from_str::<Pasted>(PASTED_0_14_10).expect("a pasted file"), expected);
     }
 
     #[test]
     fn ignores_keys_it_does_not_know() {
         let line = json!({ "pane": 4, "path": "/tmp/shot.png", "bytes": 12, "kind": "png", "folder": { "kept": 7 } });
         let pasted = Pasted::deserialize(line).expect("a pasted file");
-        assert_eq!(pasted, Pasted { pane: 4, path: "/tmp/shot.png".to_owned(), bytes: 12 });
+        assert_eq!(pasted, Pasted { pane: 4, path: "/tmp/shot.png".to_owned(), bytes: 12, paste: 0 });
     }
 
     #[test]
     fn leaves_missing_keys_empty() {
         let pasted = Pasted::deserialize(json!({ "pane": 4 })).expect("a pasted file");
         assert_eq!(pasted, Pasted { pane: 4, ..Pasted::default() });
+    }
+}
+
+mod taking_back {
+    use super::*;
+
+    #[test]
+    fn reads_a_paste_taken_back() {
+        let expected = Unpasted { pane: 543, path: PATH.to_owned(), removed: true, why: None };
+        assert_eq!(serde_json::from_str::<Unpasted>(UNDONE).expect("an undo"), expected);
+    }
+
+    #[test]
+    fn reads_a_paste_kept_and_why() {
+        let expected = Unpasted { pane: 543, path: PATH.to_owned(), removed: false, why: Some(Stays::NotLast) };
+        assert_eq!(serde_json::from_str::<Unpasted>(KEPT).expect("an undo"), expected);
+    }
+
+    #[rstest]
+    #[case::unknown("unknown", Stays::Unknown)]
+    #[case::not_draft("not-draft", Stays::NotDraft)]
+    #[case::typed("typed", Stays::Typed)]
+    #[case::not_last("not-last", Stays::NotLast)]
+    #[case::not_alone("not-alone", Stays::NotAlone)]
+    #[case::not_shown("not-shown", Stays::NotShown)]
+    #[case::a_reason_it_does_not_know("locked", Stays::Other)]
+    fn reads_why_a_paste_stays(#[case] why: &str, #[case] expected: Stays) {
+        let unpasted = Unpasted::deserialize(json!({ "removed": false, "why": why })).expect("an undo");
+        assert_eq!(unpasted.why, Some(expected));
+    }
+
+    #[test]
+    fn leaves_missing_keys_empty() {
+        let unpasted = Unpasted::deserialize(json!({ "pane": 4 })).expect("an undo");
+        assert_eq!(unpasted, Unpasted { pane: 4, ..Unpasted::default() });
+    }
+
+    #[test]
+    fn writes_why_as_cornercase_spells_it() {
+        assert_eq!(serde_json::to_value(Stays::NotShown).expect("JSON"), json!("not-shown"));
     }
 }
 
@@ -113,6 +167,22 @@ mod argv {
     #[case::an_equals_sign("a=b.png", "--name=a=b.png")]
     fn keeps_the_name_glued_to_its_option(#[case] name: &str, #[case] option: &str) {
         assert_eq!(args(12, name), words(&["paste-file", "--pane", "12", option, "--json", "-"]));
+    }
+}
+
+mod undoing {
+    use super::*;
+
+    #[test]
+    fn takes_back_a_path_from_one_pane_as_json() {
+        let expected = words(&["paste-file", "--undo", "--pane", "12", "--json", "--", PATH]);
+        assert_eq!(undo_args(12, PATH), expected);
+    }
+
+    #[test]
+    fn keeps_a_path_that_looks_like_an_option_after_the_separator() {
+        let expected = words(&["paste-file", "--undo", "--pane", "12", "--json", "--", "-shot.png"]);
+        assert_eq!(undo_args(12, "-shot.png"), expected);
     }
 }
 

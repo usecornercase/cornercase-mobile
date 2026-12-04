@@ -1,7 +1,7 @@
 use std::fs;
 use std::io;
 
-use cornercase_core::cli::paste_file::{self, Pasted, Picked};
+use cornercase_core::cli::paste_file::{self, Pasted, Picked, Unpasted};
 use cornercase_core::error::Error;
 use cornercase_core::transport::Stdin;
 use serde::Serialize;
@@ -45,6 +45,12 @@ pub(crate) async fn paste_attached(state: State<'_, AppState>, pane: u64, id: u6
     paste_image(&state, pane, id).await
 }
 
+#[tauri::command(async)]
+#[specta::specta]
+pub(crate) async fn unpaste(state: State<'_, AppState>, pane: u64, path: String) -> Result<Unpasted, CommandError> {
+    take_back(&state, pane, &path).await
+}
+
 #[tauri::command]
 #[specta::specta]
 #[expect(clippy::needless_pass_by_value, reason = "tauri hands a command its arguments by value")]
@@ -70,6 +76,11 @@ pub(crate) async fn paste_image(state: &AppState, pane: u64, id: u64) -> Result<
     let image = state.attached().get(pane, id).ok_or_else(CommandError::attached_gone)?;
     let output = asked(state, paste_file::args(pane, &image.name), Some(Stdin::Bytes(image.bytes))).await?;
     state.attached().discard(&[id]);
+    json(&output)
+}
+
+pub(crate) async fn take_back(state: &AppState, pane: u64, path: &str) -> Result<Unpasted, CommandError> {
+    let output = asked(state, paste_file::undo_args(pane, path), None).await?;
     json(&output)
 }
 

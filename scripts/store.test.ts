@@ -321,7 +321,7 @@ describe('the review notes and recording', () => {
   const video = readFileSync(join(store, 'review/demo.mp4'))
 
   it('explain the demo path with the words of the app', () => {
-    for (const phrase of ['0.14.7', 'Try a demo', 'DEMO', 'Leave demo']) expect(notes).toContain(phrase)
+    for (const phrase of ['0.14.10', 'Try a demo', 'DEMO', 'Leave demo']) expect(notes).toContain(phrase)
   })
 
   it('do not quote the old demo wording', () => {

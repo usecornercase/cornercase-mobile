@@ -277,7 +277,7 @@ describe('App wiring', () => {
     )
     expect(source).not.toContain('LocalHistory')
     expect(source).toContain(
-      'const images: Images = { attach: commands.attach, paste: commands.pasteAttached, discard: commands.discard }',
+      'const images: Images = { attach: commands.attach, paste: commands.pasteAttached, unpaste: commands.unpaste, discard: commands.discard, }',
     )
     expect(source).toContain(
       'const asker: Asker = { open: commands.questionOpen, close: commands.questionClose, listen: (heard) => events.questionChanged.listen((event) => heard(event.payload)), }',

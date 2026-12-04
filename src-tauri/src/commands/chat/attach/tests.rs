@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 
-use cornercase_core::cli::paste_file::{self, Kind, MAX_IMAGE_BYTES, Pasted, Picked};
+use cornercase_core::cli::paste_file::{self, Kind, MAX_IMAGE_BYTES, Pasted, Picked, Stays, Unpasted};
 use cornercase_core::error::Error;
 use cornercase_core::test_util::TempDir;
 use cornercase_core::transport::fake::FakeTransport;
@@ -14,19 +14,30 @@ use futures_util::{SinkExt, StreamExt};
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::{AttachedImage, attach_image, paste_image};
+use super::{AttachedImage, attach_image, paste_image, take_back};
 use crate::commands::chat::press_key;
 use crate::commands::chat::tests::json_of;
 use crate::commands::error::CommandError;
 use crate::state::AppState;
 use crate::state::attached::{Attached as Stored, MAX_PER_PANE};
-use crate::test_util::{Ipc, Studio, connected_with, requests, written};
+use crate::test_util::{Ipc, Studio, connected_with, queueing, requests, written};
 
 const PASTE: &[&str] = &["paste-file", "--pane", "543", "--name=IMG_0042.jpg", "--json", "-"];
 const PASTED: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../crates/core/tests/fixtures/control/paste-file/0.13.19/pasted.json"
+    "/../crates/core/tests/fixtures/control/paste-file/0.14.10/pasted.json"
 ));
+const UNDONE: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../crates/core/tests/fixtures/control/paste-file/0.14.10/undone.json"
+));
+const KEPT: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../crates/core/tests/fixtures/control/paste-file/0.14.10/kept.json"
+));
+const PASTED_PATH: &str = "/Users/me/.local/state/cornercase/pasted/2026-12-04T10-12-03Z/IMG_0042.jpg";
+const UNDO: &[&str] = &["paste-file", "--undo", "--pane", "543", "--json", "--", PASTED_PATH];
+const TYPED: &str = "the person typed in pane 543 after the paste";
 const PHOTO: &[u8] = &[0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10];
 const THUMBNAIL: &[u8] = &[0xff, 0xd8, 0xff, 0xdb];
 const OLD_CLI: &str = "error: unrecognized subcommand 'paste-file'";
@@ -210,6 +221,7 @@ mod pasting_an_attached_image {
     async fn feeds_the_stored_bytes_to_paste_file_and_forgets_them() {
         let pasting = pasting(answering(Out::Stdout(PASTED.to_owned()), 0)).await;
         let pasted: Pasted = serde_json::from_str(PASTED).expect("the fixture parses");
+        assert_eq!(pasted.paste, 7);
         assert_eq!(pasting.answer, Ok(pasted));
         assert_eq!(pasting.fed, [vec![Stdin::Bytes(PHOTO.to_vec())]]);
         assert!(!pasting.kept);
@@ -265,6 +277,65 @@ mod pasting_an_attached_image {
         let answer = paste_image(&ipc.state(), pane, id).await;
         assert_eq!(answer, Err(CommandError::attached_gone()));
         assert_eq!(heard.try_iter().count(), 0);
+    }
+}
+
+mod taking_back_a_paste {
+    use super::*;
+
+    async fn taking_back(answer: Option<Value>) -> (Result<Unpasted, Value>, Vec<Value>) {
+        let (ipc, lines) = queueing(answer).await;
+        let taken = take_back(&ipc.state(), 543, PASTED_PATH).await.map_err(|error| json_of(&error));
+        (taken, written(&lines))
+    }
+
+    fn printed(text: &str) -> Value {
+        json!({ "status": 0, "text": text })
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn asks_paste_file_undo_for_the_path_without_stdin() {
+        let (_, written) = taking_back(Some(printed(UNDONE))).await;
+        assert_eq!(written, [json!({ "args": UNDO })]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn answers_that_cornercase_removed_it() {
+        let (taken, _) = taking_back(Some(printed(UNDONE))).await;
+        let expected = Unpasted { pane: 543, path: PASTED_PATH.to_owned(), removed: true, why: None };
+        assert_eq!(taken, Ok(expected));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn answers_why_cornercase_kept_it() {
+        let (taken, _) = taking_back(Some(printed(KEPT))).await;
+        let expected = Unpasted { pane: 543, path: PASTED_PATH.to_owned(), removed: false, why: Some(Stays::NotLast) };
+        assert_eq!(taken, Ok(expected));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn fails_with_the_reason_cornercase_gave() {
+        let refusal = json!({ "status": 1, "error": format!("Error: {TYPED}\n") });
+        let (taken, _) = taking_back(Some(refusal)).await;
+        assert_eq!(taken, Err(json!({ "code": "failed", "message": TYPED })));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn may_have_taken_it_back_when_the_answer_is_lost() {
+        let (taken, written) = taking_back(None).await;
+        assert_eq!(written.len(), 1);
+        assert_eq!(taken, Err(json_of(&CommandError::maybe_sent())));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn goes_through_the_queue_behind_a_key_pressed_before() {
+        let (ipc, lines) = queueing(Some(printed(UNDONE))).await;
+        let state = ipc.state();
+        let (pressed, taken) = tokio::join!(press_key(&state, 543, &["enter"]), take_back(&state, 543, PASTED_PATH));
+        assert_eq!(pressed, Ok(()));
+        assert!(taken.is_ok(), "{taken:?}");
+        let keys = json!({ "args": ["keys", "--pane", "543", "enter"] });
+        assert_eq!(written(&lines), [keys, json!({ "args": UNDO })]);
     }
 }
 

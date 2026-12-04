@@ -33,6 +33,7 @@ pub(crate) struct World {
     pub(super) seen: HashSet<(u64, String)>,
     pub(super) told: watch::Sender<u64>,
     issued: u64,
+    pastes: u64,
     entered: SystemTime,
     started: Instant,
 }
@@ -72,6 +73,7 @@ impl Default for World {
             diffs,
             seen: HashSet::new(),
             issued,
+            pastes: 0,
             entered,
             started: Instant::now(),
         }
@@ -106,5 +108,10 @@ impl World {
     pub(super) fn issue(&mut self) -> u64 {
         self.issued += 1;
         self.issued
+    }
+
+    pub(super) fn pasted(&mut self) -> u64 {
+        self.pastes += 1;
+        self.pastes
     }
 }

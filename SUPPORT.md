@@ -16,7 +16,7 @@ To ask a question, report a problem or suggest something, open a [new issue](../
 
 ## What the app needs
 
-- **cornercase 0.14.7 or later** on the machine, with Settings › Remote › Phone app turned on.
+- **cornercase 0.14.10 or later** on the machine, with Settings › Remote › Phone app turned on.
 - A phone on the same network as the machine, or both on your Tailscale network.
 - iOS 15 or later on an iPhone, or Android 7.0 or later.
 

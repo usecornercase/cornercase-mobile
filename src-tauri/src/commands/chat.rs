@@ -20,8 +20,13 @@ pub(crate) async fn messages(state: State<'_, AppState>, pane: u64, asked: Page)
 
 #[tauri::command(async)]
 #[specta::specta]
-pub(crate) async fn send(state: State<'_, AppState>, pane: u64, text: String, force: bool) -> Result<(), CommandError> {
-    send_message(&state, pane, text, force).await
+pub(crate) async fn send(
+    state: State<'_, AppState>,
+    pane: u64,
+    text: String,
+    after_paste: Vec<u64>,
+) -> Result<(), CommandError> {
+    send_message(&state, pane, text, &after_paste).await
 }
 
 #[tauri::command(async)]
@@ -46,12 +51,16 @@ pub(crate) async fn read_messages(state: &AppState, pane: u64, asked: Page) -> R
     transport::json(transport.as_ref(), messages::args(pane, asked)).await.map_err(|error| CommandError::reason(&error))
 }
 
-pub(crate) async fn send_message(state: &AppState, pane: u64, text: String, force: bool) -> Result<(), CommandError> {
-    match (force, text.is_empty()) {
-        (false, _) => ask(state, send::args(pane), Some(Stdin::Text(text))).await,
-        (true, false) => ask(state, send::forced_args(pane), Some(Stdin::Text(text))).await,
-        (true, true) => press_key(state, pane, &[ENTER]).await,
+pub(crate) async fn send_message(
+    state: &AppState,
+    pane: u64,
+    text: String,
+    after_paste: &[u64],
+) -> Result<(), CommandError> {
+    if text.is_empty() && !after_paste.is_empty() {
+        return press_key(state, pane, &[ENTER]).await;
     }
+    ask(state, send::args(pane, after_paste), Some(Stdin::Text(text))).await
 }
 
 pub(crate) async fn press_key(state: &AppState, pane: u64, names: &[&str]) -> Result<(), CommandError> {

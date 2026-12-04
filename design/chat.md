@@ -59,8 +59,8 @@ Topics, in `design/chat/`:
 ## Left out
 
 - Tool calls and thinking, which `read --messages` does not give. Caching pages across visits. Searching the conversation, deleting it by hand, exporting it or syncing it between devices. `Retry` and `Edit` on an earlier send. Links that open, images inside a message.
-- `--force` (sending over a dialog or a poll), except for a send that pasted images or follows one whose images stayed on the machine (Attaching an image), and `held --send-now` / `--wait-turn`.
-- The camera, videos, files that are not images, several images in one gesture, pasting from the iPhone's clipboard, sharing from other apps, and taking back the path of an image already pasted on the machine, which a failed send can leave (Attaching an image › When a paste fails, Upstream gaps).
+- `--force` (sending over a dialog or a poll), which no send carries since #116 (a send after its images names their pastes with `--after-paste`, Attaching an image), and `held --send-now` / `--wait-turn`.
+- The camera, videos, files that are not images, several images in one gesture, pasting from the iPhone's clipboard, sharing from other apps, and taking back a pasted image that is not the last one or that something followed, which upstream's undo cannot do (Attaching an image › The `×` of an image on the machine, Upstream gaps).
 - Keys other than the row's: other combinations (`shift+tab`, `ctrl+o`, `ctrl+r`), function keys, `Backspace` and `Space`, a `Ctrl` that sticks and the keyboard over the terminal, which belong to typing in a terminal (021). Marking a key as sent before its answer. The line of no news opening the keys (Keys › Behind an icon).
 - Notifications, and reading several panes at once (`read` with several `--pane`).
 - In the question: typing the free text of `Type something.` (its button picks it, but `send` takes no text while the agent waits), a cursor in the block (Claude Code hides its own), zooming the block, and a fixture of Codex's approvals (not installed when the captures were made).

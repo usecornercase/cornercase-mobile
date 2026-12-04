@@ -23,7 +23,7 @@ const TIDY: &str = "Tidy up the importer";
 
 async fn sent(store: &Store, pane: u64) {
     let queue = store.queue().expect("the demo has a queue");
-    let outcome = queue.ask(send::args(pane), Some(Stdin::Text(TIDY.to_owned()))).await;
+    let outcome = queue.ask(send::args(pane, &[]), Some(Stdin::Text(TIDY.to_owned()))).await;
     assert!(matches!(outcome, Ok(Outcome::Done(_))), "{outcome:?}");
 }
 

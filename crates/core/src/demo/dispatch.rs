@@ -66,7 +66,7 @@ pub(super) async fn run(
     match kind(&argv) {
         Kind::Requests => queue::requests(world, stdin, out).await,
         Kind::Input => queue::input(stdin, out).await,
-        Kind::Pasted => queue::pasted(&argv, stdin).await.sent(&mut out).await,
+        Kind::Pasted => queue::pasted(world, &argv, stdin).await.sent(&mut out).await,
         Kind::Followed(followed) => follow::run(world, followed, out).await,
         Kind::Answered => answered(world, &argv, None).sent(&mut out).await,
     }
@@ -77,7 +77,7 @@ fn kind(argv: &[String]) -> Kind {
     match argv.first().map(String::as_str) {
         Some("requests") if follows => Kind::Requests,
         Some("input") if follows && json => Kind::Input,
-        Some("paste-file") if json => Kind::Pasted,
+        Some("paste-file") if json && !flagged(argv, "--undo") => Kind::Pasted,
         Some("status") if follows && json => Kind::Followed(Followed::Status { app: flagged(argv, "--app") }),
         Some("events") if json => Kind::Followed(Followed::Events),
         Some("view") => viewed(argv),
@@ -109,6 +109,9 @@ fn answer(world: &mut World, argv: &[String], stdin: Option<&str>) -> Answer {
             Answer::printed(String::new())
         }
         (Some("mark"), Some(_)) => Answer::printed(String::new()),
+        (Some("paste-file"), Some(pane)) if flagged(argv, "--undo") && flagged(argv, "--json") => {
+            queue::pasted_back(argv, pane)
+        }
         (Some("view-set"), _) => terminal::claimed(world, argv),
         (Some("account"), _) => start::accounts(argv),
         (Some("start"), _) => start::answer(world, argv),

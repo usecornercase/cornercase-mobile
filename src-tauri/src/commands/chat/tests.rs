@@ -13,7 +13,8 @@ const PAGE: &str = include_str!(concat!(
 ));
 const NO_PANE: &str = "Error: there is no pane 543; `cornercase status` lists them";
 const SEND: [&str; 7] = ["send", "--pane", "543", "--enter", "--timeout", "30", "-"];
-const FORCED: [&str; 8] = ["send", "--pane", "543", "--force", "--enter", "--timeout", "30", "-"];
+const AFTER: [&str; 11] =
+    ["send", "--pane", "543", "--after-paste", "7", "--after-paste", "8", "--enter", "--timeout", "30", "-"];
 
 mod reading_the_conversation {
     use super::*;
@@ -62,9 +63,9 @@ mod reading_the_conversation {
     }
 }
 
-async fn sending(answer: Option<Value>, text: &str, force: bool) -> (Result<(), Value>, Vec<Value>) {
+async fn sending(answer: Option<Value>, text: &str, after_paste: &[u64]) -> (Result<(), Value>, Vec<Value>) {
     let (ipc, lines) = queueing(answer).await;
-    let sent = send_message(&ipc.state(), 543, text.to_owned(), force).await.map_err(|error| json_of(&error));
+    let sent = send_message(&ipc.state(), 543, text.to_owned(), after_paste).await.map_err(|error| json_of(&error));
     (sent, written(&lines))
 }
 
@@ -99,23 +100,30 @@ mod sending_a_message {
     #[case::on_several_lines("first line\nsecond line")]
     #[tokio::test(start_paused = true)]
     async fn writes_the_text_on_stdin_and_never_in_the_args(#[case] text: &str) {
-        let (sent, written) = sending(Some(json!({ "status": 0, "text": "" })), text, false).await;
+        let (sent, written) = sending(Some(json!({ "status": 0, "text": "" })), text, &[]).await;
         assert_eq!(sent, Ok(()));
         assert_eq!(written, [json!({ "args": SEND, "stdin": text })]);
     }
 
     #[tokio::test(start_paused = true)]
-    async fn forces_it_past_a_held_draft_when_asked() {
-        let (sent, written) = sending(Some(json!({ "status": 0, "text": "" })), "what is in it?", true).await;
+    async fn names_the_pastes_it_follows() {
+        let (sent, written) = sending(Some(json!({ "status": 0, "text": "" })), "what is in it?", &[7, 8]).await;
         assert_eq!(sent, Ok(()));
-        assert_eq!(written, [json!({ "args": FORCED, "stdin": "what is in it?" })]);
+        assert_eq!(written, [json!({ "args": AFTER, "stdin": "what is in it?" })]);
     }
 
     #[tokio::test(start_paused = true)]
-    async fn presses_enter_when_forced_with_nothing_to_add() {
-        let (sent, written) = sending(Some(json!({ "status": 0, "text": "" })), "", true).await;
+    async fn presses_enter_after_its_pastes_with_nothing_to_add() {
+        let (sent, written) = sending(Some(json!({ "status": 0, "text": "" })), "", &[7]).await;
         assert_eq!(sent, Ok(()));
         assert_eq!(written, [json!({ "args": ["keys", "--pane", "543", "enter"] })]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn sends_an_empty_text_that_follows_no_paste() {
+        let (sent, written) = sending(Some(json!({ "status": 0, "text": "" })), "", &[]).await;
+        assert_eq!(sent, Ok(()));
+        assert_eq!(written, [json!({ "args": SEND, "stdin": "" })]);
     }
 
     #[rstest]
@@ -124,13 +132,13 @@ mod sending_a_message {
     #[tokio::test(start_paused = true)]
     async fn fails_with_the_reason_cornercase_gave(#[case] reason: &str) {
         let refusal = json!({ "status": 1, "error": format!("Error: {reason}\n") });
-        let (sent, _) = sending(Some(refusal), "fix the failing test", false).await;
+        let (sent, _) = sending(Some(refusal), "fix the failing test", &[]).await;
         assert_eq!(sent, Err(json!({ "code": "failed", "message": reason })));
     }
 
     #[tokio::test(start_paused = true)]
     async fn may_have_sent_it_when_the_answer_is_lost() {
-        let (sent, written) = sending(None, "fix the failing test", false).await;
+        let (sent, written) = sending(None, "fix the failing test", &[]).await;
         assert_eq!(written.len(), 1);
         assert_eq!(sent, Err(json_of(&CommandError::maybe_sent())));
     }
@@ -243,9 +251,10 @@ mod without_a_connection {
     }
 
     #[rstest]
-    #[case::sending("send", json!({ "pane": 543, "text": "hello", "force": false }))]
+    #[case::sending("send", json!({ "pane": 543, "text": "hello", "afterPaste": [] }))]
     #[case::attaching("attach", json!({ "pane": 543 }))]
     #[case::pasting_an_attached_image("paste_attached", json!({ "pane": 543, "id": 1 }))]
+    #[case::taking_a_paste_back("unpaste", json!({ "pane": 543, "path": "/tmp/shot.png" }))]
     #[case::pressing_keys("keys", json!({ "pane": 543, "keys": ["right", "enter"] }))]
     #[case::marking_it_seen("mark_seen", json!({ "pane": 543 }))]
     fn says_it_is_not_connected_rather_than_queueing(#[case] command: &str, #[case] args: Value) {

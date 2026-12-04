@@ -4,18 +4,18 @@
 
   let { chips, onremove }: { chips: Chip[]; onremove: (id: number) => void } = $props()
 
-  const named = (chip: Chip) => `${chip.name}, ${chip.size}${chip.pasted ? ', on the machine' : ''}`
+  const named = (chip: Chip) => `${chip.name}, ${chip.size}${chip.pasted !== null ? ', on the machine' : ''}`
 </script>
 
 <ul class="thumbnails" aria-label="Attached images">
   {#each chips as chip (chip.id)}
-    <li class="thumbnail" class:pasted={chip.pasted}>
+    <li class="thumbnail" class:pasted={chip.pasted !== null}>
       {#if chip.thumbnail === null}
         <span class="picture" role="img" aria-label={named(chip)}></span>
       {:else}
         <img class="picture" src={chip.thumbnail} alt={named(chip)} />
       {/if}
-      {#if chip.pasted}
+      {#if chip.pasted !== null}
         <span class="mark" aria-hidden="true">Pasted</span>
       {/if}
       <button

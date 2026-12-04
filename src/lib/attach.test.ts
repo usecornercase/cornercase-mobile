@@ -4,10 +4,16 @@ import {
   formatBytes,
   MAX_ATTACHED,
   nameOf,
+  reasonOf,
+  staysOnTheMachine,
+  stillOnTheMachine,
+  toldOf,
   type AttachImage,
   type Discard,
   type Images,
   type PasteAttached,
+  type TakenBack,
+  type Unpaste,
 } from './attach.svelte'
 import type { CommandError } from './bindings'
 
@@ -33,11 +39,20 @@ const numbered = (): AttachImage => {
   return () => Promise.resolve({ status: 'ok', data: image(++last) })
 }
 
-const pasted: PasteAttached = (pane) => Promise.resolve({ status: 'ok', data: { pane, path: PATH, bytes: 48213 } })
+const pasted: PasteAttached = (pane, id) =>
+  Promise.resolve({ status: 'ok', data: { pane, path: PATH, bytes: 48213, paste: id + 100 } })
+
+const unpasted: Unpaste = (pane, path) => Promise.resolve({ status: 'ok', data: { pane, path, removed: true, why: null } })
 
 const discarded: Discard = () => Promise.resolve()
 
-const images = (changes: Partial<Images> = {}): Images => ({ attach: stored, paste: pasted, discard: discarded, ...changes })
+const images = (changes: Partial<Images> = {}): Images => ({
+  attach: stored,
+  paste: pasted,
+  unpaste: unpasted,
+  discard: discarded,
+  ...changes,
+})
 
 const refused = (message: string, code: CommandError['code'] = 'failed'): Answer => ({
   status: 'error',
@@ -87,7 +102,7 @@ describe('Attachments, attaching', () => {
     const attachments = new Attachments(PANE, images({ attach }))
     expect(await attachments.attach()).toBeNull()
     expect(attach.mock.calls).toEqual([[PANE]])
-    expect(attachments.chips).toEqual([{ id: 1, name: 'IMG_0042.jpg', size: '47 KiB', thumbnail: THUMBNAIL, pasted: false }])
+    expect(attachments.chips).toEqual([{ id: 1, name: 'IMG_0042.jpg', size: '47 KiB', thumbnail: THUMBNAIL, pasted: null }])
   })
 
   it('keeps every image attached, in order', async () => {
@@ -168,7 +183,7 @@ describe('Attachments, pasting', () => {
     const attachments = await holding(2, { paste })
     expect(await attachments.paste(attachments.chips[1])).toBeNull()
     expect(paste.mock.calls).toEqual([[PANE, 2]])
-    expect(attachments.chips.map((chip) => chip.pasted)).toEqual([false, true])
+    expect(attachments.chips.map((chip) => chip.pasted)).toEqual([null, { paste: 102, path: PATH }])
   })
 
   it.each<[string, PasteAttached, string]>([
@@ -177,7 +192,7 @@ describe('Attachments, pasting', () => {
   ])('gives the reason of a paste %s, and leaves the image unpasted', async (_, paste, reason) => {
     const attachments = await holding(1, { paste })
     expect(await attachments.paste(attachments.chips[0])).toBe(reason)
-    expect(attachments.chips[0].pasted).toBe(false)
+    expect(attachments.chips[0].pasted).toBeNull()
   })
 })
 
@@ -203,6 +218,93 @@ describe('Attachments, removing', () => {
     expect(await attachments.remove(1)).toBeNull()
     expect(discard).not.toHaveBeenCalled()
     expect(attachments.chips.map((chip) => chip.id)).toEqual([2])
+  })
+})
+
+describe('Attachments, taking a paste back', () => {
+  const placed = { paste: 101, path: PATH }
+
+  it('asks to take back the path cornercase pasted, and drops the chip it removed', async () => {
+    const unpaste = vi.fn(unpasted)
+    const attachments = await holding(2, { unpaste })
+    expect(await attachments.takeBack(1, placed)).toEqual({ kind: 'removed' })
+    expect(unpaste.mock.calls).toEqual([[PANE, PATH]])
+    expect(attachments.chips.map((chip) => chip.id)).toEqual([2])
+  })
+
+  it('keeps the chip of a paste cornercase kept, with why', async () => {
+    const unpaste: Unpaste = (pane, path) =>
+      Promise.resolve({ status: 'ok', data: { pane, path, removed: false, why: 'not-last' } })
+    const attachments = await holding(2, { unpaste })
+    expect(await attachments.takeBack(1, placed)).toEqual({ kind: 'kept', why: 'not-last' })
+    expect(attachments.chips.map((chip) => chip.id)).toEqual([1, 2])
+  })
+
+  it.each<[string, Unpaste, string]>([
+    ['refused', () => Promise.resolve({ status: 'error', error: { code: 'failed', message: 'pane 543 is busy' } }), 'pane 543 is busy'],
+    ['rejected', () => Promise.reject(new Error('IPC is gone')), 'IPC is gone'],
+  ])('gives the reason of an undo %s, and keeps the chip', async (_, unpaste, reason) => {
+    const attachments = await holding(1, { unpaste })
+    expect(await attachments.takeBack(1, placed)).toEqual({ kind: 'failed', reason })
+    expect(attachments.chips.map((chip) => chip.id)).toEqual([1])
+  })
+
+  it('drops a chip without asking anything', async () => {
+    const discard = vi.fn(discarded)
+    const attachments = await holding(2, { discard })
+    attachments.drop(1)
+    expect(attachments.chips.map((chip) => chip.id)).toEqual([2])
+    expect(discard).not.toHaveBeenCalled()
+  })
+})
+
+describe('reasonOf', () => {
+  it.each([
+    ['unknown', 'cornercase no longer knows this paste'],
+    ['not-draft', 'it was sent, cleared or left for over a minute'],
+    ['typed', 'something was typed, sent or pressed after it'],
+    ['not-last', 'remove the images pasted after it first'],
+    ['not-alone', 'codex shows several pasted images, and cornercase can take one back only when it is alone'],
+    ['not-shown', 'codex has not shown it yet; try again in a moment'],
+    ['other', 'cornercase did not say why'],
+    [null, 'cornercase did not say why'],
+  ] as const)('says why a paste stays when cornercase says %s', (why, reason) => {
+    expect(reasonOf(why, 'codex')).toBe(reason)
+  })
+})
+
+describe('toldOf', () => {
+  it('tells nothing of a paste taken back', () => {
+    expect(toldOf({ kind: 'removed' }, 'codex')).toBeNull()
+  })
+
+  it('tells the reason an undo failed as an error', () => {
+    expect(toldOf({ kind: 'failed', reason: 'pane 543 is busy' }, 'codex')).toEqual({
+      level: 'error',
+      message: 'pane 543 is busy',
+    })
+  })
+
+  it.each(['not-last', 'not-shown'] as const)('tells a paste kept as %s is still there, for now', (why) => {
+    expect(toldOf({ kind: 'kept', why }, 'codex')).toEqual({ level: 'info', message: stillOnTheMachine('codex', why) })
+    expect(stillOnTheMachine('codex', 'not-last')).toBe(
+      "The image is still in codex's input: remove the images pasted after it first",
+    )
+  })
+
+  it.each<TakenBack>([
+    { kind: 'kept', why: 'unknown' },
+    { kind: 'kept', why: 'not-draft' },
+    { kind: 'kept', why: 'typed' },
+    { kind: 'kept', why: 'not-alone' },
+    { kind: 'kept', why: 'other' },
+    { kind: 'kept', why: null },
+  ])('tells a paste kept for good stays on the machine (%o)', (taken) => {
+    const why = taken.kind === 'kept' ? taken.why : null
+    expect(toldOf(taken, 'codex')).toEqual({ level: 'info', message: staysOnTheMachine('codex', why) })
+    expect(staysOnTheMachine('codex', 'typed')).toBe(
+      "The image stays in codex's input on the machine: something was typed, sent or pressed after it",
+    )
   })
 })
 
