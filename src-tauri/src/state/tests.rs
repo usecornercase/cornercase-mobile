@@ -407,12 +407,42 @@ mod an_active_store {
     }
 
     fn held() -> Held {
+        held_fitting().0
+    }
+
+    fn held_fitting() -> (Held, watch::Receiver<bool>) {
         let Running { mut active, .. } = running(1, idle);
         let (changes, terminal, question) = (Arc::new(()), Arc::new(()), Arc::new(()));
+        let (fitting, fit) = watch::channel(false);
         active.follow(2, task(&changes));
-        active.show(3, task(&terminal));
+        active.show(3, fitting, task(&terminal));
         active.ask(3, 5, task(&question));
-        Held { active, changes, terminal, question }
+        (Held { active, changes, terminal, question }, fit)
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn turns_the_fit_of_the_terminal_of_its_tab() {
+        let (Held { active, .. }, mut fit) = held_fitting();
+        active.fit(3, true);
+        assert_eq!((fit.has_changed().ok(), *fit.borrow_and_update()), (Some(true), true));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn leaves_the_fit_alone_for_another_tab() {
+        let (Held { active, .. }, fit) = held_fitting();
+        active.fit(4, true);
+        assert_eq!((fit.has_changed().ok(), *fit.borrow()), (Some(false), false));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn lets_go_of_the_fit_with_the_terminal_it_hides() {
+        let (Held { mut active, .. }, fit) = held_fitting();
+        active.hide(4);
+        assert_eq!(fit.has_changed().ok(), Some(false));
+        active.hide(3);
+        active.fit(3, true);
+        assert!(fit.has_changed().is_err());
+        assert!(!*fit.borrow());
     }
 
     #[tokio::test(start_paused = true)]

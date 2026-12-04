@@ -22,7 +22,7 @@ export class Fit {
   }
 
   ask(opening: Asked, size: Size_Deserialize) {
-    if (this.#on && !this.#visible) {
+    if (!this.#visible) {
       opening.pause()
     } else {
       opening.open(size, this.#on)

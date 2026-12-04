@@ -1,6 +1,8 @@
 use cornercase_core::cli::surface::{Modes, MouseMode, Style};
 use cornercase_core::error::Error;
 use cornercase_core::terminal::grid::{Line, Run};
+use cornercase_core::transport::Exit;
+use cornercase_core::transport::fake::FakeTransport;
 use rstest::rstest;
 use serde_json::{Value, json};
 use tokio::sync::mpsc::UnboundedSender;
@@ -11,11 +13,12 @@ use crate::commands::error::ErrorCode;
 use crate::commands::machines::remove;
 use crate::test_util::{BOOT, Ipc, Recorder, Streams, Studio, connected_to, launcher, serving, settle, spawned};
 
-const SURFACE: [&str; 8] = ["surface", "--tab", "3", "--cols", "80", "--rows", "24", "--patches"];
+const UNCLAIMED: [&str; 8] = ["view", "--tab", "3", "--cols", "80", "--rows", "24", "--no-claim"];
 const CLAIM: [&str; 7] = ["view", "--tab", "3", "--cols", "80", "--rows", "24"];
 const VIEWED: [&str; 4] = ["surface", "--view", "41", "--patches"];
-const TAB: Terminal = Terminal { tab: 3, pane: None, size: Size { cols: 80, rows: 24 }, fit: false };
-const FITTED: Terminal = Terminal { fit: true, ..TAB };
+const CLAIMED: [&str; 4] = ["view-set", "--view", "41", "--claim"];
+const LET_GO: [&str; 4] = ["view-set", "--view", "41", "--no-claim"];
+const TAB: Terminal = Terminal { tab: 3, pane: None, size: Size { cols: 80, rows: 24 } };
 
 fn line(text: &str) -> Line {
     let width = u16::try_from(text.len()).expect("a short text");
@@ -64,10 +67,10 @@ fn drawn() -> String {
     json!({ "boot": BOOT, "surface": 1, "revision": 1, "tab": 3, "panes": [pane] }).to_string()
 }
 
-fn granted() -> String {
+fn granted(claims: bool) -> String {
     let mut line: Value = serde_json::from_str(&with_tabs(&[3])).expect("a session");
     line["view"] = json!({ "id": 41, "projection": 1, "active": true, "cols": 80, "rows": 24,
-        "shown": { "tab": 3 }, "controls": true });
+        "shown": { "tab": 3 }, "controls": claims, "claims": claims });
     line.to_string()
 }
 
@@ -78,26 +81,46 @@ fn drawn_for_the_view() -> String {
     frame.to_string()
 }
 
+fn watching(fake: FakeTransport, surfaces: &Streams, views: &Streams) -> FakeTransport {
+    let fake = views.on(views.on(fake, &CLAIM, &[&granted(true)]), &UNCLAIMED, &[&granted(false)]);
+    surfaces.on(fake, &VIEWED, &[&drawn_for_the_view()])
+}
+
+fn claiming(fake: FakeTransport, claims: &UnboundedSender<String>) -> FakeTransport {
+    [CLAIMED, LET_GO].iter().fold(fake, |fake, argv| {
+        let claims = claims.clone();
+        fake.script(argv, move |_, _| {
+            claims.send(argv.join(" ")).expect("the test reads the claims");
+            async { Ok(Exit { code: 0, stderr: String::new() }) }
+        })
+    })
+}
+
 struct Opened {
     studio: Studio,
     surfaces: Streams,
     views: Streams,
+    claims: UnboundedReceiver<String>,
     recorder: Recorder,
 }
 
 impl Opened {
     async fn with_tabs(tabs: &[u64]) -> Self {
-        Self::showing(tabs, TAB).await
+        Self::showing(tabs, false).await
     }
 
-    async fn showing(tabs: &[u64], terminal: Terminal) -> Self {
+    async fn showing(tabs: &[u64], fit: bool) -> Self {
         let (surfaces, views) = (Streams::default(), Streams::default());
-        let fake = surfaces.on(serving(&[with_tabs(tabs)]), &SURFACE, &[&drawn()]);
-        let studio = connected_to(views.on(views.on(fake, &CLAIM, &[&granted()]), &VIEWED, &[&drawn_for_the_view()]));
+        let (sent, claims) = mpsc::unbounded_channel();
+        let studio = connected_to(claiming(watching(serving(&[with_tabs(tabs)]), &surfaces, &views), &sent));
         let recorder = Recorder::default();
-        open(&studio.state, recorder.clone(), spawned, terminal).expect("the terminal opens");
+        open(&studio.state, recorder.clone(), spawned, TAB, fit).expect("the terminal opens");
         settle().await;
-        Self { studio, surfaces, views, recorder }
+        Self { studio, surfaces, views, claims, recorder }
+    }
+
+    fn claims(&mut self) -> Vec<String> {
+        std::iter::from_fn(|| self.claims.try_recv().ok()).collect()
     }
 
     fn running(&self) -> (usize, usize) {
@@ -205,18 +228,18 @@ mod opening {
     #[tokio::test(start_paused = true)]
     async fn needs_a_connected_machine() {
         let studio = Studio::new();
-        let refused = open(&studio.state, Recorder::default(), spawned, TAB).expect_err("no machine");
+        let refused = open(&studio.state, Recorder::default(), spawned, TAB, false).expect_err("no machine");
         assert_eq!(refused.code, ErrorCode::NotConnected);
     }
 
     #[tokio::test(start_paused = true)]
-    async fn shows_the_surface_of_the_tab() {
+    async fn shows_the_surface_of_a_view_that_claims_nothing() {
         let opened = Opened::with_tabs(&[3]).await;
         let shown = opened.recorder.terminals();
         let states: Vec<_> = shown.iter().map(|it| (it.machine, it.pane, it.replaced, it.closed)).collect();
         assert_eq!(states, [(opened.studio.id.0, Some(1), true, false)]);
         assert_eq!(texts(&shown[0]), owned(&[(0, "a"), (1, "b")]));
-        assert_eq!(opened.surfaces.running(), 1);
+        assert_eq!(opened.running(), (1, 1));
     }
 
     #[tokio::test(start_paused = true)]
@@ -230,25 +253,54 @@ mod opening {
     #[tokio::test(start_paused = true)]
     async fn again_stops_the_surface_it_showed_before() {
         let opened = Opened::with_tabs(&[3]).await;
-        open(&opened.studio.state, Recorder::default(), spawned, TAB).expect("the terminal opens again");
+        open(&opened.studio.state, Recorder::default(), spawned, TAB, false).expect("the terminal opens again");
         settle().await;
-        assert_eq!(opened.surfaces.running(), 1);
+        assert_eq!(opened.running(), (1, 1));
     }
 
     #[tokio::test(start_paused = true)]
     async fn fitted_claims_the_tab_with_a_view_and_shows_its_surface() {
-        let opened = Opened::showing(&[3], FITTED).await;
-        assert_eq!(opened.running(), (2, 0));
+        let opened = Opened::showing(&[3], true).await;
+        assert_eq!(opened.running(), (1, 1));
         let shown: Vec<_> = opened.recorder.terminals().iter().map(|it| (it.pane, it.unfitted)).collect();
         assert_eq!(shown, [(Some(1), false)]);
     }
+}
+
+mod fitting {
+    use super::*;
+
+    #[rstest]
+    #[case::on(false, true, CLAIMED)]
+    #[case::off(true, false, LET_GO)]
+    #[tokio::test(start_paused = true)]
+    async fn sets_the_claim_of_the_view_it_shows_and_opens_nothing_else(
+        #[case] opened_with: bool,
+        #[case] fit: bool,
+        #[case] sent: [&str; 4],
+    ) {
+        let mut opened = Opened::showing(&[3], opened_with).await;
+        refit(&opened.studio.state, 3, fit);
+        settle().await;
+        assert_eq!(opened.claims(), [sent.join(" ")]);
+        assert_eq!(opened.running(), (1, 1));
+    }
 
     #[tokio::test(start_paused = true)]
-    async fn again_without_the_fit_lets_the_view_go_and_shows_the_tab_as_it_is() {
-        let opened = Opened::showing(&[3], FITTED).await;
-        open(&opened.studio.state, Recorder::default(), spawned, TAB).expect("the terminal opens again");
+    async fn leaves_the_terminal_of_another_tab_alone() {
+        let mut opened = Opened::with_tabs(&[3]).await;
+        refit(&opened.studio.state, 4, true);
         settle().await;
-        assert_eq!(opened.running(), (0, 1));
+        assert_eq!(opened.claims(), Vec::<String>::new());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn reaches_no_terminal_once_it_closed() {
+        let mut opened = Opened::with_tabs(&[3]).await;
+        close(&opened.studio.state, 3);
+        refit(&opened.studio.state, 3, true);
+        settle().await;
+        assert_eq!((opened.claims(), opened.running()), (Vec::<String>::new(), (0, 0)));
     }
 }
 
@@ -306,14 +358,29 @@ mod over_ipc {
         assert_eq!(ipc.invoke("terminal_close", json!({ "tab": 3 })), Ok(Value::Null));
     }
 
+    #[test]
+    fn fits_nothing_without_a_terminal() {
+        let ipc = Ipc::new(Studio::new().reloaded());
+        assert_eq!(ipc.invoke("terminal_fit", json!({ "tab": 3, "fit": true })), Ok(Value::Null));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn turns_the_fit_of_the_terminal_it_shows() {
+        let Opened { studio, mut claims, .. } = Opened::with_tabs(&[3]).await;
+        let ipc = Ipc::new(studio.state);
+        assert_eq!(ipc.invoke("terminal_fit", json!({ "tab": 3, "fit": true })), Ok(Value::Null));
+        settle().await;
+        assert_eq!(claims.try_recv().ok(), Some(CLAIMED.join(" ")));
+    }
+
     #[tokio::test(start_paused = true)]
     async fn cuts_the_surface_it_showed_when_closing() {
         let studio = Studio::new();
         let state = studio.reloaded();
-        let surfaces = Streams::default();
-        let (launcher, _) = launcher(surfaces.on(serving(&[with_tabs(&[3])]), &SURFACE, &[&drawn()]));
+        let (surfaces, views) = (Streams::default(), Streams::default());
+        let (launcher, _) = launcher(watching(serving(&[with_tabs(&[3])]), &surfaces, &views));
         start(&state, Recorder::default(), &launcher, studio.id).expect("connected");
-        open(&state, Recorder::default(), spawned, TAB).expect("the terminal opens");
+        open(&state, Recorder::default(), spawned, TAB, false).expect("the terminal opens");
         settle().await;
         assert_eq!(surfaces.running(), 1);
         let ipc = Ipc::new(state);

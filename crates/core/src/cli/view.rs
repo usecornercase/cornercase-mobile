@@ -3,6 +3,7 @@ use serde::Deserialize;
 use crate::cli::status::Snapshot;
 use crate::cli::surface::{Size, on_tab};
 
+#[expect(clippy::struct_excessive_bools, reason = "mirrors the flags of cornercase's view line")]
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct ViewInfo {
@@ -14,6 +15,7 @@ pub struct ViewInfo {
     pub shown: Shown,
     pub controls: bool,
     pub visible: bool,
+    pub claims: bool,
 }
 
 impl Default for ViewInfo {
@@ -27,6 +29,7 @@ impl Default for ViewInfo {
             shown: Shown::default(),
             controls: false,
             visible: true,
+            claims: true,
         }
     }
 }
@@ -48,10 +51,18 @@ pub struct ViewLine {
     pub view: ViewInfo,
 }
 
-pub(crate) fn argv(tab: u64, size: Size) -> Vec<String> {
+pub(crate) fn argv(tab: u64, size: Size, claims: bool) -> Vec<String> {
     let mut argv = vec!["view".to_owned()];
     argv.extend(on_tab(tab, size));
+    if !claims {
+        argv.push("--no-claim".to_owned());
+    }
     argv
+}
+
+pub(crate) fn claim_args(view: u64, claims: bool) -> Vec<String> {
+    let claim = if claims { "--claim" } else { "--no-claim" };
+    ["view-set", "--view", &view.to_string(), claim].map(str::to_owned).into()
 }
 
 #[cfg(test)]

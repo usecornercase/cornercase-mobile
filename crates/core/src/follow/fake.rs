@@ -10,7 +10,7 @@ use tokio::time::{self, Instant};
 
 use super::End;
 use crate::cli::contract::fixtures::REAL;
-use crate::cli::status::fixtures::WATCH;
+use crate::cli::status::fixtures::{VIEW, WATCH};
 use crate::error::Error;
 use crate::machines::pick::PickConfig;
 use crate::machines::route::{Address, Route, Token};
@@ -57,6 +57,27 @@ pub(crate) fn session(boot: &str, revision: u64, with_projects: bool) -> Said {
         session["projects"] = Value::Array(Vec::new());
     }
     Said::Line(session.to_string())
+}
+
+pub(crate) const UNCLAIMED: [&str; 8] = ["view", "--tab", "3", "--cols", "80", "--rows", "24", "--no-claim"];
+pub(crate) const ON_THE_VIEW: [&str; 4] = ["surface", "--view", "41", "--patches"];
+
+pub(crate) fn viewed(tab: u64, claims: bool, controls: bool) -> Said {
+    let mut line: Value = serde_json::from_str(VIEW).expect("the view fixture");
+    line["view"]["shown"]["tab"] = tab.into();
+    (line["view"]["claims"], line["view"]["controls"]) = (claims.into(), controls.into());
+    Said::Line(line.to_string())
+}
+
+pub(crate) fn unclaimed() -> Said {
+    viewed(3, false, false)
+}
+
+pub(crate) fn of_the_view(json: &str, tab: u64, edit: impl FnOnce(&mut Value)) -> Said {
+    let mut frame: Value = serde_json::from_str(json).expect("a surface fixture");
+    (frame["view"], frame["tab"], frame["projection"]) = (41.into(), tab.into(), 3.into());
+    edit(&mut frame);
+    Said::Line(frame.to_string())
 }
 
 pub(crate) fn connected() -> Vec<Vec<Said>> {

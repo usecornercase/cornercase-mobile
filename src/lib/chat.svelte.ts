@@ -27,7 +27,7 @@ export type SendText = typeof commands.send
 
 export type PressKey = (pane: number, keys: KeyName[]) => ReturnType<typeof commands.keys>
 
-export type MarkReviewed = typeof commands.markReviewed
+export type MarkSeen = typeof commands.markSeen
 
 export type Clock = { after: (ms: number, then: () => void) => () => void; now: () => number }
 
@@ -132,7 +132,7 @@ export class Chat {
   readonly #questions: Questions
   #sendText: SendText
   #pressKey: PressKey
-  #markReviewed: MarkReviewed
+  #markSeen: MarkSeen
   #haptics: HapticsApi
   #clock: Clock
   #history: History
@@ -159,7 +159,7 @@ export class Chat {
     history: History,
     sendText: SendText,
     pressKey: PressKey,
-    markReviewed: MarkReviewed,
+    markSeen: MarkSeen,
     images: Images,
     haptics: HapticsApi,
     clock: Clock,
@@ -170,7 +170,7 @@ export class Chat {
     this.#history = history
     this.#sendText = sendText
     this.#pressKey = pressKey
-    this.#markReviewed = markReviewed
+    this.#markSeen = markSeen
     this.attachments = new Attachments(pane, images)
     this.#questions = new Questions(machine, pane, asker)
     this.#haptics = haptics
@@ -383,7 +383,7 @@ export class Chat {
         this.#marked === undefined || (this.#marked !== null && row.since !== null && row.since !== this.#marked)
       this.#marked = row.since ?? this.#marked ?? null
       if (again) {
-        void deliver(() => this.#markReviewed(this.pane))
+        void deliver(() => this.#markSeen(this.pane))
       }
     }
   }

@@ -94,7 +94,8 @@ describe('the terminal screen', () => {
 
   it('leaves the order of opening and closing to an Opening that waits for it to listen', () => {
     expect(source).toContain('const close = () => commands.terminalClose(row.tab)')
-    expect(source).toContain('new Opening(unlisten, { open, close, failed: onfailed })')
+    expect(source).toContain('const refit = (on: boolean) => commands.terminalFit(row.tab, on)')
+    expect(source).toContain('new Opening(unlisten, { open, fit: refit, close, failed: onfailed })')
     expect(source).toContain('if (wanted !== null && opening !== null) { fit.ask(opening, wanted) }')
     expect(source).toContain('opening?.leave()')
   })
@@ -157,7 +158,8 @@ describe('a keyboard opening and closing', () => {
     const keyboard = new Keyboard(screen)
     keyboard.watch()
     const open = vi.fn(() => Promise.resolve<Sent>({ status: 'ok' }))
-    const opening = new Opening(Promise.resolve(), { open, close: () => Promise.resolve(), failed: () => {} })
+    const done = () => Promise.resolve()
+    const opening = new Opening(Promise.resolve(), { open, fit: done, close: done, failed: () => {} })
     const fitted = whileClosed(keyboard, (size: Size_Deserialize) => opening.open(size, false))
     fitted({ cols: 40, rows: 50 })
     resize(FULL - 340)
@@ -189,8 +191,9 @@ describe('fitting the pane to the phone', () => {
   const fitting = () => {
     const open = vi.fn(() => Promise.resolve<Sent>({ status: 'ok' }))
     const close = vi.fn(() => Promise.resolve())
-    const opening = new Opening(Promise.resolve(), { open, close, failed: () => {} })
-    return { open, close, opening, fit: new Fit() }
+    const refit = vi.fn<(on: boolean) => Promise<void>>(() => Promise.resolve())
+    const opening = new Opening(Promise.resolve(), { open, fit: refit, close, failed: () => {} })
+    return { open, refit, close, opening, fit: new Fit() }
   }
 
   it('shows a toggle at the end of the bar, on and named for what it does', () => {
@@ -232,8 +235,8 @@ describe('fitting the pane to the phone', () => {
     expect(source).toContain('const fit = new Fit()')
   })
 
-  it('opens the pane as it is once the toggle is pressed, and fitted again on the next press', async () => {
-    const { open, opening, fit } = fitting()
+  it('lets go of the fit once the toggle is pressed and fits again on the next press, on the pane it opened', async () => {
+    const { open, refit, opening, fit } = fitting()
     fit.ask(opening, SIZE)
     await settled()
     fit.toggle()
@@ -242,11 +245,8 @@ describe('fitting the pane to the phone', () => {
     fit.toggle()
     fit.ask(opening, SIZE)
     await settled()
-    expect(open.mock.calls).toEqual([
-      [SIZE, true],
-      [SIZE, false],
-      [SIZE, true],
-    ])
+    expect(open.mock.calls).toEqual([[SIZE, true]])
+    expect(refit.mock.calls).toEqual([[false], [true]])
   })
 
   it('opens a new screen fitted even when the last one was turned off', async () => {
@@ -282,6 +282,25 @@ describe('fitting the pane to the phone', () => {
     ])
     expect(source).toContain('const unwatchPage = fit.watch(document)')
     expect(source).toContain('unwatch() unwatchPage()')
+  })
+
+  it('lets the tab go while the app is in the background with the fit off too, and opens it as it is on its return', async () => {
+    const { open, close, opening, fit } = fitting()
+    fit.watch(page)
+    fit.toggle()
+    fit.ask(opening, SIZE)
+    await settled()
+    turn('hidden')
+    fit.ask(opening, SIZE)
+    await settled()
+    expect(close.mock.calls.length).toBe(1)
+    turn('visible')
+    fit.ask(opening, SIZE)
+    await settled()
+    expect(open.mock.calls).toEqual([
+      [SIZE, false],
+      [SIZE, false],
+    ])
   })
 })
 

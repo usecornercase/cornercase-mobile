@@ -74,15 +74,14 @@ const SESSION: u64 = 1;
 
 pub(super) struct Surface {
     tab: u64,
-    view: Option<u64>,
     size: Size,
     revision: u64,
     shown: Option<Vec<Value>>,
 }
 
 impl Surface {
-    pub(super) fn new(tab: u64, view: Option<u64>, size: Size) -> Self {
-        Self { tab, view, size, revision: 0, shown: None }
+    pub(super) fn new(view: u64, size: Size) -> Self {
+        Self { tab: view, size, revision: 0, shown: None }
     }
 
     pub(super) fn fresh(&mut self, world: &World) -> Result<Vec<String>, String> {
@@ -102,7 +101,7 @@ impl Surface {
             "revision": self.revision,
             "surface": self.tab,
             "tab": self.tab,
-            "view": self.view,
+            "view": self.tab,
             "cols": cols,
             "rows": rows,
             "layout": { "leaf": first },

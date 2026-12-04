@@ -10,10 +10,10 @@ use super::files::Tree;
 use super::messages::{ASSISTANT, Said};
 use super::question::Question;
 use super::surface::Row;
+use super::terminal::Viewed;
 use crate::board::places;
 use crate::cli::contract::served;
 use crate::cli::status::Snapshot;
-use crate::cli::surface::Size;
 
 const BOOT: &str = "demo";
 
@@ -27,7 +27,7 @@ pub(crate) struct World {
     pub(super) due: HashMap<u64, (Instant, &'static str)>,
     pub(super) questions: Vec<Question>,
     pub(super) printed: HashMap<u64, Vec<Row>>,
-    pub(super) views: HashMap<u64, Size>,
+    pub(super) views: HashMap<u64, Viewed>,
     pub(super) trees: Vec<Tree>,
     pub(super) diffs: Vec<Diffs>,
     pub(super) seen: HashSet<(u64, String)>,

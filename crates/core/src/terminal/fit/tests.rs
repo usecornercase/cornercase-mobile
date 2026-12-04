@@ -58,19 +58,29 @@ fn unsized_without_control(line: &mut Value) {
     without_control(line);
 }
 
-fn claim(fake: FakeTransport) -> Claim {
-    Claim::open(Arc::new(fake), 3, SIZE)
+fn unclaimed(line: &mut Value) {
+    line["view"]["claims"] = Value::Bool(false);
+    without_control(line);
 }
 
-fn printing(lines: &[String]) -> Claim {
+fn claiming_without_control(line: &mut Value) {
+    line["view"]["claims"] = Value::Bool(true);
+    without_control(line);
+}
+
+fn claim(fake: FakeTransport) -> Viewing {
+    Viewing::open(Arc::new(fake), 3, SIZE, true)
+}
+
+fn printing(lines: &[String]) -> Viewing {
     let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
     claim(FakeTransport::default().open(&ARGV, &lines))
 }
 
-async fn verdicts(mut claim: Claim, count: usize) -> Vec<Verdict> {
+async fn verdicts(mut viewing: Viewing, count: usize) -> Vec<Verdict> {
     let mut verdicts = Vec::new();
     for _ in 0..count {
-        verdicts.push(within(claim.next()).await);
+        verdicts.push(within(viewing.next()).await);
     }
     verdicts
 }
@@ -93,6 +103,8 @@ mod a_claim {
 
     #[rstest]
     #[case::the_view_lost_control(without_control, Verdict::TakenBack)]
+    #[case::the_claiming_view_lost_control(claiming_without_control, Verdict::TakenBack)]
+    #[case::the_view_claims_nothing(unclaimed, Verdict::Projection(3))]
     #[case::the_view_settled_on_another_tab(on_another_tab, Verdict::MovedAway)]
     #[case::the_view_shows_no_tab(on_no_tab, Verdict::MovedAway)]
     #[case::moved_away_without_control(on_another_tab_without_control, Verdict::MovedAway)]
@@ -109,6 +121,21 @@ mod a_claim {
     #[tokio::test(start_paused = true)]
     async fn is_not_granted_by_a_first_line_that_already_fails(#[case] edit: fn(&mut Value), #[case] verdict: Verdict) {
         assert_eq!(verdicts(printing(&[line(edit), line(unchanged)]), 2).await, [verdict, GRANTED]);
+    }
+}
+
+mod a_view_without_a_claim {
+    use super::*;
+
+    const UNCLAIMED: [&str; 8] = ["view", "--tab", "3", "--cols", "120", "--rows", "40", "--no-claim"];
+
+    #[tokio::test(start_paused = true)]
+    async fn is_launched_on_the_tab_at_its_size_without_a_claim() {
+        let lines = [line(unclaimed), line(unclaimed)];
+        let (transport, mut launched) = FakeTransport::default().open(&UNCLAIMED, &[&lines[0], &lines[1]]).launched();
+        let viewing = Viewing::open(transport, 3, SIZE, false);
+        assert_eq!(verdicts(viewing, 2).await, [GRANTED, Verdict::Projection(3)]);
+        assert_eq!(within(launched.recv()).await, Some(UNCLAIMED.join(" ")));
     }
 }
 
@@ -194,18 +221,25 @@ mod an_end {
     }
 }
 
-mod a_fit {
+mod a_watch {
     use std::iter;
 
-    use tokio::sync::{mpsc, oneshot};
+    use tokio::sync::mpsc;
     use tokio::task::JoinHandle;
 
     use super::*;
     use crate::cli::surface::fixtures::FRAME;
 
     const SURFACE: [&str; 4] = ["surface", "--view", "41", "--patches"];
+    const CLAIMED: [&str; 4] = ["view-set", "--view", "41", "--claim"];
 
-    type Painted = Result<(u64, Option<u64>), Error>;
+    #[derive(Debug, PartialEq, Eq)]
+    enum Seen {
+        Painted(u64, Option<u64>),
+        Warned(Error),
+        TakenBack,
+        Over(Over),
+    }
 
     fn frame(tab: u64, projection: u64) -> String {
         let mut frame: Value = serde_json::from_str(FRAME).expect("the frame fixture");
@@ -225,36 +259,47 @@ mod a_fit {
         })
     }
 
-    fn painting(painted: mpsc::UnboundedSender<Painted>) -> impl FnMut(&Grid, Result<Changes, Error>) {
-        move |grid, changes| {
-            let seen = changes.map(|_| (grid.tab, grid.projection));
-            painted.send(seen).expect("the test reads what was painted");
+    fn seen(watching: &Watching, heard: Heard) -> Seen {
+        match heard {
+            Heard::Changed(_) => {
+                watching.grid().map_or(Seen::Painted(0, None), |grid| Seen::Painted(grid.tab, grid.projection))
+            }
+            Heard::Warned(error) => Seen::Warned(error),
+            Heard::TakenBack => Seen::TakenBack,
+            Heard::Over(over) => Seen::Over(over),
+        }
+    }
+
+    async fn watch(mut watching: Watching, told: mpsc::UnboundedSender<Seen>) {
+        loop {
+            let heard = watching.next().await;
+            let over = matches!(heard, Heard::Over(_));
+            told.send(seen(&watching, heard)).expect("the test reads what was heard");
+            if over {
+                return;
+            }
         }
     }
 
     struct Host {
         launched: mpsc::UnboundedReceiver<String>,
         outputs: mpsc::UnboundedReceiver<OutSink>,
-        painted: mpsc::UnboundedReceiver<Painted>,
-        moved_on: oneshot::Sender<()>,
-        following: JoinHandle<Fitted>,
+        seen: mpsc::UnboundedReceiver<Seen>,
+        watching: JoinHandle<()>,
     }
 
     impl Host {
-        fn fitting() -> Self {
+        fn watching() -> Self {
             let (outputs, handed) = mpsc::unbounded_channel();
             let fake = handing(handing(FakeTransport::default(), &ARGV, &outputs), &SURFACE, &outputs);
             let (transport, launched) = fake.launched();
-            let (moved_on, moved) = oneshot::channel();
-            let moved = async move { moved.await.ok().unwrap_or_default() };
-            let (painted, seen) = mpsc::unbounded_channel();
-            let claim = Claim::open(transport.clone(), 3, SIZE);
-            let following = tokio::spawn(follow_fitted(claim, transport, idle_queue(), moved, painting(painted)));
-            Self { launched, outputs: handed, painted: seen, moved_on, following }
+            let (told, seen) = mpsc::unbounded_channel();
+            let watching = tokio::spawn(watch(Watching::open(transport, idle_queue(), 3, SIZE, true), told));
+            Self { launched, outputs: handed, seen, watching }
         }
 
         async fn granted() -> (Self, OutSink, OutSink) {
-            let mut host = Self::fitting();
+            let mut host = Self::watching();
             let mut view = host.output().await;
             say(&mut view, line(unchanged)).await;
             let surface = host.output().await;
@@ -265,12 +310,8 @@ mod a_fit {
             within(self.outputs.recv()).await.expect("a process was launched")
         }
 
-        async fn painted(&mut self) -> Option<Painted> {
-            within(self.painted.recv()).await
-        }
-
-        async fn fitted(&mut self) -> Fitted {
-            within(&mut self.following).await.expect("the fit ends")
+        async fn seen(&mut self) -> Option<Seen> {
+            within(self.seen.recv()).await
         }
 
         fn launched(&mut self) -> Vec<String> {
@@ -286,23 +327,22 @@ mod a_fit {
         out.send(Out::Stdout(line(unchanged))).await.is_err()
     }
 
-    async fn fitted(fake: FakeTransport, moved_on: impl Future<Output = ()>) -> (Fitted, Vec<String>) {
+    async fn heard(fake: FakeTransport) -> (Heard, Vec<String>) {
         let (transport, mut launched) = fake.launched();
-        let claim = Claim::open(transport.clone(), 3, SIZE);
-        let fitted = within(follow_fitted(claim, transport, idle_queue(), moved_on, |_, _| {})).await;
-        (fitted, iter::from_fn(|| launched.try_recv().ok()).collect())
+        let heard = within(Watching::open(transport, idle_queue(), 3, SIZE, true).next()).await;
+        (heard, iter::from_fn(|| launched.try_recv().ok()).collect())
     }
 
     #[tokio::test(start_paused = true)]
     async fn launches_the_surface_of_the_view_only_after_its_first_line() {
-        let mut host = Host::fitting();
+        let mut host = Host::watching();
         let mut view = host.output().await;
         assert_eq!(host.launched(), [ARGV.join(" ")]);
         say(&mut view, line(unchanged)).await;
         let mut surface = host.output().await;
         assert_eq!(host.launched(), [SURFACE.join(" ")]);
         say(&mut surface, frame(3, 3)).await;
-        assert_eq!(host.painted().await, Some(Ok((3, Some(3)))));
+        assert_eq!(host.seen().await, Some(Seen::Painted(3, Some(3))));
     }
 
     #[tokio::test(start_paused = true)]
@@ -310,11 +350,11 @@ mod a_fit {
         let (mut host, mut view, mut surface) = Host::granted().await;
         say(&mut surface, frame(3, 2)).await;
         say(&mut surface, frame(3, 3)).await;
-        assert_eq!(host.painted().await, Some(Ok((3, Some(3)))));
+        assert_eq!(host.seen().await, Some(Seen::Painted(3, Some(3))));
         say(&mut view, line(raised)).await;
         say(&mut surface, frame(3, 3)).await;
         say(&mut surface, frame(3, 4)).await;
-        assert_eq!(host.painted().await, Some(Ok((3, Some(4)))));
+        assert_eq!(host.seen().await, Some(Seen::Painted(3, Some(4))));
     }
 
     #[tokio::test(start_paused = true)]
@@ -322,7 +362,7 @@ mod a_fit {
         let (mut host, _view, mut surface) = Host::granted().await;
         say(&mut surface, frame(9, 3)).await;
         say(&mut surface, frame(3, 3)).await;
-        assert_eq!(host.painted().await, Some(Ok((3, Some(3)))));
+        assert_eq!(host.seen().await, Some(Seen::Painted(3, Some(3))));
     }
 
     #[tokio::test(start_paused = true)]
@@ -330,56 +370,95 @@ mod a_fit {
         let (mut host, _view, mut surface) = Host::granted().await;
         say(&mut surface, "{\"boot\":".to_owned()).await;
         say(&mut surface, frame(3, 3)).await;
-        let warned = Err(Error::Json("the JSON ends too early at line 1 column 8".to_owned()));
-        assert_eq!(host.painted().await, Some(warned));
-        assert_eq!(host.painted().await, Some(Ok((3, Some(3)))));
+        let warned = Seen::Warned(Error::Json("the JSON ends too early at line 1 column 8".to_owned()));
+        assert_eq!(host.seen().await, Some(warned));
+        assert_eq!(host.seen().await, Some(Seen::Painted(3, Some(3))));
     }
 
-    #[rstest]
-    #[case::taken_back(without_control, Fitted::TakenBack)]
-    #[case::moved_away(on_another_tab, Fitted::MovedAway)]
     #[tokio::test(start_paused = true)]
-    async fn lets_go_of_both_processes_when_a_line_ends_it(#[case] edit: fn(&mut Value), #[case] fitted: Fitted) {
+    async fn keeps_both_processes_when_the_machine_takes_the_tab_back() {
         let (mut host, mut view, mut surface) = Host::granted().await;
-        say(&mut view, line(edit)).await;
-        assert_eq!(host.fitted().await, fitted);
+        say(&mut view, line(without_control)).await;
+        assert_eq!(host.seen().await, Some(Seen::TakenBack));
+        say(&mut surface, frame(3, 3)).await;
+        assert_eq!(host.seen().await, Some(Seen::Painted(3, Some(3))));
+        assert_eq!(host.launched(), [ARGV.join(" "), SURFACE.join(" ")]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn lets_go_of_both_processes_when_the_view_moves_away() {
+        let (mut host, mut view, mut surface) = Host::granted().await;
+        say(&mut view, line(on_another_tab)).await;
+        assert_eq!(host.seen().await, Some(Seen::Over(Over::MovedAway)));
         assert!(released(&mut view).await && released(&mut surface).await);
     }
 
     #[tokio::test(start_paused = true)]
-    async fn lets_go_of_both_processes_when_the_store_moved_on() {
-        let (Host { moved_on, following, .. }, mut view, mut surface) = Host::granted().await;
-        moved_on.send(()).expect("the fit is still followed");
-        assert_eq!(within(following).await.expect("the fit ends"), Fitted::MovedOn);
+    async fn lets_go_of_both_processes_when_dropped() {
+        let (Host { watching, .. }, mut view, mut surface) = Host::granted().await;
+        watching.abort();
+        assert!(within(watching).await.is_err_and(|error| error.is_cancelled()));
         assert!(released(&mut view).await && released(&mut surface).await);
     }
 
     #[rstest]
-    #[case::taken_back(without_control, Fitted::TakenBack)]
-    #[case::moved_away(on_another_tab, Fitted::MovedAway)]
+    #[case::taken_back(without_control, Heard::TakenBack)]
+    #[case::moved_away(on_another_tab, Heard::Over(Over::MovedAway))]
     #[tokio::test(start_paused = true)]
-    async fn launches_no_surface_when_the_first_line_ends_it(#[case] edit: fn(&mut Value), #[case] fitted: Fitted) {
+    async fn launches_no_surface_when_the_first_line_is_no_grant(#[case] edit: fn(&mut Value), #[case] told: Heard) {
         let fake = FakeTransport::default().open(&ARGV, &[&line(edit)]);
-        assert_eq!(self::fitted(fake, future::pending()).await, (fitted, vec![ARGV.join(" ")]));
+        assert_eq!(heard(fake).await, (told, vec![ARGV.join(" ")]));
     }
 
     #[tokio::test(start_paused = true)]
     async fn launches_no_surface_when_the_view_is_refused() {
         let fake = FakeTransport::default().answer(&ARGV, &[], &[REFUSAL], 1);
-        let refused = Fitted::Refused(Error::Failed { code: 1, stderr: REFUSAL.to_owned() });
-        assert_eq!(fitted(fake, future::pending()).await, (refused, vec![ARGV.join(" ")]));
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn launches_no_surface_when_the_store_moved_on_before_the_first_line() {
-        let fake = FakeTransport::default().open(&ARGV, &[]);
-        assert_eq!(fitted(fake, future::ready(())).await, (Fitted::MovedOn, vec![ARGV.join(" ")]));
+        let refused = Heard::Over(Over::Refused(Error::Failed { code: 1, stderr: REFUSAL.to_owned() }));
+        assert_eq!(heard(fake).await, (refused, vec![ARGV.join(" ")]));
     }
 
     #[tokio::test(start_paused = true)]
     async fn ends_with_the_surface_of_the_view() {
         let fake = FakeTransport::default().open(&ARGV, &[&line(unchanged)]).answer(&SURFACE, &[], &[], 0);
         let launched = vec![ARGV.join(" "), SURFACE.join(" ")];
-        assert_eq!(fitted(fake, future::pending()).await, (Fitted::Ended(Ended::Exited), launched));
+        assert_eq!(heard(fake).await, (Heard::Over(Over::Ended(Ended::Exited)), launched));
+    }
+
+    async fn painted(fake: FakeTransport) -> (Watching, mpsc::UnboundedReceiver<String>) {
+        let fake = fake.open(&ARGV, &[&line(unchanged)]).open(&SURFACE, &[&frame(3, 3)]);
+        let (transport, launched) = fake.launched();
+        let mut watching = Watching::open(transport, idle_queue(), 3, SIZE, true);
+        assert!(matches!(within(watching.next()).await, Heard::Changed(_)));
+        (watching, launched)
+    }
+
+    #[rstest]
+    #[case::claimed(true, CLAIMED.to_vec())]
+    #[case::let_go(false, vec!["view-set", "--view", "41", "--no-claim"])]
+    #[tokio::test(start_paused = true)]
+    async fn sets_the_claim_of_its_view_on_a_command_of_its_own(#[case] claims: bool, #[case] argv: Vec<&str>) {
+        let (watching, mut launched) = painted(FakeTransport::default().answer(&argv, &[], &[], 0)).await;
+        assert_eq!(within(watching.claim(claims)).await, Some(Ok(())));
+        let set: Vec<String> =
+            iter::from_fn(|| launched.try_recv().ok()).filter(|argv| argv.starts_with("view-set")).collect();
+        assert_eq!(set, [argv.join(" ")]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn carries_what_cornercase_printed_when_the_claim_is_refused() {
+        let fake = FakeTransport::default().answer(&CLAIMED, &[], &[REFUSAL], 1);
+        let (watching, _launched) = painted(fake).await;
+        let refused = Error::Failed { code: 1, stderr: REFUSAL.to_owned() };
+        assert_eq!(within(watching.claim(true)).await, Some(Err(refused)));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn has_no_view_to_claim_before_its_first_line() {
+        let (transport, mut launched) =
+            FakeTransport::default().open(&ARGV, &[]).answer(&CLAIMED, &[], &[], 0).launched();
+        let watching = Watching::open(transport, idle_queue(), 3, SIZE, true);
+        assert_eq!(within(watching.claim(true)).await, None);
+        assert!(watching.grid().is_none());
+        assert!(iter::from_fn(|| launched.try_recv().ok()).all(|argv| !argv.starts_with("view-set")));
     }
 }

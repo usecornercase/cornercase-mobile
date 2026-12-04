@@ -3,9 +3,11 @@ use serde_json::{Map, Value, json};
 
 use super::*;
 use crate::cli::surface::fixtures::ASK_ONE;
-use crate::follow::fake::{BOOT, Host, Said, Watched, connected, exits, refused, session};
+use crate::follow::fake::{
+    BOOT, Host, ON_THE_VIEW, Said, UNCLAIMED, Watched, connected, exits, of_the_view, refused, session, unclaimed,
+    viewed,
+};
 
-const TAB: [&str; 8] = ["surface", "--tab", "3", "--cols", "80", "--rows", "24", "--patches"];
 const SIZE: Size = Size { cols: 80, rows: 24 };
 const RED: &str = "941: ❯ 1. Red (5)";
 const PENDING: [&str; 5] = ["read", "--pending", "--pane", "941", "--json"];
@@ -13,9 +15,7 @@ const WARM: &str = "A warm, bold colour associated with energy and passion.";
 const RECORDED: &str = "Warm and bold, the colour of the shop's sale banners.";
 
 fn on_screen(edit: impl FnOnce(&mut Value)) -> Said {
-    let mut frame: Value = serde_json::from_str(ASK_ONE).expect("the question fixture");
-    edit(&mut frame);
-    Said::Line(frame.to_string())
+    of_the_view(ASK_ONE, 3, edit)
 }
 
 fn asked() -> Said {
@@ -101,17 +101,21 @@ fn recorded() -> Vec<Said> {
     vec![Said::Line(record.to_string()), exits()]
 }
 
-fn reading(surfaces: Vec<Vec<Said>>) -> Host {
-    Host::of(&TAB, connected(), surfaces)
+fn reading_in(sessions: Vec<Vec<Said>>, views: Vec<Vec<Said>>, surfaces: Vec<Vec<Said>>) -> Host {
+    Host::of(&UNCLAIMED, sessions, views).also(&ON_THE_VIEW, surfaces)
 }
 
-mod the_surface {
+fn reading(surfaces: Vec<Vec<Said>>) -> Host {
+    reading_in(connected(), vec![vec![unclaimed()]], surfaces)
+}
+
+mod the_view {
     use super::*;
 
     #[tokio::test(start_paused = true)]
-    async fn is_only_read_at_the_size_asked_without_claiming_the_tab() {
+    async fn is_only_opened_at_the_size_asked_without_claiming_the_tab_then_its_surface() {
         let mut read = Read::after_a_minute(reading(vec![vec![asked()]])).await;
-        assert_eq!(read.launched(), [TAB.join(" ")]);
+        assert_eq!(read.launched(), [UNCLAIMED.join(" "), ON_THE_VIEW.join(" ")]);
     }
 
     #[tokio::test(start_paused = true)]
@@ -119,21 +123,30 @@ mod the_surface {
         let surfaces = vec![vec![asked(), Said::After(5), exits()], vec![asked()]];
         let mut read = Read::after_a_minute(reading(surfaces)).await;
         assert_eq!(read.seen(), [(0, RED.to_owned()), (6, RED.to_owned())]);
-        assert_eq!(read.launched().len(), 2);
+        assert_eq!(read.launched().len(), 4);
     }
 
     #[tokio::test(start_paused = true)]
     async fn says_the_tab_closed_and_stops_once_the_session_drops_it() {
         let sessions = vec![vec![session(BOOT, 7, true), Said::After(5), session(BOOT, 8, false)]];
         let surfaces = vec![vec![asked(), Said::After(5), exits()], vec![asked()]];
-        let mut read = Read::after_a_minute(Host::of(&TAB, sessions, surfaces)).await;
+        let mut read = Read::after_a_minute(reading_in(sessions, vec![vec![unclaimed()]], surfaces)).await;
+        assert_eq!(read.seen(), [(0, RED.to_owned()), (6, "closed".to_owned())]);
+        assert!(read.0.running.is_finished());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn ends_when_it_moves_away_and_says_the_tab_closed_once_the_session_drops_it() {
+        let sessions = vec![vec![session(BOOT, 7, true), Said::After(5), session(BOOT, 8, false)]];
+        let views = vec![vec![unclaimed(), Said::After(5), viewed(9, false, false)]];
+        let mut read = Read::after_a_minute(reading_in(sessions, views, vec![vec![asked()]])).await;
         assert_eq!(read.seen(), [(0, RED.to_owned()), (6, "closed".to_owned())]);
         assert!(read.0.running.is_finished());
     }
 
     #[tokio::test(start_paused = true)]
     async fn tells_once_that_it_keeps_failing() {
-        let mut read = Read::after_a_minute(reading(vec![vec![refused("no tab 3")]])).await;
+        let mut read = Read::after_a_minute(reading_in(connected(), vec![vec![refused("no tab 3")]], Vec::new())).await;
         assert_eq!(read.seen(), [(0, "failed".to_owned())]);
     }
 }

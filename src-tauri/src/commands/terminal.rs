@@ -10,6 +10,7 @@ use serde::Deserialize;
 use tauri::async_runtime::{self, JoinHandle};
 use tauri::{AppHandle, Runtime, State};
 use tokio::sync::mpsc::{self, UnboundedReceiver};
+use tokio::sync::watch;
 use tokio::time;
 
 use crate::commands::connection::Task;
@@ -38,7 +39,7 @@ pub(crate) fn terminal_open<R: Runtime>(
     pane: Option<u64>,
     shape: Shape,
 ) -> Result<(), CommandError> {
-    open(&state, app, async_runtime::spawn, Terminal { tab, pane, size: shape.size, fit: shape.fit })
+    open(&state, app, async_runtime::spawn, Terminal { tab, pane, size: shape.size }, shape.fit)
 }
 
 #[tauri::command]
@@ -48,16 +49,25 @@ pub(crate) fn terminal_close(state: State<'_, AppState>, tab: u64) {
     close(&state, tab);
 }
 
+#[tauri::command]
+#[specta::specta]
+#[expect(clippy::needless_pass_by_value, reason = "tauri hands a command its arguments by value")]
+pub(crate) fn terminal_fit(state: State<'_, AppState>, tab: u64, fit: bool) {
+    refit(&state, tab, fit);
+}
+
 pub(crate) fn open(
     state: &AppState,
     emit: impl Emit,
     spawn: fn(Task) -> JoinHandle<()>,
     terminal: Terminal,
+    fit: bool,
 ) -> Result<(), CommandError> {
     let mut active = state.active();
     let active = active.as_mut().ok_or_else(CommandError::not_connected)?;
-    let shown = show(active.machine(), terminal, active.store().clone(), emit);
-    active.show(terminal.tab, spawn(Box::pin(shown)));
+    let (fitting, fitted) = watch::channel(fit);
+    let shown = show(active.machine(), terminal, active.store().clone(), fitted, emit);
+    active.show(terminal.tab, fitting, spawn(Box::pin(shown)));
     Ok(())
 }
 
@@ -67,9 +77,15 @@ pub(crate) fn close(state: &AppState, tab: u64) {
     }
 }
 
-async fn show(machine: MachineId, terminal: Terminal, store: Store, emit: impl Emit) {
+pub(crate) fn refit(state: &AppState, tab: u64, fit: bool) {
+    if let Some(active) = state.active().as_ref() {
+        active.fit(tab, fit);
+    }
+}
+
+async fn show(machine: MachineId, terminal: Terminal, store: Store, fit: watch::Receiver<bool>, emit: impl Emit) {
     let (screens, heard) = mpsc::unbounded_channel();
-    let running = terminal.run(store, move |screen| {
+    let running = terminal.run(store, fit, move |screen| {
         screens.send(screen).ok();
     });
     tokio::join!(running, by_frame(Batch::new(machine, terminal.tab), heard, emit));

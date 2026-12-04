@@ -33,10 +33,10 @@ pub(crate) async fn keys(state: State<'_, AppState>, pane: u64, keys: Vec<String
 
 #[tauri::command(async)]
 #[specta::specta]
-pub(crate) async fn mark_reviewed(state: State<'_, AppState>, pane: u64) -> Result<(), CommandError> {
-    let marked = mark_pane_reviewed(&state, pane).await;
+pub(crate) async fn mark_seen(state: State<'_, AppState>, pane: u64) -> Result<(), CommandError> {
+    let marked = mark_pane_seen(&state, pane).await;
     if let Err(error) = &marked {
-        eprintln!("cornercase-mobile: mark --pane {pane} --reviewed failed: {}", error.message);
+        eprintln!("cornercase-mobile: mark --pane {pane} --seen failed: {}", error.message);
     }
     marked
 }
@@ -59,8 +59,8 @@ pub(crate) async fn press_key(state: &AppState, pane: u64, names: &[&str]) -> Re
     ask(state, args, None).await
 }
 
-pub(crate) async fn mark_pane_reviewed(state: &AppState, pane: u64) -> Result<(), CommandError> {
-    ask(state, mark::reviewed_args(pane), None).await
+pub(crate) async fn mark_pane_seen(state: &AppState, pane: u64) -> Result<(), CommandError> {
+    ask(state, mark::seen_args(pane), None).await
 }
 
 #[cfg(test)]

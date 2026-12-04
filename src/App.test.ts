@@ -273,7 +273,7 @@ describe('App wiring', () => {
     expect(source).toContain('const pane = $derived(opening?.pane ?? null)')
     expect(source).toContain('const owner = $derived(opening?.machine ?? null)')
     expect(source).toContain(
-      'const chat = $derived( pane === null ? null : new Chat( owner, pane, commands.messages, commands.send, commands.keys, commands.markReviewed, images, haptics, timers, asker, ), )',
+      'const chat = $derived( pane === null ? null : new Chat( owner, pane, commands.messages, commands.send, commands.keys, commands.markSeen, images, haptics, timers, asker, ), )',
     )
     expect(source).not.toContain('LocalHistory')
     expect(source).toContain(

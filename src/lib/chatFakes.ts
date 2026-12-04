@@ -11,7 +11,7 @@ import type {
 import {
   Chat,
   type Clock,
-  type MarkReviewed,
+  type MarkSeen,
   type Page,
   type PressKey,
   type SendText,
@@ -81,15 +81,15 @@ export const sentOk: SendText = () => Promise.resolve(ok(null))
 
 export const pressedOk: PressKey = () => Promise.resolve(ok(null))
 
-export const markedOk: MarkReviewed = () => Promise.resolve(ok(null))
+export const markedOk: MarkSeen = () => Promise.resolve(ok(null))
 
-export const fakeMarker = (answer: () => ReturnType<MarkReviewed> = () => markedOk(PANE)) => {
+export const fakeMarker = (answer: () => ReturnType<MarkSeen> = () => markedOk(PANE)) => {
   const marked: number[] = []
-  const markReviewed: MarkReviewed = (pane) => {
+  const markSeen: MarkSeen = (pane) => {
     marked.push(pane)
     return answer()
   }
-  return { markReviewed, marked }
+  return { markSeen, marked }
 }
 
 export const PASTED_PATH = '/Users/me/.local/state/cornercase/pasted/2026-11-09T19-40-12Z/IMG_0042.jpg'
@@ -173,7 +173,7 @@ export const fakeAsker = () => {
 export type Calls = {
   sendText?: SendText
   pressKey?: PressKey
-  markReviewed?: MarkReviewed
+  markSeen?: MarkSeen
   attachImage?: AttachImage
   pasteAttached?: PasteAttached
   discard?: Discard
@@ -194,13 +194,13 @@ export const fresh = (calls: Calls = {}) => {
     history = fakeHistory(),
     sendText = sentOk,
     pressKey = pressedOk,
-    markReviewed = markedOk,
+    markSeen = markedOk,
     haptics = still(),
     clock = fakeClock().clock,
     asker = fakeAsker().asker,
   } = calls
   const images = imagesOf(calls)
-  return new Chat(MACHINE, PANE, history, sendText, pressKey, markReviewed, images, haptics, clock, asker)
+  return new Chat(MACHINE, PANE, history, sendText, pressKey, markSeen, images, haptics, clock, asker)
 }
 
 export const seen = (calls: Calls = {}, status: string | null = 'done') => {

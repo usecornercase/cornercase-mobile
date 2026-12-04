@@ -8,6 +8,7 @@ use tokio::time::{self, Instant};
 use super::changes::Listed;
 use super::status::Told;
 use super::surface::Surface;
+use super::terminal::Viewed;
 use super::world::World;
 use crate::cli::changes::Mode;
 use crate::cli::surface::Size;
@@ -19,8 +20,7 @@ const ENDED: i32 = 1;
 pub(super) enum Followed {
     Status { app: bool },
     Events,
-    View { tab: u64, size: Size },
-    Surface { tab: u64, size: Size },
+    View { tab: u64, size: Size, claims: bool },
     Viewed { view: u64 },
     Changes { workspace: u64, mode: Mode },
 }
@@ -29,8 +29,7 @@ pub(super) async fn run(world: &Mutex<World>, followed: Followed, out: OutSink) 
     match followed {
         Followed::Status { app } => status(world, out, app).await,
         Followed::Events => events(world, out).await,
-        Followed::View { tab, size } => view(world, out, tab, size).await,
-        Followed::Surface { tab, size } => surface(world, out, tab, size).await,
+        Followed::View { tab, size, claims } => view(world, out, tab, Viewed { size, claims }).await,
         Followed::Viewed { view } => viewed(world, out, view).await,
         Followed::Changes { workspace, mode } => changes(world, out, Listed::new(workspace, mode)).await,
     }
@@ -40,9 +39,9 @@ async fn status(world: &Mutex<World>, out: OutSink, app: bool) -> Result<Exit, E
     revised(world, out, move |world| if app { world.app() } else { world.status() }).await
 }
 
-async fn view(world: &Mutex<World>, out: OutSink, tab: u64, size: Size) -> Result<Exit, Error> {
-    world.lock().unwrap_or_else(PoisonError::into_inner).views.insert(tab, size);
-    revised(world, out, move |world| world.view(tab, size)).await
+async fn view(world: &Mutex<World>, out: OutSink, tab: u64, viewed: Viewed) -> Result<Exit, Error> {
+    world.lock().unwrap_or_else(PoisonError::into_inner).views.insert(tab, viewed);
+    revised(world, out, move |world| world.view(tab, viewed.size)).await
 }
 
 async fn events(world: &Mutex<World>, out: OutSink) -> Result<Exit, Error> {
@@ -51,14 +50,10 @@ async fn events(world: &Mutex<World>, out: OutSink) -> Result<Exit, Error> {
     followed(world, out, move |world| Ok(world.events(&mut told))).await
 }
 
-async fn surface(world: &Mutex<World>, out: OutSink, tab: u64, size: Size) -> Result<Exit, Error> {
-    drawn(world, out, Surface::new(tab, None, size)).await
-}
-
 async fn viewed(world: &Mutex<World>, mut out: OutSink, view: u64) -> Result<Exit, Error> {
-    let size = world.lock().unwrap_or_else(PoisonError::into_inner).views.get(&view).copied();
+    let size = world.lock().unwrap_or_else(PoisonError::into_inner).views.get(&view).map(|viewed| viewed.size);
     match size {
-        Some(size) => drawn(world, out, Surface::new(view, Some(view), size)).await,
+        Some(size) => drawn(world, out, Surface::new(view, size)).await,
         None => ended(&mut out, format!("error: no view {view}")).await,
     }
 }

@@ -87,6 +87,8 @@ mod the_contract {
             lacking("pending-question", Kind::Feature),
             lacking("read-messages", Kind::Feature),
             lacking("last-message-events", Kind::Feature),
+            lacking("view-no-claim", Kind::Feature),
+            lacking("mark-seen", Kind::Feature),
         ];
         assert_eq!(settled(&store, driver).await, connections(Connection::Missing(expected)));
         assert_eq!(asked.all(), [format!("{LAN}: contract --json")]);
