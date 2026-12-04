@@ -74,7 +74,7 @@ screens, the wide terminal, a hardware keyboard and a pointer, the close confirm
   window, `aria-pressed`, `--soft` off and `--accent` on, the fit switch's styles). On, `splits` is false, the side
   goes and the terminal takes the window; it is remembered until the app restarts (`layout.full`). Fitting needs
   nothing new: hiding the side changes the terminal's box, and a new size opens a new view, as a rotation does
-  (`design/terminal/fit.md` › A change opens again). Rejected: always the whole window (the terminal would not be on
+  (`design/terminal/fit.md` › Only a new size opens again). Rejected: always the whole window (the terminal would not be on
   the right, as two panes promise), never (an 11-inch iPad in portrait would get about 65 columns).
 - **`Fit to this screen`**, not `Fit to this phone`: the same switch on a phone and a tablet; the `smartphone` icon
   stays.
