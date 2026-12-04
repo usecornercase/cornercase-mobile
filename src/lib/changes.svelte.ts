@@ -7,6 +7,7 @@ import type {
   Summary_Serialize as Summary,
   Toast,
 } from './bindings'
+import { watched } from './stale'
 import { deliver, messageOf } from './toasts'
 
 export type Calls = {
@@ -45,6 +46,7 @@ const unsettled = (marks: Record<string, Mark>) =>
 export class ChangesState {
   readonly machine: number
   readonly workspace: number
+  readonly boot: string
   mode = $state<Mode>('uncommitted')
   summary = $state.raw<Summary | null>(null)
   diff = $state.raw<OpenDiff | null>(null)
@@ -58,9 +60,10 @@ export class ChangesState {
   #generation = 0
   #readFor: string | null = null
 
-  constructor(machine: number, workspace: number, calls: Calls, tell: (toast: Toast) => void) {
+  constructor(machine: number, workspace: number, boot: string, calls: Calls, tell: (toast: Toast) => void) {
     this.machine = machine
     this.workspace = workspace
+    this.boot = boot
     this.#calls = calls
     this.#tell = tell
   }
@@ -125,8 +128,8 @@ export class ChangesState {
     const digest = viewed ? this.digestOf(path) : null
     const id = ++this.#nextMark
     this.#marks = { ...this.#marks, [path]: { viewed, id, settled: false } }
-    const file = { workspace: this.workspace, path, viewed, digest, mode: this.mode }
-    const failed = await deliver(() => this.#calls.mark(file))
+    const file = { workspace: this.workspace, boot: this.boot, path, viewed, digest, mode: this.mode }
+    const failed = await deliver(() => watched(this.#calls.mark(file), () => this.#restarted()))
     this.#settle(path, id, failed)
   }
 
@@ -176,6 +179,12 @@ export class ChangesState {
     return this.#calls.unfollow(this.workspace).catch((error: unknown) => this.#failed(messageOf(error)))
   }
 
+  #restarted() {
+    if (!this.gone) {
+      this.#close()
+    }
+  }
+
   #close() {
     this.gone = true
     this.closeDiff()
@@ -202,14 +211,15 @@ export class ChangesState {
   async #read(path: string) {
     const number = ++this.#generation
     this.#readFor = this.#row(path)?.digest ?? null
-    const reading = await readPatch(() => this.#calls.read(this.workspace, path, this.mode))
+    const read = () => this.#calls.read(this.workspace, this.boot, path, this.mode)
+    const reading = await readPatch(() => watched(read(), () => this.#restarted()))
     if (number === this.#generation && this.diff?.path === path) {
       this.diff = { path, reading }
     }
   }
 
   #settle(path: string, id: number, failed: string | null) {
-    if (failed !== null) {
+    if (failed !== null && !this.gone) {
       this.#failed(failed)
     }
     const mark = this.#marks[path]

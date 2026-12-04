@@ -11,6 +11,8 @@ import { ChangesState, CLOSED, goneMessage, type Calls } from './changes.svelte'
 
 const MACHINE = 1
 const WORKSPACE = 2
+const BOOT = 'b7'
+const STALE = 'the cornercase server restarted since the command was prepared'
 
 const file = (path: string, digest: string, more: Partial<ChangedFile> = {}): ChangedFile => ({
   path,
@@ -73,14 +75,14 @@ const settle = () => new Promise((resolve) => setTimeout(resolve))
 const fakes = (more: Partial<Calls> = {}) => ({
   follow: vi.fn<Calls['follow']>(more.follow ?? (() => done(null))),
   unfollow: vi.fn<Calls['unfollow']>(more.unfollow ?? (() => Promise.resolve())),
-  read: vi.fn<Calls['read']>(more.read ?? ((_, path) => done(patch(path, `patch of ${path}`)))),
+  read: vi.fn<Calls['read']>(more.read ?? ((_workspace, _boot, path) => done(patch(path, `patch of ${path}`)))),
   mark: vi.fn<Calls['mark']>(more.mark ?? (() => done(null))),
 })
 
 const following = async (more: Partial<Calls> = {}, files = [file('src/a.rs', 'a1'), file('src/b.rs', 'b1')]) => {
   const calls = fakes(more)
   const tell = vi.fn<(toast: Toast) => void>()
-  const changes = new ChangesState(MACHINE, WORKSPACE, calls, tell)
+  const changes = new ChangesState(MACHINE, WORKSPACE, BOOT, calls, tell)
   await changes.start()
   changes.see(told(summary(files)))
   return { changes, calls, tell }
@@ -142,7 +144,7 @@ describe('ChangesState, its list', () => {
 
   it('never follows once left, as when the screen goes before its listener is in place', async () => {
     const calls = fakes()
-    const changes = new ChangesState(MACHINE, WORKSPACE, calls, vi.fn())
+    const changes = new ChangesState(MACHINE, WORKSPACE, BOOT, calls, vi.fn())
     changes.stop()
     await changes.start()
     expect([calls.follow.mock.calls, calls.unfollow.mock.calls]).toEqual([[], [[WORKSPACE]]])
@@ -151,7 +153,7 @@ describe('ChangesState, its list', () => {
   it('unfollows again when a follow answers after the screen left', async () => {
     const followed = later<Followed>()
     const calls = fakes({ follow: () => followed.promise })
-    const changes = new ChangesState(MACHINE, WORKSPACE, calls, vi.fn())
+    const changes = new ChangesState(MACHINE, WORKSPACE, BOOT, calls, vi.fn())
     const starting = changes.start()
     await settle()
     changes.stop()
@@ -199,6 +201,15 @@ describe('ChangesState, its list', () => {
     expect([changes.gone, changes.diff, changes.files.length]).toEqual([true, null, 2])
     expect([tell.mock.calls, calls.mark.mock.calls]).toEqual([[[{ level: 'info', message: CLOSED }]], []])
   })
+
+  it('goes gone with one toast of its own when a mark is refused for a stale boot', async () => {
+    const { changes, tell } = await following({ mark: () => refusal(STALE, 'stale_boot') })
+    await changes.open('src/a.rs')
+    await changes.mark('src/a.rs', true)
+    await changes.mark('src/b.rs', true)
+    expect([changes.gone, changes.diff]).toEqual([true, null])
+    expect(tell.mock.calls).toEqual([[{ level: 'info', message: CLOSED }]])
+  })
 })
 
 describe('ChangesState, its viewed marks', () => {
@@ -218,7 +229,7 @@ describe('ChangesState, its viewed marks', () => {
     await changes.open('src/a.rs')
     await changes.mark('src/a.rs', true)
     await changes.mark('src/a.rs', false)
-    const sent = { workspace: WORKSPACE, mode: 'uncommitted' }
+    const sent = { workspace: WORKSPACE, boot: BOOT, mode: 'uncommitted' }
     expect(calls.mark.mock.calls).toEqual([
       [{ ...sent, path: 'src/b.rs', viewed: true, digest: 'b1' }],
       [{ ...sent, path: 'src/a.rs', viewed: true, digest: 'patch of src/a.rs' }],
@@ -278,7 +289,7 @@ describe('ChangesState, its open diff', () => {
     expect(changes.diff).toEqual({ path: 'src/a.rs', reading: { kind: 'loading' } })
     await opening
     expect(changes.diff).toEqual({ path: 'src/a.rs', reading: { kind: 'patch', patch: patch('src/a.rs', 'patch of src/a.rs') } })
-    expect(calls.read.mock.calls).toEqual([[WORKSPACE, 'src/a.rs', 'uncommitted']])
+    expect(calls.read.mock.calls).toEqual([[WORKSPACE, BOOT, 'src/a.rs', 'uncommitted']])
   })
 
   it.each<[string, Calls['read'], string]>([
@@ -288,6 +299,13 @@ describe('ChangesState, its open diff', () => {
     const { changes } = await following({ read })
     await changes.open('src/a.rs')
     expect(changes.diff?.reading).toEqual({ kind: 'failed', reason })
+  })
+
+  it('closes the diff and goes gone, as when the stream says closed, when a read is refused for a stale boot', async () => {
+    const { changes, tell } = await following({ read: () => refusal(STALE, 'stale_boot') })
+    await changes.open('src/a.rs')
+    expect([changes.gone, changes.diff]).toEqual([true, null])
+    expect(tell.mock.calls).toEqual([[{ level: 'info', message: CLOSED }]])
   })
 
   it('drops the late answer of an earlier read', async () => {
@@ -317,7 +335,7 @@ describe('ChangesState, its open diff', () => {
     changes.see(told(summary([file('src/a.rs', 'a1'), file('src/b.rs', 'b2')])))
     changes.see(told(summary([file('src/a.rs', 'a2'), file('src/b.rs', 'b2')])))
     await settle()
-    expect(calls.read.mock.calls.map(([, path]) => path)).toEqual(['src/a.rs', 'src/a.rs'])
+    expect(calls.read.mock.calls.map(([, , path]) => path)).toEqual(['src/a.rs', 'src/a.rs'])
   })
 
   it('warns and closes when its file is no longer changed, dropping the read on its way', async () => {

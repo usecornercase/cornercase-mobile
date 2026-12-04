@@ -50,10 +50,11 @@ impl FileShown {
 pub(crate) async fn files_list(
     state: State<'_, AppState>,
     workspace: u64,
+    boot: String,
     paths: Vec<String>,
 ) -> Result<Listing, CommandError> {
     let transport = connected(&state)?;
-    let argv = files::list_args(workspace, &paths);
+    let argv = files::list_args(workspace, &boot, &paths);
     partial_json(transport.as_ref(), argv).await.map_err(|error| CommandError::reason(&error))
 }
 
@@ -62,10 +63,11 @@ pub(crate) async fn files_list(
 pub(crate) async fn files_read(
     state: State<'_, AppState>,
     workspace: u64,
+    boot: String,
     path: String,
 ) -> Result<FileShown, CommandError> {
     let transport = connected(&state)?;
-    let argv = files::read_args(workspace, &path);
+    let argv = files::read_args(workspace, &boot, &path);
     let read = partial_json(transport.as_ref(), argv).await.map_err(|error| unread(&error))?;
     Ok(FileShown::of(read))
 }
@@ -75,9 +77,10 @@ pub(crate) async fn files_read(
 pub(crate) async fn files_search(
     state: State<'_, AppState>,
     workspace: u64,
+    boot: String,
     query: String,
 ) -> Result<Searched, CommandError> {
-    search(&state, async_runtime::spawn, workspace, &query).await
+    search(&state, async_runtime::spawn, workspace, &boot, &query).await
 }
 
 #[tauri::command]
@@ -91,9 +94,10 @@ async fn search(
     state: &AppState,
     spawn: fn(Task) -> JoinHandle<()>,
     workspace: u64,
+    boot: &str,
     query: &str,
 ) -> Result<Searched, CommandError> {
-    let searching = started(state, spawn, workspace, files::search_args(workspace, query))?;
+    let searching = started(state, spawn, workspace, files::search_args(workspace, boot, query))?;
     match searching.await {
         Ok(found) => found.map(|found| Searched::Found { found }).map_err(|error| CommandError::reason(&error)),
         Err(_) => Ok(Searched::Cancelled),

@@ -208,13 +208,16 @@ mod the_arguments {
 
     #[test]
     fn list_the_root_as_a_dot() {
-        assert_eq!(list_args(3, &[""]), ["files", "list", "--workspace", "3", "--json", "--", "."]);
+        assert_eq!(
+            list_args(3, "b1", &[""]),
+            ["files", "list", "--workspace", "3", "--boot", "b1", "--json", "--", "."]
+        );
     }
 
     #[test]
     fn list_several_folders_in_one_call() {
-        let argv = list_args(3, &["", "src", "src/cli"]);
-        assert_eq!(argv[6..], [".", "./src", "./src/cli"]);
+        let argv = list_args(3, "b1", &["", "src", "src/cli"]);
+        assert_eq!(argv[8..], [".", "./src", "./src/cli"]);
     }
 
     #[rstest]
@@ -223,12 +226,15 @@ mod the_arguments {
     #[case::a_folder_named_like_the_home("~", "./~")]
     #[case::a_name_with_spaces("my notes.txt", "./my notes.txt")]
     fn read_a_file_as_a_path_inside_the_workspace(#[case] path: &str, #[case] expected: &str) {
-        assert_eq!(read_args(7, path), ["files", "read", "--workspace", "7", "--json", "--", expected]);
+        assert_eq!(
+            read_args(7, "b1", path),
+            ["files", "read", "--workspace", "7", "--boot", "b1", "--json", "--", expected]
+        );
     }
 
     #[test]
     fn list_a_folder_named_like_an_option_inside_the_workspace() {
-        assert_eq!(list_args(3, &["-x", "~/x"])[6..], ["./-x", "./~/x"]);
+        assert_eq!(list_args(3, "b1", &["-x", "~/x"])[8..], ["./-x", "./~/x"]);
     }
 
     #[rstest]
@@ -236,19 +242,19 @@ mod the_arguments {
     #[case::a_query_like_an_option("-rf", "-rf")]
     #[case::a_query_like_the_home("~/x", "~/x")]
     fn search_names_with_the_query_after_the_dashes(#[case] query: &str, #[case] expected: &str) {
-        let argv = search_args(9, query);
-        assert_eq!(argv, ["files", "search", "--names", "--workspace", "9", "--json", "--", expected]);
+        let argv = search_args(9, "b1", query);
+        assert_eq!(argv, ["files", "search", "--names", "--workspace", "9", "--boot", "b1", "--json", "--", expected]);
     }
 }
 
 mod a_partial_answer {
     use super::*;
 
-    const LIST: [&str; 7] = ["files", "list", "--workspace", "1", "--json", "--", "."];
-    const READ: [&str; 7] = ["files", "read", "--workspace", "1", "--json", "--", "./gone.txt"];
+    const LIST: [&str; 9] = ["files", "list", "--workspace", "1", "--boot", "b1", "--json", "--", "."];
+    const READ: [&str; 9] = ["files", "read", "--workspace", "1", "--boot", "b1", "--json", "--", "./gone.txt"];
 
     async fn listed(fake: &FakeTransport) -> Result<Listing, Error> {
-        partial_json(fake, list_args(1, &[""])).await
+        partial_json(fake, list_args(1, "b1", &[""])).await
     }
 
     #[tokio::test]
@@ -268,7 +274,7 @@ mod a_partial_answer {
     async fn reads_a_missing_file_that_exits_with_1() {
         let line = json!({ "path": "./gone.txt", "kind": "missing" }).to_string();
         let fake = FakeTransport::default().answer(&READ, &[&line], &["gone.txt: no such file"], 1);
-        let read: Read = partial_json(&fake, read_args(1, "gone.txt")).await.expect("the read file");
+        let read: Read = partial_json(&fake, read_args(1, "b1", "gone.txt")).await.expect("the read file");
         assert_eq!((read.path.as_str(), read.kind), ("./gone.txt", ReadKind::Missing));
     }
 

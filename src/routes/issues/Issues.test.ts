@@ -137,7 +137,7 @@ const everyProject = async () => {
     { id: NOTES, name: 'notes', workspaces: [] },
   ]
   const state = new IssuesState(3, {
-    startProjects: () => ok({ boot: null, projects }),
+    startProjects: () => ok({ boot: 'b1', projects }),
     issueSources: (project) => ok({ project, sources: [GITHUB, SHORTCUT], places: [] }),
     issueList: () => ok({ project: SHOP, issues: LISTED, sources: [counted('github', 2), counted('shortcut', 1)] }),
     issuePage: pending,

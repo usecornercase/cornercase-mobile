@@ -22,8 +22,9 @@ pub(crate) fn question_open<R: Runtime>(
     state: State<'_, AppState>,
     tab: u64,
     pane: u64,
+    boot: String,
 ) -> Result<(), CommandError> {
-    open(&state, app, async_runtime::spawn, Asking { tab, pane, size: SIZE })
+    open(&state, app, async_runtime::spawn, Asking { tab, pane, boot, size: SIZE })
 }
 
 #[tauri::command]
@@ -41,8 +42,9 @@ pub(crate) fn open(
 ) -> Result<(), CommandError> {
     let mut active = state.active();
     let active = active.as_mut().ok_or_else(CommandError::not_connected)?;
+    let (tab, pane) = (asking.tab, asking.pane);
     let asked = ask(active.machine(), asking, active.store().clone(), emit);
-    active.ask(asking.tab, asking.pane, spawn(Box::pin(asked)));
+    active.ask(tab, pane, spawn(Box::pin(asked)));
     Ok(())
 }
 
@@ -54,10 +56,11 @@ pub(crate) fn close(state: &AppState, tab: u64, pane: u64) {
 
 async fn ask(machine: MachineId, asking: Asking, store: Store, emit: impl Emit) {
     let (said, heard) = mpsc::unbounded_channel();
+    let asks = Asks::new(machine, &asking);
     let running = asking.run(store, move |asked| {
         said.send(asked).ok();
     });
-    tokio::join!(running, by_frame(Asks::new(machine, asking), heard, emit));
+    tokio::join!(running, by_frame(asks, heard, emit));
 }
 
 pub(crate) struct Asks {
@@ -68,7 +71,7 @@ pub(crate) struct Asks {
 }
 
 impl Asks {
-    pub(crate) fn new(machine: MachineId, asking: Asking) -> Self {
+    pub(crate) fn new(machine: MachineId, asking: &Asking) -> Self {
         Self { machine: machine.0, tab: asking.tab, pane: asking.pane, pending: None }
     }
 

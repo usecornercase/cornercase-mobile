@@ -15,6 +15,7 @@ import { childOf, FilesState, highlight, iconOf, SEARCH_DELAY, type Calls, type 
 
 const MACHINE = 1
 const WORKSPACE = 3
+const BOOT = 'b7'
 
 const entry = (name: string, more: Partial<Entry> = {}): Entry => ({
   name,
@@ -60,7 +61,7 @@ const later = <T>() => {
   return { promise, answer }
 }
 
-const fromTree = (tree: Record<string, Folder>) => (_: number, paths: string[]) =>
+const fromTree = (tree: Record<string, Folder>) => (_workspace: number, _boot: string, paths: string[]) =>
   done({ folders: paths.map((path) => tree[path] ?? folder(path, [], { error: 'no such folder' })) })
 
 const read = (path: string, more: Partial<Read> = {}): Read => ({
@@ -92,9 +93,9 @@ const searched = (data: Searched): Promise<Search> => Promise.resolve({ status: 
 
 const shownRead = (path: string): FileShown => ({ shown: 'read', read: read(path) })
 
-const readsAll: Calls['read'] = (_, path) => Promise.resolve({ status: 'ok', data: shownRead(path) })
+const readsAll: Calls['read'] = (_workspace, _boot, path) => Promise.resolve({ status: 'ok', data: shownRead(path) })
 
-const findsAll: Calls['search'] = (_, query) => searched({ searched: 'found', found: found(query) })
+const findsAll: Calls['search'] = (_workspace, _boot, query) => searched({ searched: 'found', found: found(query) })
 
 const fakes = (list: Calls['list'], others: Partial<Calls> = {}) => ({
   list: vi.fn<Calls['list']>(list),
@@ -106,7 +107,7 @@ const fakes = (list: Calls['list'], others: Partial<Calls> = {}) => ({
 const browsing = async (list: Calls['list'] = fromTree(TREE), others: Partial<Calls> = {}) => {
   const calls = fakes(list, others)
   const tell = vi.fn<(toast: Toast) => void>()
-  const files = new FilesState(MACHINE, WORKSPACE, calls, tell)
+  const files = new FilesState(MACHINE, WORKSPACE, BOOT, calls, tell)
   await files.start()
   return { files, calls, tell }
 }
@@ -125,7 +126,7 @@ const tree = (files: FilesState) => files.rows.map(shown)
 describe('FilesState, its tree', () => {
   it('lists the root of its workspace when it starts', async () => {
     const { files, calls } = await browsing()
-    expect([calls.list.mock.calls, tree(files)]).toEqual([[[WORKSPACE, ['']]], ['> src', '> docs', 'notes.txt']])
+    expect([calls.list.mock.calls, tree(files)]).toEqual([[[WORKSPACE, BOOT, ['']]], ['> src', '> docs', 'notes.txt']])
   })
 
   it('names a child by its folder, the root adding nothing', () => {
@@ -161,7 +162,7 @@ describe('FilesState, its tree', () => {
     await opening
     expect([tree(files), calls.list.mock.calls.at(-1)]).toEqual([
       ['v src', '  > cli', '  main.rs', '> docs', 'notes.txt'],
-      [WORKSPACE, ['src']],
+      [WORKSPACE, BOOT, ['src']],
     ])
   })
 
@@ -249,7 +250,7 @@ describe('FilesState, coming back to it', () => {
     const fresh = { ...TREE, docs: folder('docs', [entry('a.md'), entry('b.md')]) }
     calls.list.mockImplementation(fromTree(fresh))
     await files.refresh()
-    expect(calls.list.mock.calls.at(-1)).toEqual([WORKSPACE, ['', 'src', 'src/cli', 'docs']])
+    expect(calls.list.mock.calls.at(-1)).toEqual([WORKSPACE, BOOT, ['', 'src', 'src/cli', 'docs']])
     expect(tree(files)).toEqual([
       'v src',
       '  v cli',
@@ -263,7 +264,7 @@ describe('FilesState, coming back to it', () => {
   })
 
   it('pairs each folder with the path asked, whatever path the server echoes', async () => {
-    const { files } = await browsing((_, paths) =>
+    const { files } = await browsing((_workspace, _boot, paths) =>
       done({ folders: paths.map((path) => ({ ...TREE[path], path: path === '' ? '.' : `./${path}` })) }),
     )
     await files.toggle('docs')
@@ -271,7 +272,7 @@ describe('FilesState, coming back to it', () => {
   })
 
   it('pairs each folder with its own path, whatever order the server answers in', async () => {
-    const { files } = await browsing((_, paths) => done({ folders: paths.map((path) => TREE[path]).reverse() }))
+    const { files } = await browsing((_workspace, _boot, paths) => done({ folders: paths.map((path) => TREE[path]).reverse() }))
     await files.toggle('docs')
     await files.refresh()
     expect(tree(files)).toEqual(['> src', 'v docs', '  a.md', 'notes.txt'])
@@ -303,11 +304,12 @@ describe('FilesState, failing', () => {
   })
 
   it.each([
-    ['gone', `there is no workspace ${WORKSPACE}; \`cornercase status\` lists them`],
-    ['closing', `workspace ${WORKSPACE} is closing`],
-    ['being removed', `workspace ${WORKSPACE} is being removed`],
-  ])('says the workspace was closed on the machine when it is %s, and asks nothing more', async (_, message) => {
-    const { files, calls, tell } = await browsing(() => refusal(message))
+    ['gone', `there is no workspace ${WORKSPACE}; \`cornercase status\` lists them`, 'failed'],
+    ['closing', `workspace ${WORKSPACE} is closing`, 'failed'],
+    ['being removed', `workspace ${WORKSPACE} is being removed`, 'failed'],
+    ['refused for a stale boot', 'the cornercase server restarted since the command was prepared', 'stale_boot'],
+  ] as const)('says the workspace was closed on the machine when it is %s, and asks nothing more', async (_, message, code) => {
+    const { files, calls, tell } = await browsing(() => refusal(message, code))
     await files.toggle('src')
     await files.refresh()
     expect([files.gone, calls.list.mock.calls.length, tell.mock.calls]).toEqual([
@@ -327,7 +329,7 @@ describe('FilesState, failing', () => {
     const answer = later<Listed>()
     const calls = fakes(() => answer.promise)
     const tell = vi.fn<(toast: Toast) => void>()
-    const files = new FilesState(MACHINE, WORKSPACE, calls, tell)
+    const files = new FilesState(MACHINE, WORKSPACE, BOOT, calls, tell)
     const starting = files.start()
     files.stop()
     answer.answer({ status: 'error', error: { code: 'failed', message: 'boom' } })
@@ -364,7 +366,7 @@ describe('FilesState, searching names', () => {
     ])
     await vi.advanceTimersByTimeAsync(1)
     expect([calls.search.mock.calls, files.results]).toEqual([
-      [[WORKSPACE, 'ma']],
+      [[WORKSPACE, BOOT, 'ma']],
       { found: found('ma'), loading: false, error: null },
     ])
   })
@@ -385,7 +387,7 @@ describe('FilesState, searching names', () => {
     files.find('main')
     await typed(files, blank)
     await vi.advanceTimersByTimeAsync(SEARCH_DELAY * 5)
-    expect([files.results, files.query, calls.search.mock.calls]).toEqual([null, blank, [[WORKSPACE, 'ma']]])
+    expect([files.results, files.query, calls.search.mock.calls]).toEqual([null, blank, [[WORKSPACE, BOOT, 'ma']]])
   })
 
   it('drops the answer of a query typed over, even when it comes last', async () => {
@@ -431,9 +433,12 @@ describe('FilesState, searching names', () => {
     ])
   })
 
-  it('says the workspace was closed on the machine when a search finds it gone', async () => {
+  it.each<[string, Promise<Refused>]>([
+    ['finds it gone', refusal(`workspace ${WORKSPACE} is closing`)],
+    ['is refused for a stale boot', refusal('the cornercase server restarted since the command was prepared', 'stale_boot')],
+  ])('says the workspace was closed on the machine when a search %s', async (_, refused) => {
     const { files, tell } = await browsing(fromTree(TREE), {
-      search: () => refusal(`workspace ${WORKSPACE} is closing`),
+      search: () => refused,
     })
     await typed(files, 'ma')
     expect([files.gone, files.results?.error, tell.mock.calls]).toEqual([
@@ -530,7 +535,7 @@ describe('FilesState, reading a file', () => {
         path: 'src/main.rs',
         reading: { kind: 'shown', shown: shownRead('src/main.rs') },
       },
-      [[WORKSPACE, 'src/main.rs']],
+      [[WORKSPACE, BOOT, 'src/main.rs']],
     ])
   })
 
@@ -540,7 +545,7 @@ describe('FilesState, reading a file', () => {
     files.closeFile()
     await files.open('src/main.rs')
     await files.open('src/main.rs')
-    expect(calls.read.mock.calls).toEqual([1, 2, 3].map(() => [WORKSPACE, 'src/main.rs']))
+    expect(calls.read.mock.calls).toEqual([1, 2, 3].map(() => [WORKSPACE, BOOT, 'src/main.rs']))
   })
 
   it('takes only the newest read', async () => {
@@ -601,6 +606,12 @@ describe('FilesState, reading a file', () => {
     [
       'on a closed workspace',
       () => refusal(`workspace ${WORKSPACE} is being removed`),
+      CLOSED,
+      { level: 'info', message: CLOSED },
+    ],
+    [
+      'for a stale boot',
+      () => refusal('the cornercase server restarted since the command was prepared', 'stale_boot'),
       CLOSED,
       { level: 'info', message: CLOSED },
     ],

@@ -13,7 +13,7 @@ const READ: ReadIssue = { ...comments, issue: { ...comments.issue, project: 7 } 
 const unanswered = () => new Promise<never>(() => {})
 
 const holding = (reading: IssueReading) => {
-  const state = new IssueState(3, { project: 7, source: 'github', key: '#41' }, { issueRead: unanswered })
+  const state = new IssueState(3, { project: 7, source: 'github', key: '#41', boot: 'b1' }, { issueRead: unanswered })
   state.reading = reading
   return state
 }

@@ -13,12 +13,12 @@ export type Route =
   | { name: 'machines' }
   | { name: 'machine'; id: number; adding?: boolean }
   | { name: 'start'; machine: number; issue?: StartingIssue; workspace?: number }
-  | { name: 'changes'; machine: number; workspace: number; title: string }
-  | { name: 'change'; machine: number; workspace: number; path: string }
-  | { name: 'files'; machine: number; workspace: number; title: string }
-  | { name: 'file'; machine: number; workspace: number; path: string }
+  | { name: 'changes'; machine: number; workspace: number; boot: string; title: string }
+  | { name: 'change'; machine: number; workspace: number; boot: string; path: string }
+  | { name: 'files'; machine: number; workspace: number; boot: string; title: string }
+  | { name: 'file'; machine: number; workspace: number; boot: string; path: string }
   | { name: 'issues'; machine: number }
-  | { name: 'issue'; machine: number; project: number; repository: boolean; key: string; source: string }
+  | { name: 'issue'; machine: number; project: number; repository: boolean; key: string; source: string; boot: string }
 
 export type Where = { project: number | null; places: PlaceInfo[]; workspace?: number }
 
@@ -50,7 +50,7 @@ const inWorkspace = (route: Route): route is InWorkspace =>
 
 const overChat = (route: Route) => overMachines(route) || inWorkspace(route)
 
-export type WorkspaceOf = { machine: number; workspace: number }
+export type WorkspaceOf = { machine: number; workspace: number; boot: string }
 
 type Named<N extends Route['name']> = Extract<Route, { name: N }>
 
@@ -98,7 +98,7 @@ export class Router {
   #workspaceOf(...names: InWorkspace['name'][]): WorkspaceOf | null {
     const above = this.#stack.slice(this.#stack.findLastIndex((route) => !inWorkspace(route)) + 1)
     const found = above.findLast((route): route is InWorkspace => inWorkspace(route) && names.includes(route.name))
-    return found === undefined ? null : { machine: found.machine, workspace: found.workspace }
+    return found === undefined ? null : { machine: found.machine, workspace: found.workspace, boot: found.boot }
   }
 
   go(route: Route) {

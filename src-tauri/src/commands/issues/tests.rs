@@ -2,7 +2,7 @@ use rstest::rstest;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use crate::test_util::{Ipc, Studio, connected_with};
+use crate::test_util::{BOOT, Ipc, Studio, connected_with};
 
 const CONNECTED: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -20,13 +20,13 @@ const COMMENTS: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../crates/core/tests/fixtures/control/issue-read/v1/comments.json"
 ));
-const SOURCES: [&str; 5] = ["issue", "sources", "--project", "7", "--json"];
-const LIST: [&str; 4] = ["issue", "list", "--all-projects", "--json"];
-const MINE: [&str; 8] =
-    ["issue", "list", "--all-projects", "--source=github", "--closed", "--assignee", "me", "--json"];
-const SEARCH: [&str; 5] = ["issue", "list", "--all-projects", "--query=login", "--json"];
-const NEXT: [&str; 7] = ["issue", "list", "--project", "7", "--source=github", "--after=100", "--json"];
-const READ: [&str; 8] = ["issue", "read", "--project", "7", "--source=github", "--json", "--", "#41"];
+const SOURCES: [&str; 7] = ["issue", "sources", "--project", "7", "--boot", BOOT, "--json"];
+const LIST: [&str; 6] = ["issue", "list", "--all-projects", "--boot", BOOT, "--json"];
+const MINE: [&str; 10] =
+    ["issue", "list", "--all-projects", "--boot", BOOT, "--source=github", "--closed", "--assignee", "me", "--json"];
+const SEARCH: [&str; 7] = ["issue", "list", "--all-projects", "--boot", BOOT, "--query=login", "--json"];
+const NEXT: [&str; 9] = ["issue", "list", "--project", "7", "--boot", BOOT, "--source=github", "--after=100", "--json"];
+const READ: [&str; 10] = ["issue", "read", "--project", "7", "--boot", BOOT, "--source=github", "--json", "--", "#41"];
 
 async fn invoked(argv: &[&str], answer: (&str, &str, i32), command: &str, input: Value) -> Result<Value, Value> {
     let (stdout, stderr, code) = answer;
@@ -42,16 +42,16 @@ fn printed<T: DeserializeOwned + serde::Serialize>(fixture: &str) -> Value {
 }
 
 async fn listing(argv: &[&str], answer: (&str, &str, i32), filter: Value) -> Result<Value, Value> {
-    invoked(argv, answer, "issue_list", json!({ "filter": filter })).await
+    invoked(argv, answer, "issue_list", json!({ "boot": BOOT, "filter": filter })).await
 }
 
 async fn paging(answer: (&str, &str, i32)) -> Result<Value, Value> {
-    let input = json!({ "project": 7, "filter": { "source": "github" }, "after": "100" });
+    let input = json!({ "project": 7, "boot": BOOT, "filter": { "source": "github" }, "after": "100" });
     invoked(&NEXT, answer, "issue_page", input).await
 }
 
 async fn reading(answer: (&str, &str, i32)) -> Result<Value, Value> {
-    invoked(&READ, answer, "issue_read", json!({ "project": 7, "source": "github", "key": "#41" })).await
+    invoked(&READ, answer, "issue_read", json!({ "project": 7, "boot": BOOT, "source": "github", "key": "#41" })).await
 }
 
 mod the_trackers {
@@ -61,14 +61,15 @@ mod the_trackers {
 
     #[tokio::test(start_paused = true)]
     async fn answers_each_one_with_its_state() {
-        let read = invoked(&SOURCES, (CONNECTED, "", 0), "issue_sources", json!({ "project": 7 })).await;
+        let read = invoked(&SOURCES, (CONNECTED, "", 0), "issue_sources", json!({ "project": 7, "boot": BOOT })).await;
         assert_eq!(read, Ok(printed::<Sources>(CONNECTED)));
     }
 
     #[tokio::test(start_paused = true)]
     async fn fail_with_the_reason_cornercase_gave_without_json() {
         let refused =
-            invoked(&SOURCES, ("", "Error: no project 7\n", 1), "issue_sources", json!({ "project": 7 })).await;
+            invoked(&SOURCES, ("", "Error: no project 7\n", 1), "issue_sources", json!({ "project": 7, "boot": BOOT }))
+                .await;
         assert_eq!(refused, Err(json!({ "code": "failed", "message": "no project 7" })));
     }
 }
@@ -160,10 +161,10 @@ mod over_ipc {
     use super::*;
 
     #[rstest]
-    #[case::the_trackers("issue_sources", json!({ "project": 7 }))]
-    #[case::a_list("issue_list", json!({ "filter": {} }))]
-    #[case::a_page("issue_page", json!({ "project": 7, "filter": {}, "after": "100" }))]
-    #[case::an_issue("issue_read", json!({ "project": 7, "source": "github", "key": "#41" }))]
+    #[case::the_trackers("issue_sources", json!({ "project": 7, "boot": BOOT }))]
+    #[case::a_list("issue_list", json!({ "boot": BOOT, "filter": {} }))]
+    #[case::a_page("issue_page", json!({ "project": 7, "boot": BOOT, "filter": {}, "after": "100" }))]
+    #[case::an_issue("issue_read", json!({ "project": 7, "boot": BOOT, "source": "github", "key": "#41" }))]
     fn refuses_without_a_connected_machine(#[case] command: &str, #[case] input: Value) {
         let ipc = Ipc::new(Studio::new().reloaded());
         let refused = ipc.invoke(command, input).expect_err("no machine");

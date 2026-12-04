@@ -16,7 +16,7 @@ use crate::board::places;
 use crate::cli::contract::served;
 use crate::cli::status::{Snapshot, Tab};
 
-const BOOT: &str = "demo";
+pub(super) const BOOT: &str = "demo";
 
 pub(crate) struct World {
     pub(super) session: Snapshot,

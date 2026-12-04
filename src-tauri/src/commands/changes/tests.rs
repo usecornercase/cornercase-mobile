@@ -19,11 +19,13 @@ const FOLLOWED: [Changes; 3] =
 const DONE: &str = r#"{ "status": 0, "text": "" }"#;
 
 fn file_argv(path: &str) -> Vec<String> {
-    ["changes", "file", "--workspace", "2", "--mode", "uncommitted", "--json", "--", path].map(str::to_owned).to_vec()
+    ["changes", "file", "--workspace", "2", "--boot", BOOT, "--mode", "uncommitted", "--json", "--", path]
+        .map(str::to_owned)
+        .to_vec()
 }
 
 fn shown(path: &str) -> Value {
-    json!({ "workspace": 2, "path": path, "mode": "uncommitted" })
+    json!({ "workspace": 2, "boot": BOOT, "path": path, "mode": "uncommitted" })
 }
 
 async fn reading(path: &str, stdout: &[&str], stderr: &[&str], code: i32) -> Result<Value, Value> {
@@ -35,7 +37,7 @@ async fn reading(path: &str, stdout: &[&str], stderr: &[&str], code: i32) -> Res
 
 fn viewed(viewed: bool, digest: Option<&str>) -> ViewedFile {
     let digest = digest.map(str::to_owned);
-    ViewedFile { workspace: 2, path: "src/a.rs".to_owned(), viewed, digest, mode: Mode::Commits }
+    ViewedFile { workspace: 2, boot: BOOT.to_owned(), path: "src/a.rs".to_owned(), viewed, digest, mode: Mode::Commits }
 }
 
 async fn marking(answer: Option<&str>, file: ViewedFile) -> (Result<(), CommandError>, Vec<Value>) {
@@ -193,6 +195,12 @@ mod reading_a_file {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn says_the_server_restarted_on_exit_4() {
+        let refused = reading("src/a.rs", &[], &["Error: stale boot: the server restarted\n"], 4).await;
+        assert_eq!(refused.expect_err("a stale boot")["code"], "stale_boot");
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn says_an_answer_that_is_not_a_patch() {
         let refused = reading("src/a.rs", &["[]"], &[], 0).await.expect_err("not a patch");
         assert_eq!(refused["code"], "json");
@@ -205,7 +213,8 @@ mod marking_viewed {
     #[tokio::test(start_paused = true)]
     async fn queues_the_digest_of_the_version_shown_without_the_mode() {
         let (marked, written) = marking(Some(DONE), viewed(true, Some("00c0ffee12345678"))).await;
-        let args = ["changes", "viewed", "--workspace", "2", "--digest=00c0ffee12345678", "--", "src/a.rs"];
+        let args =
+            ["changes", "viewed", "--workspace", "2", "--boot", BOOT, "--digest=00c0ffee12345678", "--", "src/a.rs"];
         assert_eq!((marked, written), (Ok(()), vec![json!({ "args": args })]));
     }
 
@@ -215,7 +224,8 @@ mod marking_viewed {
     #[tokio::test(start_paused = true)]
     async fn clears_the_mark_in_the_mode_shown_and_never_sends_a_digest(#[case] digest: Option<&str>) {
         let (marked, written) = marking(Some(DONE), viewed(false, digest)).await;
-        let args = ["changes", "viewed", "--workspace", "2", "--clear", "--mode", "commits", "--", "src/a.rs"];
+        let args =
+            ["changes", "viewed", "--workspace", "2", "--boot", BOOT, "--clear", "--mode", "commits", "--", "src/a.rs"];
         assert_eq!((marked, written), (Ok(()), vec![json!({ "args": args })]));
     }
 
@@ -237,6 +247,13 @@ mod marking_viewed {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn says_the_server_restarted_on_exit_4() {
+        let stale = r#"{ "status": 4, "error": "Error: stale boot: the server restarted\n" }"#;
+        let (marked, _) = marking(Some(stale), viewed(true, Some("00c0ffee12345678"))).await;
+        assert_eq!(marked.expect_err("a stale boot").code, ErrorCode::StaleBoot);
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn may_have_marked_it_when_the_answer_is_lost() {
         let (marked, written) = marking(None, viewed(true, Some("00c0ffee12345678"))).await;
         assert_eq!((marked, written.len()), (Err(CommandError::maybe_sent()), 1));
@@ -249,7 +266,7 @@ mod without_a_connection {
     #[rstest]
     #[case::reading_a_file("changes_file", shown("src/a.rs"))]
     #[case::following("changes_follow", json!({ "workspace": 2, "mode": "commits" }))]
-    #[case::marking_viewed("changes_viewed", json!({ "file": { "workspace": 2, "path": "src/a.rs", "viewed": false, "digest": null, "mode": "all" } }))]
+    #[case::marking_viewed("changes_viewed", json!({ "file": { "workspace": 2, "boot": BOOT, "path": "src/a.rs", "viewed": false, "digest": null, "mode": "all" } }))]
     fn says_it_is_not_connected_rather_than_asking(#[case] command: &str, #[case] args: Value) {
         let ipc = Ipc::new(Studio::new().reloaded());
         let refused = ipc.invoke(command, args).expect_err("no machine");

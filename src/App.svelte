@@ -117,6 +117,7 @@
   const reviewed = $derived(router.reviewed)
   const reviewedMachine = $derived(reviewed?.machine ?? null)
   const reviewedWorkspace = $derived(reviewed?.workspace ?? null)
+  const reviewedBoot = $derived(reviewed?.boot ?? null)
   const lookups: Lookups = {
     machineName: (id) => machines.find((machine) => machine.id === id)?.name,
     agentRow: (opened) =>
@@ -128,11 +129,12 @@
   const pressed = () => backPressed(platform, router.below, openScanner.scanning)
   const backHandled = $derived(handled(pressed()))
   const changes = $derived(
-    reviewedMachine === null || reviewedWorkspace === null
+    reviewedMachine === null || reviewedWorkspace === null || reviewedBoot === null
       ? null
       : new ChangesState(
           reviewedMachine,
           reviewedWorkspace,
+          reviewedBoot,
           {
             follow: commands.changesFollow,
             unfollow: commands.changesUnfollow,
@@ -146,12 +148,14 @@
   const browsed = $derived(router.browsed)
   const browsedMachine = $derived(browsed?.machine ?? null)
   const browsedWorkspace = $derived(browsed?.workspace ?? null)
+  const browsedBoot = $derived(browsed?.boot ?? null)
   const files = $derived(
-    browsedMachine === null || browsedWorkspace === null
+    browsedMachine === null || browsedWorkspace === null || browsedBoot === null
       ? null
       : new FilesState(
           browsedMachine,
           browsedWorkspace,
+          browsedBoot,
           {
             list: commands.filesList,
             read: commands.filesRead,
@@ -291,35 +295,38 @@
     }
   }
 
-  const review = (workspace: number, title: string) => {
+  const review = (workspace: number, title: string, boot: string) => {
     if (current.machine !== null) {
-      router.go({ name: 'changes', machine: current.machine, workspace, title })
+      router.go({ name: 'changes', machine: current.machine, workspace, boot, title })
     }
   }
 
   const change = (path: string) => {
     if (changes !== null) {
       void changes.open(path)
-      router.go({ name: 'change', machine: changes.machine, workspace: changes.workspace, path })
+      const { machine, workspace, boot } = changes
+      router.go({ name: 'change', machine, workspace, boot, path })
     }
   }
 
-  const browse = (workspace: number, title: string) => {
+  const browse = (workspace: number, title: string, boot: string) => {
     if (current.machine !== null) {
-      router.go({ name: 'files', machine: current.machine, workspace, title })
+      router.go({ name: 'files', machine: current.machine, workspace, boot, title })
     }
   }
 
   const read = (path: string) => {
     if (files !== null) {
       void files.open(path)
-      router.go({ name: 'file', machine: files.machine, workspace: files.workspace, path })
+      const { machine, workspace, boot } = files
+      router.go({ name: 'file', machine, workspace, boot, path })
     }
   }
 
   const whole = (path: string) => {
     if (changes !== null) {
-      router.go({ name: 'file', machine: changes.machine, workspace: changes.workspace, path })
+      const { machine, workspace, boot } = changes
+      router.go({ name: 'file', machine, workspace, boot, path })
     }
   }
 
@@ -390,9 +397,9 @@
   }
 
   const openIssue = (row: Found) => {
-    if (issues !== null) {
+    if (issues !== null && issues.boot !== null) {
       const { project, repository, key, source } = row
-      router.go({ name: 'issue', machine: issues.machine, project, repository, key, source })
+      router.go({ name: 'issue', machine: issues.machine, project, repository, key, source, boot: issues.boot })
     }
   }
 

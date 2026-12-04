@@ -3,21 +3,26 @@ use rstest::rstest;
 use crate::cli::changes::Status;
 use crate::cli::files::{self, EntryKind, Found, Listing, Read, ReadKind};
 use crate::demo::DemoTransport;
+use crate::demo::world::BOOT;
 use crate::error::Error;
 use crate::transport::partial_json;
 
 const SHOP: u64 = 2;
 
 async fn listed(workspace: u64, paths: &[&str]) -> Listing {
-    partial_json(&DemoTransport::new(), files::list_args(workspace, paths)).await.expect("the demo lists the folders")
+    partial_json(&DemoTransport::new(), files::list_args(workspace, BOOT, paths))
+        .await
+        .expect("the demo lists the folders")
 }
 
 async fn read(workspace: u64, path: &str) -> Result<Read, Error> {
-    partial_json(&DemoTransport::new(), files::read_args(workspace, path)).await
+    partial_json(&DemoTransport::new(), files::read_args(workspace, BOOT, path)).await
 }
 
 async fn searched(query: &str) -> Found {
-    partial_json(&DemoTransport::new(), files::search_args(SHOP, query)).await.expect("the demo searches the names")
+    partial_json(&DemoTransport::new(), files::search_args(SHOP, BOOT, query))
+        .await
+        .expect("the demo searches the names")
 }
 
 mod the_listing {

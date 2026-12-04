@@ -23,9 +23,10 @@ import type { Asker } from './question.svelte'
 export const MACHINE = 1
 export const PANE = 12
 export const TAB = 6
+export const BOOT = 'b1'
 
 export const row = (pane: number, status: string | null): AgentRow => ({
-  boot: 'b1',
+  boot: BOOT,
   project: 4,
   workspace: 5,
   tab: TAB,
@@ -72,10 +73,10 @@ export const gate = <T>() => {
   return { promise, open }
 }
 
-type Answers = { [Kind in Parameters<History>[1]['kind']]?: () => ReturnType<History> }
+type Answers = { [Kind in Parameters<History>[2]['kind']]?: () => ReturnType<History> }
 
 export const fakeHistory = (answers: Answers = {}) =>
-  vi.fn<History>((_, asked) => answers[asked.kind]?.() ?? Promise.resolve(ok(page([]))))
+  vi.fn<History>((_pane, _boot, asked) => answers[asked.kind]?.() ?? Promise.resolve(ok(page([]))))
 
 export const sentOk: SendText = () => Promise.resolve(ok(null))
 
@@ -83,13 +84,15 @@ export const pressedOk: PressKey = () => Promise.resolve(ok(null))
 
 export const markedOk: MarkSeen = () => Promise.resolve(ok(null))
 
-export const fakeMarker = (answer: () => ReturnType<MarkSeen> = () => markedOk(PANE)) => {
+export const fakeMarker = (answer: () => ReturnType<MarkSeen> = () => markedOk(PANE, BOOT)) => {
   const marked: number[] = []
-  const markSeen: MarkSeen = (pane) => {
+  const boots: string[] = []
+  const markSeen: MarkSeen = (pane, boot) => {
     marked.push(pane)
+    boots.push(boot)
     return answer()
   }
-  return { markSeen, marked }
+  return { markSeen, marked, boots }
 }
 
 export const PASTED_PATH = '/Users/me/.local/state/cornercase/pasted/2026-11-09T19-40-12Z/IMG_0042.jpg'

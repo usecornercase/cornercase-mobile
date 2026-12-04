@@ -12,6 +12,7 @@ use crate::cli::messages::{self, Messages, Page, Role};
 use crate::cli::send;
 use crate::demo::DemoTransport;
 use crate::demo::tests::{entered, status};
+use crate::demo::world::BOOT;
 use crate::queue::Outcome;
 use crate::store::{Change, Store};
 use crate::transport::{self, Stdin, Transport};
@@ -23,13 +24,15 @@ const TIDY: &str = "Tidy up the importer";
 
 async fn sent(store: &Store, pane: u64) {
     let queue = store.queue().expect("the demo has a queue");
-    let outcome = queue.ask(send::args(pane, &[]), Some(Stdin::Text(TIDY.to_owned()))).await;
+    let outcome = queue.ask(send::args(pane, BOOT, &[]), Some(Stdin::Text(TIDY.to_owned()))).await;
     assert!(matches!(outcome, Ok(Outcome::Done(_))), "{outcome:?}");
 }
 
 async fn read(store: &Store, pane: u64) -> Messages {
     let transport: Arc<dyn Transport> = store.transport().expect("the demo is connected");
-    transport::json(transport.as_ref(), messages::args(pane, Page::Last)).await.expect("the demo has a conversation")
+    transport::json(transport.as_ref(), messages::args(pane, BOOT, Page::Last))
+        .await
+        .expect("the demo has a conversation")
 }
 
 fn replies(read: &Messages) -> Vec<String> {
@@ -148,7 +151,7 @@ mod a_seen_mark {
         let queue = store.queue().expect("the demo has a queue");
         let before = read(&store, FINISHED).await;
 
-        queue.ask(mark::seen_args(FINISHED), None).await.expect("the demo marks the agent seen");
+        queue.ask(mark::seen_args(FINISHED, BOOT), None).await.expect("the demo marks the agent seen");
         time::sleep(Duration::from_secs(1)).await;
         let after = read(&store, FINISHED).await;
 
@@ -180,7 +183,7 @@ mod a_shell {
     #[tokio::test]
     async fn has_no_conversation_to_read(#[case] pane: u64, #[case] stderr: &str) {
         let answer =
-            transport::output(&DemoTransport::new(), messages::args(pane, Page::Last)).await.expect("an answer");
+            transport::output(&DemoTransport::new(), messages::args(pane, BOOT, Page::Last)).await.expect("an answer");
         assert_eq!((answer.code, answer.stdout.as_str(), answer.stderr.as_str()), (1, "", stderr));
     }
 }

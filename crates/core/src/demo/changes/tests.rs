@@ -9,6 +9,7 @@ use crate::cli::changes::{self, ChangedFile, LineKind, Mark, Mode, Patch, State,
 use crate::cli::files::{self, Read};
 use crate::demo::DemoTransport;
 use crate::demo::tests::entered;
+use crate::demo::world::BOOT;
 use crate::error::Error;
 use crate::store::Store;
 use crate::transport::{self, partial_json};
@@ -43,7 +44,7 @@ impl Followed {
 
     async fn mark(&self, path: &str, mark: &Mark) {
         let queue = self.store.queue().expect("the demo has a queue");
-        queue.ask(changes::viewed_args(SHOP, path, mark), None).await.expect("the demo marks the file");
+        queue.ask(changes::viewed_args(SHOP, BOOT, path, mark), None).await.expect("the demo marks the file");
         time::sleep(Duration::from_secs(1)).await;
     }
 }
@@ -54,11 +55,12 @@ fn file<'a>(summary: &'a Summary, path: &str) -> &'a ChangedFile {
 }
 
 async fn patch(workspace: u64, path: &str, mode: Mode) -> Result<Patch, Error> {
-    transport::json(&DemoTransport::new(), changes::file_args(workspace, path, mode)).await
+    transport::json(&DemoTransport::new(), changes::file_args(workspace, BOOT, path, mode)).await
 }
 
 async fn text(workspace: u64, path: &str) -> Vec<String> {
-    let read: Read = partial_json(&DemoTransport::new(), files::read_args(workspace, path)).await.expect("the file");
+    let read: Read =
+        partial_json(&DemoTransport::new(), files::read_args(workspace, BOOT, path)).await.expect("the file");
     read.text.expect("a text file").lines().map(str::to_owned).collect()
 }
 
@@ -131,7 +133,7 @@ mod viewing {
         let followed = Followed::start(SHOP).await;
         followed.mark(FORM, &Mark::Seen { digest: "seen".to_owned() }).await;
         let transport = followed.store.transport().expect("the demo is connected");
-        let argv = changes::file_args(SHOP, FORM, Mode::Uncommitted);
+        let argv = changes::file_args(SHOP, BOOT, FORM, Mode::Uncommitted);
         let shown: Patch = transport::json(transport.as_ref(), argv).await.expect("the diff");
         assert!(shown.file.viewed);
     }

@@ -3,6 +3,7 @@ import type { Card_Serialize as Card, QuestionChanged_Serialize as QuestionChang
 import { TAB_HOLD_MS, whileShown } from './chat.svelte'
 import {
   MACHINE,
+  BOOT,
   PANE,
   TAB,
   row,
@@ -49,7 +50,7 @@ const turned = async (chat: ReturnType<typeof fresh>, status: string) => {
 describe('Chat, its question', () => {
   it('opens the question of its pane once its agent waits, listening first', async () => {
     const { asker, listening } = await watching()
-    expect(asker.open.mock.calls).toEqual([[TAB, PANE]])
+    expect(asker.open.mock.calls).toEqual([[TAB, PANE, BOOT]])
     expect(asker.listen.mock.invocationCallOrder[0]).toBeLessThan(asker.open.mock.invocationCallOrder[0])
     expect(listening()).toBe(1)
   })
@@ -71,7 +72,7 @@ describe('Chat, its question', () => {
     const { chat, asker } = await watching('working')
     await turned(chat, 'waiting')
     await turned(chat, 'waiting')
-    expect(asker.open.mock.calls).toEqual([[TAB, PANE]])
+    expect(asker.open.mock.calls).toEqual([[TAB, PANE, BOOT]])
   })
 
   it('shows the rows, the options, the colours and the card of the question told', async () => {
@@ -144,8 +145,8 @@ describe('Chat, closing its question', () => {
     await turned(chat, 'working')
     await turned(chat, 'waiting')
     expect(asker.open.mock.calls).toEqual([
-      [TAB, PANE],
-      [TAB, PANE],
+      [TAB, PANE, BOOT],
+      [TAB, PANE, BOOT],
     ])
     expect(asker.close.mock.calls).toEqual([[TAB, PANE]])
   })
@@ -177,8 +178,8 @@ describe('Chat, closing its question', () => {
     page.turn('visible')
     await settle()
     expect(asker.open.mock.calls).toEqual([
-      [TAB, PANE],
-      [TAB, PANE],
+      [TAB, PANE, BOOT],
+      [TAB, PANE, BOOT],
     ])
   })
 })
@@ -214,7 +215,7 @@ describe('Chat, its options', () => {
     const chat = fresh({ pressKey, haptics })
     chat.see(MACHINE, [row(PANE, 'waiting')])
     expect(await chat.pressOption(2)).toBeNull()
-    expect(pressKey.mock.calls).toEqual([[PANE, ['2']]])
+    expect(pressKey.mock.calls).toEqual([[PANE, BOOT, ['2']]])
     expect(vi.mocked(haptics.impactFeedback).mock.calls).toEqual([['light']])
   })
 
@@ -245,21 +246,21 @@ describe('Chat, the tabs of its question', () => {
   it('presses the arrows to the tab on its pane in one call, with a light tap', async () => {
     const { chat, pressKey, haptics } = await tabsOf(1)
     expect(await chat.openTab(3)).toBeNull()
-    expect(pressKey.mock.calls).toEqual([[PANE, ['right', 'right']]])
+    expect(pressKey.mock.calls).toEqual([[PANE, BOOT, ['right', 'right']]])
     expect(vi.mocked(haptics.impactFeedback).mock.calls).toEqual([['light']])
   })
 
   it('presses the arrows back to an earlier tab', async () => {
     const { chat, pressKey } = await tabsOf(2)
     await chat.openTab(0)
-    expect(pressKey.mock.calls).toEqual([[PANE, ['left', 'left']]])
+    expect(pressKey.mock.calls).toEqual([[PANE, BOOT, ['left', 'left']]])
   })
 
   it('presses the arrows once for two taps before the question changes', async () => {
     const { chat, pressKey } = await tabsOf(0)
     await chat.openTab(2)
     expect(await chat.openTab(1)).toBeNull()
-    expect(pressKey.mock.calls).toEqual([[PANE, ['right', 'right']]])
+    expect(pressKey.mock.calls).toEqual([[PANE, BOOT, ['right', 'right']]])
   })
 
   it('presses the arrows again once the question stays the same for a while', async () => {
@@ -270,8 +271,8 @@ describe('Chat, the tabs of its question', () => {
     tick(1)
     await chat.openTab(1)
     expect(pressKey.mock.calls).toEqual([
-      [PANE, ['right', 'right']],
-      [PANE, ['right']],
+      [PANE, BOOT, ['right', 'right']],
+      [PANE, BOOT, ['right']],
     ])
   })
 
@@ -281,8 +282,8 @@ describe('Chat, the tabs of its question', () => {
     tell(asked(MENU, { card: tabbed(2) }))
     await chat.openTab(1)
     expect(pressKey.mock.calls).toEqual([
-      [PANE, ['right', 'right']],
-      [PANE, ['left']],
+      [PANE, BOOT, ['right', 'right']],
+      [PANE, BOOT, ['left']],
     ])
   })
 
@@ -291,8 +292,8 @@ describe('Chat, the tabs of its question', () => {
     await chat.openTab(1)
     await chat.openTab(1)
     expect(pressKey.mock.calls).toEqual([
-      [PANE, ['right']],
-      [PANE, ['right']],
+      [PANE, BOOT, ['right']],
+      [PANE, BOOT, ['right']],
     ])
   })
 

@@ -27,6 +27,7 @@ import { CHOICES_UNANSWERED } from './startForm.svelte'
 const MACHINE = 1
 const PROJECT = 7
 const NOTES = 8
+const BOOT = 'b1'
 
 type Answer<T> = { status: 'ok'; data: T } | { status: 'error'; error: CommandError }
 
@@ -92,13 +93,13 @@ const choice = (id: number, name: string): ProjectChoice => ({ id, name, workspa
 
 const SHOP = choice(PROJECT, 'shop')
 
-type Lister = (filter: ListFilter) => Promise<Answer<Lists>>
+type Lister = (boot: string, filter: ListFilter) => Promise<Answer<Lists>>
 
-type Pager = (project: number, filter: ListFilter, after: string) => Promise<Answer<Lists>>
+type Pager = (project: number, boot: string, filter: ListFilter, after: string) => Promise<Answer<Lists>>
 
 const live =
   (fresh: Lists, kept: Lists = lists([])): Lister =>
-  (filter) =>
+  (_boot, filter) =>
     answered(filter.cached === true ? kept : fresh)
 
 const fakes = (
@@ -107,7 +108,7 @@ const fakes = (
   projects: ProjectChoice[] = [SHOP],
   page: Pager = () => answered(lists([])),
 ) => ({
-  startProjects: vi.fn<IssueCalls['startProjects']>(() => answered<StartChoices>({ boot: null, projects })),
+  startProjects: vi.fn<IssueCalls['startProjects']>(() => answered<StartChoices>({ boot: BOOT, projects })),
   issueSources: vi.fn<IssueCalls['issueSources']>((project) => answered({ ...trackers, project })),
   issueList: vi.fn<IssueCalls['issueList']>(list),
   issuePage: vi.fn<IssueCalls['issuePage']>(page),
@@ -119,7 +120,7 @@ const opened = async (calls = fakes()) => {
   return { state, calls }
 }
 
-const filtersSent = (calls: ReturnType<typeof fakes>) => calls.issueList.mock.calls.map(([filter]) => filter)
+const filtersSent = (calls: ReturnType<typeof fakes>) => calls.issueList.mock.calls.map(([, filter]) => filter)
 
 const sent = (cached: boolean, more: Partial<Filters & { query: string }> = {}) => ({
   ...ANY_FILTERS,
@@ -143,7 +144,7 @@ describe('IssuesState trackers', () => {
   it('reads the projects, the trackers of each and lists the issues of the connected ones', async () => {
     const { state, calls } = await opened()
     expect(calls.startProjects).toHaveBeenCalledOnce()
-    expect(calls.issueSources).toHaveBeenCalledWith(PROJECT)
+    expect(calls.issueSources).toHaveBeenCalledWith(PROJECT, BOOT)
     expect(state.connected.map((source) => source.source)).toEqual(['github'])
     expect(state.issues).toEqual([found(ACME_41), found(ACME_38)])
     expect(state.loading).toBe(false)
@@ -229,12 +230,18 @@ const both = () => fakes(sources(tracker('github'), tracker('shortcut')), everyw
 describe('IssuesState across projects', () => {
   it('reads the trackers of every project', async () => {
     const { calls } = await opened(both())
-    expect(calls.issueSources.mock.calls).toEqual([[PROJECT], [NOTES]])
+    expect(calls.issueSources.mock.calls).toEqual([
+      [PROJECT, BOOT],
+      [NOTES, BOOT],
+    ])
   })
 
   it('lists every project in one issue list, the cache first', async () => {
     const { calls } = await opened(both())
-    expect(calls.issueList.mock.calls).toEqual([[sent(true)], [sent(false)]])
+    expect(calls.issueList.mock.calls).toEqual([
+      [BOOT, sent(true)],
+      [BOOT, sent(false)],
+    ])
   })
 
   it('shows the issues of every project, the newest first, a repository issue with its own project', async () => {
@@ -365,7 +372,7 @@ describe('IssuesState cached then live', () => {
   })
 
   it('goes on to the live list when the cache cannot be read', async () => {
-    const calls = fakes(sources(tracker('github')), (filter) =>
+    const calls = fakes(sources(tracker('github')), (_boot, filter) =>
       filter.cached === true ? refusal('no cache') : answered(lists([ACME_41])),
     )
     const { state } = await opened(calls)
@@ -375,7 +382,7 @@ describe('IssuesState cached then live', () => {
   it('keeps what it shows and says why when the live list fails, and lists again on Try again', async () => {
     const calls = fakes()
     const { state } = await opened(calls)
-    calls.issueList.mockImplementation((filter) =>
+    calls.issueList.mockImplementation((_boot, filter) =>
       filter.cached === true ? answered(lists([])) : refusal('gh failed'),
     )
     await state.refresh()
@@ -513,7 +520,7 @@ const PAGED = lists(
 
 const paged =
   (more: Partial<ListedInfo> = {}): Pager =>
-  (project, filter) =>
+  (project, _boot, filter) =>
     answered(
       filter.source === 'github'
         ? { project, issues: [LATER_12], sources: [listed('github', 1, { project, ...more })] }
@@ -544,8 +551,8 @@ describe('IssuesState pages', () => {
     await state.loadMore()
     const filter = (source: string) => ({ ...sent(false, { query: 'login' }), source })
     expect(calls.issuePage.mock.calls).toEqual([
-      [NOTES, filter('github'), '100'],
-      [PROJECT, filter('shortcut'), 'c2hvcnRjdXQ'],
+      [NOTES, BOOT, filter('github'), '100'],
+      [PROJECT, BOOT, filter('shortcut'), 'c2hvcnRjdXQ'],
     ])
   })
 
@@ -560,7 +567,7 @@ describe('IssuesState pages', () => {
     ])
     calls.issuePage.mockClear()
     await state.loadMore()
-    expect(calls.issuePage.mock.calls.map(([project, , after]) => [project, after])).toEqual([[NOTES, '200']])
+    expect(calls.issuePage.mock.calls.map(([project, , , after]) => [project, after])).toEqual([[NOTES, '200']])
   })
 
   it('offers nothing more after the last pages', async () => {
@@ -571,8 +578,8 @@ describe('IssuesState pages', () => {
   })
 
   it('says why a page failed and asks it again on the next try', async () => {
-    const calls = withPages((project, filter, after) =>
-      filter.source === 'github' ? refusal('GitHub is rate limited') : paged()(project, filter, after),
+    const calls = withPages((project, boot, filter, after) =>
+      filter.source === 'github' ? refusal('GitHub is rate limited') : paged()(project, boot, filter, after),
     )
     const { state } = await opened(calls)
     await state.loadMore()
@@ -583,14 +590,14 @@ describe('IssuesState pages', () => {
     ])
     calls.issuePage.mockClear()
     await state.loadMore()
-    expect(calls.issuePage.mock.calls.map(([, filter, after]) => [filter.source, after])).toEqual([['github', '100']])
+    expect(calls.issuePage.mock.calls.map(([, , filter, after]) => [filter.source, after])).toEqual([['github', '100']])
   })
 
   it('takes a page whose tracker failed in its answer as a failed page, keeping its next', async () => {
     const failing = (project: number) =>
       answered({ project, issues: [], sources: [listed('github', 0, { project, error: 'GitHub rate limit' })] })
-    const calls = withPages((project, filter, after) =>
-      filter.source === 'github' ? failing(project) : paged()(project, filter, after),
+    const calls = withPages((project, boot, filter, after) =>
+      filter.source === 'github' ? failing(project) : paged()(project, boot, filter, after),
     )
     const { state } = await opened(calls)
     await state.loadMore()
@@ -602,7 +609,7 @@ describe('IssuesState pages', () => {
     ])
     calls.issuePage.mockClear()
     await state.loadMore()
-    expect(calls.issuePage.mock.calls.map(([project, , after]) => [project, after])).toEqual([[NOTES, '100']])
+    expect(calls.issuePage.mock.calls.map(([project, , , after]) => [project, after])).toEqual([[NOTES, '100']])
   })
 
   it('names each tracker whose page failed once, and forgets them on the next try', async () => {
@@ -798,7 +805,39 @@ describe('IssuesState reading again', () => {
   })
 })
 
-const WANTED = { project: PROJECT, source: 'github', key: '#41' }
+describe('IssuesState and the boot of the server', () => {
+  it('asks nothing when the session has no boot', async () => {
+    const calls = fakes()
+    calls.startProjects.mockImplementation(() => answered<StartChoices>({ boot: null, projects: [SHOP] }))
+    const { state } = await opened(calls)
+    expect([calls.issueSources.mock.calls, calls.issueList.mock.calls, state.boot]).toEqual([[], [], null])
+  })
+
+  it('empties the shown rows when the server restarted, and lists them with the new boot', async () => {
+    const { state, calls } = await opened()
+    const pending = held<Lists>()
+    calls.startProjects.mockImplementation(() => answered<StartChoices>({ boot: 'b2', projects: [SHOP] }))
+    calls.issueList.mockImplementation(pending.call)
+    const refreshing = state.refresh()
+    await settled()
+    const shown = [state.issues, state.boot]
+    pending.answer(0, lists([]))
+    await settled()
+    pending.answer(1, lists([ACME_38]))
+    await refreshing
+    expect([shown, state.issues, calls.issueList.mock.calls.at(-1)?.[0]]).toEqual([[[], 'b2'], [found(ACME_38)], 'b2'])
+  })
+
+  it('keeps the shown rows while the boot stays the same', async () => {
+    const { state, calls } = await opened()
+    calls.issueList.mockImplementation(held<Lists>().call)
+    void state.refresh()
+    await settled()
+    expect(state.issues).toEqual([found(ACME_41), found(ACME_38)])
+  })
+})
+
+const WANTED = { project: PROJECT, source: 'github', key: '#41', boot: BOOT }
 
 const readIssue = (body: string): ReadIssue => ({
   issue: ACME_41,
@@ -823,7 +862,7 @@ const shown = async (calls = reader()) => {
 describe('IssueState reading', () => {
   it('reads the issue it was asked for', async () => {
     const { state, calls } = await shown()
-    expect(calls.issueRead).toHaveBeenCalledWith(PROJECT, 'github', '#41')
+    expect(calls.issueRead).toHaveBeenCalledWith(PROJECT, BOOT, 'github', '#41')
     expect(state.reading).toEqual({ kind: 'read', read: FIRST })
   })
 

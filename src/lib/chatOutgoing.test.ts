@@ -5,6 +5,7 @@ import { staysOnTheMachine, stillOnTheMachine, type Unpaste } from './attach.sve
 import type { Chat, SendText } from './chat.svelte'
 import {
   MACHINE,
+  BOOT,
   PANE,
   row,
   page,
@@ -96,7 +97,7 @@ describe('Chat, what you sent', () => {
     await chat.send()
     answer.open(ok(null))
     await sent
-    expect(sendText.mock.calls).toEqual([[PANE, 'first', []]])
+    expect(sendText.mock.calls).toEqual([[PANE, BOOT, 'first', []]])
     expect([chat.draft, chat.outgoing?.text, chat.canSend]).toEqual(['second', 'first', true])
   })
 
@@ -135,7 +136,7 @@ describe('Chat, the images kept on the phone', () => {
     expect(calls).toEqual([
       ['paste', PANE, 1],
       ['paste', PANE, 2],
-      ['send', PANE, 'what is wrong here?', [101, 102]],
+      ['send', PANE, BOOT, 'what is wrong here?', [101, 102]],
     ])
     expect([chat.outgoing?.state, chat.outgoing?.chips.length, chat.attachments.chips]).toEqual(['sent', 2, []])
   })
@@ -161,7 +162,7 @@ describe('Chat, the images kept on the phone', () => {
     await chat.attach()
     await chat.send()
     expect(pasteAttached.mock.calls).toEqual([[PANE, 1]])
-    expect(sendText.mock.calls).toEqual([[PANE, '', [101]]])
+    expect(sendText.mock.calls).toEqual([[PANE, BOOT, '', [101]]])
   })
 
   it('pastes nothing for text alone', async () => {
@@ -169,7 +170,7 @@ describe('Chat, the images kept on the phone', () => {
     const sendText = vi.fn(sentOk)
     const chat = await failedWith(sendText, 'go on', { pasteAttached })
     expect([chat.outgoing?.state, pasteAttached.mock.calls]).toEqual(['sent', []])
-    expect(sendText.mock.calls).toEqual([[PANE, 'go on', []]])
+    expect(sendText.mock.calls).toEqual([[PANE, BOOT, 'go on', []]])
   })
 
   it('sends no text once a paste fails, and says why', async () => {
@@ -223,7 +224,7 @@ describe('Chat, a send that fails half-way through its images', () => {
       [PANE, 2],
       [PANE, 2],
     ])
-    expect(sendText.mock.calls).toEqual([[PANE, 'look', [101, 102]]])
+    expect(sendText.mock.calls).toEqual([[PANE, BOOT, 'look', [101, 102]]])
     expect([chat.outgoing?.state, chat.attachments.chips]).toEqual(['sent', []])
   })
 
@@ -274,7 +275,7 @@ describe('Chat, removing an image', () => {
     expect(discard).not.toHaveBeenCalled()
     expect(chat.attachments.chips.map((chip) => chip.id)).toEqual([2])
     await chat.retry()
-    expect(sendText.mock.calls).toEqual([[PANE, 'look', [102]]])
+    expect(sendText.mock.calls).toEqual([[PANE, BOOT, 'look', [102]]])
   })
 
   it.each(['not-last', 'not-shown'] as const)(
@@ -297,8 +298,8 @@ describe('Chat, removing an image', () => {
       chat.draft = 'and now?'
       await chat.send()
       expect(sendText.mock.calls).toEqual([
-        [PANE, 'look', [101]],
-        [PANE, 'and now?', []],
+        [PANE, BOOT, 'look', [101]],
+        [PANE, BOOT, 'and now?', []],
       ])
     },
   )
@@ -320,7 +321,7 @@ describe('Chat, Enter with images attached', () => {
     const discard = vi.fn(discardedOk)
     const chat = await holdingTwo({ pasteAttached, pressKey, discard })
     expect(await chat.press('enter')).toBeNull()
-    expect([pressKey.mock.calls, pasteAttached.mock.calls, discard.mock.calls]).toEqual([[[PANE, ['enter']]], [], []])
+    expect([pressKey.mock.calls, pasteAttached.mock.calls, discard.mock.calls]).toEqual([[[PANE, BOOT, ['enter']]], [], []])
     expect(chat.attachments.chips.length).toBe(2)
   })
 })
@@ -362,8 +363,8 @@ describe('Chat, Retry', () => {
     expect(chat.canRetry).toBe(true)
     await chat.retry()
     expect(sendText.mock.calls).toEqual([
-      [PANE, 'fix thread.ts', []],
-      [PANE, 'fix thread.ts', []],
+      [PANE, BOOT, 'fix thread.ts', []],
+      [PANE, BOOT, 'fix thread.ts', []],
     ])
     expect(chat.outgoing).toEqual({ text: 'fix thread.ts', chips: [], state: 'sent', reason: null })
   })
@@ -376,8 +377,8 @@ describe('Chat, Retry', () => {
     await chat.send()
     await chat.retry()
     expect(sendText.mock.calls).toEqual([
-      [PANE, 'what is wrong here?', [101]],
-      [PANE, 'what is wrong here?', [101]],
+      [PANE, BOOT, 'what is wrong here?', [101]],
+      [PANE, BOOT, 'what is wrong here?', [101]],
     ])
     expect([chat.outgoing?.state, chat.outgoing?.chips.length, chat.attachments.chips]).toEqual(['sent', 1, []])
   })
@@ -458,6 +459,22 @@ describe('Chat, Edit', () => {
     await settle()
     chat.edit()
     expect([chat.draft, chat.outgoing?.text]).toEqual(['', 'go on'])
+  })
+})
+
+describe('Chat, a send after the server restarted', () => {
+  it('leaves with no failed bubble and no draft', async () => {
+    const chat = await failedWith(() => Promise.resolve(refused('the cornercase server restarted since the command was prepared', 'stale_boot')))
+    expect([chat.gone, chat.row, chat.outgoing, chat.draft]).toEqual([true, null, null, ''])
+  })
+
+  it('sends with the boot its row came with', async () => {
+    const sendText = vi.fn(sentOk)
+    const chat = fresh({ sendText })
+    chat.see(MACHINE, [{ ...row(PANE, 'done'), boot: 'b7' }])
+    chat.draft = 'go on'
+    await chat.send()
+    expect(sendText.mock.calls).toEqual([[PANE, 'b7', 'go on', []]])
   })
 })
 
@@ -590,8 +607,8 @@ describe('Chat, the bubble of your send', () => {
     const chat = await failedWith(sentOk, 'fix thread.ts', { history })
     await settle()
     expect(history.mock.calls).toEqual([
-      [PANE, { kind: 'last' }],
-      [PANE, { kind: 'after', id: 0 }],
+      [PANE, BOOT, { kind: 'last' }],
+      [PANE, BOOT, { kind: 'after', id: 0 }],
     ])
     expect(chat.outgoing?.state).toBe('sent')
   })

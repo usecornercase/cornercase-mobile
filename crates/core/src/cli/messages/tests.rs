@@ -64,17 +64,17 @@ mod argv {
     use super::*;
 
     #[rstest]
-    #[case::the_newest(Page::Last, &["read", "--messages", "--pane", "12", "--last", "20", "--json"])]
+    #[case::the_newest(Page::Last, &["read", "--messages", "--pane", "12", "--boot", "b1", "--last", "20", "--json"])]
     #[case::before_an_id(
         Page::Before { id: 41 },
-        &["read", "--messages", "--pane", "12", "--before", "41", "--last", "20", "--json"]
+        &["read", "--messages", "--pane", "12", "--boot", "b1", "--before", "41", "--last", "20", "--json"]
     )]
     #[case::after_an_id(
         Page::After { id: 41 },
-        &["read", "--messages", "--pane", "12", "--after", "41", "--last", "20", "--json"]
+        &["read", "--messages", "--pane", "12", "--boot", "b1", "--after", "41", "--last", "20", "--json"]
     )]
     fn reads_one_page_of_twenty_as_json(#[case] page: Page, #[case] expected: &[&str]) {
-        assert_eq!(args(12, page), words(expected));
+        assert_eq!(args(12, "b1", page), words(expected));
     }
 
     #[test]
@@ -90,13 +90,13 @@ mod argv {
 mod over_a_transport {
     use super::*;
 
-    const READ: &[&str] = &["read", "--messages", "--pane", "7", "--last", "20", "--json"];
+    const READ: &[&str] = &["read", "--messages", "--pane", "7", "--boot", "b1", "--last", "20", "--json"];
 
     #[tokio::test]
     async fn parses_what_cornercase_prints() {
         let lines: Vec<&str> = PAGE.lines().collect();
         let fake = FakeTransport::default().answer(READ, &lines, &[], 0);
-        let read: Messages = json(&fake, args(7, Page::Last)).await.expect("a page");
+        let read: Messages = json(&fake, args(7, "b1", Page::Last)).await.expect("a page");
         assert_eq!(read, parsed(PAGE));
     }
 
@@ -109,7 +109,7 @@ mod over_a_transport {
     #[tokio::test]
     async fn fails_with_the_reason_of_its_one_target(#[case] stderr: &str) {
         let fake = FakeTransport::default().answer(READ, &[], &[stderr], 1);
-        let read: Result<Messages, Error> = json(&fake, args(7, Page::Last)).await;
+        let read: Result<Messages, Error> = json(&fake, args(7, "b1", Page::Last)).await;
         assert_eq!(read, Err(Error::Failed { code: 1, stderr: stderr.to_owned() }));
     }
 }

@@ -288,7 +288,7 @@ mod the_arguments {
 
     #[test]
     fn ask_for_a_project_s_trackers() {
-        assert_eq!(sources_args(7), ["issue", "sources", "--project", "7", "--json"]);
+        assert_eq!(sources_args(7, "b1"), ["issue", "sources", "--project", "7", "--boot", "b1", "--json"]);
     }
 
     #[rstest]
@@ -306,10 +306,10 @@ mod the_arguments {
     #[case::a_search_like_an_option(searching("-v"), &["--query=-v"])]
     #[case::a_blank_search_as_none(searching("   "), &[])]
     fn list_every_project_with_the_filters(#[case] filter: ListFilter, #[case] flags: &[&str]) {
-        let mut expected = vec!["issue", "list", "--all-projects"];
+        let mut expected = vec!["issue", "list", "--all-projects", "--boot", "b1"];
         expected.extend(flags);
         expected.push("--json");
-        assert_eq!(list_args(&filter), expected);
+        assert_eq!(list_args("b1", &filter), expected);
     }
 
     #[rstest]
@@ -322,13 +322,15 @@ mod the_arguments {
             "list",
             "--project",
             "7",
+            "--boot",
+            "b1",
             "--source=github",
             "--closed",
             "--query=login",
             "--after=100",
             "--json",
         ];
-        assert_eq!(page_args(7, &filter, " 100 "), expected);
+        assert_eq!(page_args(7, "b1", &filter, " 100 "), expected);
     }
 
     #[rstest]
@@ -337,19 +339,19 @@ mod the_arguments {
     #[case::a_key_with_spaces_around("jira", " ENG-42 ", &["--source=jira", "--json", "--", "ENG-42"])]
     #[case::no_tracker("", "#41", &["--json", "--", "#41"])]
     fn read_an_issue_with_its_key_after_the_dashes(#[case] source: &str, #[case] key: &str, #[case] rest: &[&str]) {
-        let mut expected = vec!["issue", "read", "--project", "9"];
+        let mut expected = vec!["issue", "read", "--project", "9", "--boot", "b1"];
         expected.extend(rest);
-        assert_eq!(read_args(9, source, key), expected);
+        assert_eq!(read_args(9, "b1", source, key), expected);
     }
 }
 
 mod a_partial_list {
     use super::*;
 
-    const LIST: [&str; 4] = ["issue", "list", "--all-projects", "--json"];
+    const LIST: [&str; 6] = ["issue", "list", "--all-projects", "--boot", "b1", "--json"];
 
     async fn listed(fake: &FakeTransport) -> Result<Lists, Error> {
-        partial_json(fake, list_args(&ListFilter::default())).await
+        partial_json(fake, list_args("b1", &ListFilter::default())).await
     }
 
     #[tokio::test]

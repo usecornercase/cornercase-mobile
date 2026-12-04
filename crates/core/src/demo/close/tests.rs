@@ -16,6 +16,7 @@ use crate::demo::chat::DONE;
 use crate::demo::dispatch::{Answer, answered};
 use crate::demo::surface::Surface;
 use crate::demo::tests::{entered, status};
+use crate::demo::world::BOOT;
 use crate::demo::world::World;
 use crate::error::Error;
 use crate::queue::Outcome;
@@ -234,7 +235,7 @@ mod a_reopen {
     use super::*;
 
     fn conversation(world: &World, pane: u64) -> Value {
-        let read = world.messages(pane, &messages::args(pane, Page::Last)).expect("the demo reads the pane");
+        let read = world.messages(pane, &messages::args(pane, BOOT, Page::Last)).expect("the demo reads the pane");
         serde_json::from_str::<Value>(&read).expect("a page")["messages"].clone()
     }
 
@@ -402,7 +403,7 @@ mod a_seen_mark {
         let (store, _) = entered().await;
         let queue = store.queue().expect("the demo has a queue");
 
-        queue.ask(mark::seen_args(FINISHED), None).await.expect("the demo marks the agent seen");
+        queue.ask(mark::seen_args(FINISHED, BOOT), None).await.expect("the demo marks the agent seen");
         time::sleep(Duration::from_secs(1)).await;
 
         assert_eq!(status(&store, FINISHED).as_deref(), Some("idle"));
@@ -425,7 +426,7 @@ mod a_seen_mark {
         let (store, _) = entered().await;
         let queue = store.queue().expect("the demo has a queue");
 
-        queue.ask(mark::seen_args(ROOT), None).await.expect("the demo marks the agent seen");
+        queue.ask(mark::seen_args(ROOT, BOOT), None).await.expect("the demo marks the agent seen");
         time::sleep(Duration::from_secs(1)).await;
 
         assert_eq!(status(&store, ROOT).as_deref(), Some("working"));

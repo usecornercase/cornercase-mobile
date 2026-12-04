@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentRow_Serialize as AgentRow } from './bindings'
 import * as connection from './connection'
-import { chatOf, openedTerminal, type Route, Router, routeFor } from './router.svelte'
+import { chatOf, openedTerminal, type Route, Router, routeFor, type WorkspaceOf } from './router.svelte'
 
 const HOME = { name: 'home' } as const
 const NO_MACHINES = { name: 'no-machines' } as const
@@ -30,14 +30,22 @@ const ROW: AgentRow = {
   project_name: 'app',
 }
 const TERMINAL = { name: 'terminal', machine: 1, row: ROW } as const
-const CHANGES = { name: 'changes', machine: 1, workspace: 2, title: 'main' } as const
-const CHANGE = { name: 'change', machine: 1, workspace: 2, path: 'src/app.rs' } as const
-const FILES = { name: 'files', machine: 1, workspace: 3, title: 'feature' } as const
-const FILE = { name: 'file', machine: 1, workspace: 3, path: 'src/main.rs' } as const
-const WHOLE = { name: 'file', machine: 1, workspace: 2, path: 'src/app.rs' } as const
+const CHANGES = { name: 'changes', machine: 1, workspace: 2, boot: 'b1', title: 'main' } as const
+const CHANGE = { name: 'change', machine: 1, workspace: 2, boot: 'b1', path: 'src/app.rs' } as const
+const FILES = { name: 'files', machine: 1, workspace: 3, boot: 'b2', title: 'feature' } as const
+const FILE = { name: 'file', machine: 1, workspace: 3, boot: 'b2', path: 'src/main.rs' } as const
+const WHOLE = { name: 'file', machine: 1, workspace: 2, boot: 'b1', path: 'src/app.rs' } as const
 const CONNECTED = { state: 'connected', route: 'ws://127.0.0.1:7000' } as const
 const ISSUES = { name: 'issues', machine: 1 } as const
-const ISSUE = { name: 'issue', machine: 1, project: 4, repository: true, key: '#41', source: 'github' } as const
+const ISSUE = {
+  name: 'issue',
+  machine: 1,
+  project: 4,
+  repository: true,
+  key: '#41',
+  source: 'github',
+  boot: 'b1',
+} as const
 const ON_ISSUE: Route = {
   name: 'start',
   machine: 1,
@@ -383,7 +391,7 @@ describe('Router, the changes of a workspace', () => {
   ])('reviews the workspace of %s on its machine', (_, routes) => {
     const router = new Router(HOME)
     routes.forEach((route) => router.go(route))
-    expect(router.reviewed).toEqual({ machine: 1, workspace: 2 })
+    expect(router.reviewed).toEqual({ machine: 1, workspace: 2, boot: 'b1' })
   })
 
   it('reviews nothing on the board, on Machines, nor back on the agent', () => {
@@ -421,10 +429,10 @@ describe('Router, the files of a workspace', () => {
     expect(opened(...routes)).toEqual({ machine: 1, pane: 7 })
   })
 
-  it.each<[string, Route[], { machine: number; workspace: number }]>([
-    ['its tree', [AGENT, FILES], { machine: 1, workspace: 3 }],
-    ['a file on it', [AGENT, FILES, FILE], { machine: 1, workspace: 3 }],
-    ['a whole file on a diff', [AGENT, CHANGES, CHANGE, WHOLE], { machine: 1, workspace: 2 }],
+  it.each<[string, Route[], WorkspaceOf]>([
+    ['its tree', [AGENT, FILES], { machine: 1, workspace: 3, boot: 'b2' }],
+    ['a file on it', [AGENT, FILES, FILE], { machine: 1, workspace: 3, boot: 'b2' }],
+    ['a whole file on a diff', [AGENT, CHANGES, CHANGE, WHOLE], { machine: 1, workspace: 2, boot: 'b1' }],
   ])('browses the workspace of %s on its machine', (_, routes, workspace) => {
     expect(routed(...routes).browsed).toEqual(workspace)
   })
@@ -435,10 +443,10 @@ describe('Router, the files of a workspace', () => {
 
   it('keeps reviewing the diff under a whole file opened from it, and goes back to that diff', () => {
     const router = routed(AGENT, CHANGES, CHANGE, WHOLE)
-    expect(router.reviewed).toEqual({ machine: 1, workspace: 2 })
+    expect(router.reviewed).toEqual({ machine: 1, workspace: 2, boot: 'b1' })
     router.back()
     expect(router.current).toEqual(CHANGE)
-    expect(router.reviewed).toEqual({ machine: 1, workspace: 2 })
+    expect(router.reviewed).toEqual({ machine: 1, workspace: 2, boot: 'b1' })
     expect(router.browsed).toBeNull()
   })
 

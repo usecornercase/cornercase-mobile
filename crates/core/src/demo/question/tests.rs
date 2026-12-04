@@ -9,7 +9,7 @@ use crate::cli::{keys, pending};
 use crate::demo::DemoTransport;
 use crate::demo::surface::Surface;
 use crate::demo::tests::{entered, status};
-use crate::demo::world::World;
+use crate::demo::world::{BOOT, World};
 use crate::queue::Outcome;
 use crate::store::Store;
 use crate::terminal::asking::{Asked, Asking};
@@ -23,7 +23,7 @@ const WORKING_AT_MOST: Duration = Duration::from_secs(4);
 
 fn asked(store: &Store) -> UnboundedReceiver<Asked> {
     let (said, heard) = mpsc::unbounded_channel();
-    let asking = Asking { tab: TAB, pane: ASKING, size: SIZE };
+    let asking = Asking { tab: TAB, pane: ASKING, boot: BOOT.to_owned(), size: SIZE };
     tokio::spawn(asking.run(store.clone(), move |asked| drop(said.send(asked))));
     heard
 }
@@ -43,7 +43,7 @@ async fn pressed(store: &Store, key: &str) {
 
 async fn pressed_in(store: &Store, pane: u64, key: &str) {
     let queue = store.queue().expect("the demo has a queue");
-    let outcome = queue.ask(keys::args(pane, &[key]).expect("a known key"), None).await;
+    let outcome = queue.ask(keys::args(pane, BOOT, &[key]).expect("a known key"), None).await;
     assert!(matches!(outcome, Ok(Outcome::Done(_))), "{outcome:?}");
 }
 
@@ -78,7 +78,7 @@ mod the_question {
     async fn is_recorded_as_data_until_answered() {
         let (store, _heard) = opened().await;
         let transport = store.transport().expect("the demo's transport");
-        let before = pending::read(transport.as_ref(), ASKING).await.expect("the open question as data");
+        let before = pending::read(transport.as_ref(), ASKING, BOOT).await.expect("the open question as data");
 
         pressed(&store, "1").await;
 
@@ -86,7 +86,7 @@ mod the_question {
         let labels: Vec<&str> = asked.options.iter().map(|option| option.label.as_str()).collect();
         assert_eq!(asked.header.as_deref(), Some("Rounding"));
         assert_eq!(labels, ["Round each line", "Round the total", "Keep both"]);
-        assert_eq!(pending::read(transport.as_ref(), ASKING).await, None);
+        assert_eq!(pending::read(transport.as_ref(), ASKING, BOOT).await, None);
     }
 
     #[tokio::test(start_paused = true)]
@@ -95,7 +95,7 @@ mod the_question {
         let transport = store.transport().expect("the demo's transport");
 
         let record: serde_json::Value =
-            transport::json(transport.as_ref(), pending::args(ASKING)).await.expect("the record as JSON");
+            transport::json(transport.as_ref(), pending::args(ASKING, BOOT)).await.expect("the record as JSON");
 
         assert_eq!(record["pane"], ASKING);
         assert_eq!(record["agent"], "claude");
@@ -109,7 +109,8 @@ mod the_question {
     #[case::no_pane(99, "Error: there is no pane 99; `cornercase status` lists them")]
     #[tokio::test]
     async fn is_refused_as_cornercase_refuses_it(#[case] pane: u64, #[case] stderr: &str) {
-        let answer = transport::output(&DemoTransport::new(), pending::args(pane)).await.expect("the demo answers");
+        let answer =
+            transport::output(&DemoTransport::new(), pending::args(pane, BOOT)).await.expect("the demo answers");
         assert_eq!(answer, Output { stdout: String::new(), stderr: stderr.to_owned(), code: 1 });
     }
 
@@ -121,7 +122,7 @@ mod the_question {
         let started: serde_json::Value = transport::json(&transport, argv).await.expect("the agent starts");
         let pane = started["pane"].as_u64().expect("the pane of the agent");
 
-        let answer = transport::output(&transport, pending::args(pane)).await.expect("the demo answers");
+        let answer = transport::output(&transport, pending::args(pane, BOOT)).await.expect("the demo answers");
 
         let refusal = format!(
             "Error: pane {pane} runs codex, and cornercase reads what an agent asks only from Claude Code's records; `cornercase read --pane {pane}` prints its screen"
@@ -144,6 +145,20 @@ mod the_question {
         assert_eq!(card, None);
         assert_eq!(working.as_deref(), Some("working"));
         assert_eq!(status(&store, ASKING).as_deref(), Some("done"));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn is_answered_by_the_key_after_the_boot() {
+        let (store, mut heard) = opened().await;
+        shown(&mut heard);
+        let argv = ["keys", "--pane", &ASKING.to_string(), "--boot", BOOT, "1"].map(str::to_owned).to_vec();
+
+        let outcome = store.queue().expect("the demo has a queue").ask(argv, None).await;
+        time::sleep(Duration::from_secs(1)).await;
+
+        assert!(matches!(outcome, Ok(Outcome::Done(_))), "{outcome:?}");
+        assert_eq!(shown(&mut heard), None);
+        assert_eq!(status(&store, ASKING).as_deref(), Some("working"));
     }
 
     #[rstest]

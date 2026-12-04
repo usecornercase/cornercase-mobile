@@ -138,28 +138,28 @@ pub struct Found {
     pub capped: bool,
 }
 
-pub fn list_args<P: AsRef<str>>(workspace: u64, paths: &[P]) -> Vec<String> {
-    let mut argv = command("list", workspace, &[]);
+pub fn list_args<P: AsRef<str>>(workspace: u64, boot: &str, paths: &[P]) -> Vec<String> {
+    let mut argv = command("list", workspace, boot, &[]);
     argv.extend(paths.iter().map(|path| arg(path.as_ref())));
     argv
 }
 
-pub fn read_args(workspace: u64, path: &str) -> Vec<String> {
-    let mut argv = command("read", workspace, &[]);
+pub fn read_args(workspace: u64, boot: &str, path: &str) -> Vec<String> {
+    let mut argv = command("read", workspace, boot, &[]);
     argv.push(arg(path));
     argv
 }
 
-pub fn search_args(workspace: u64, query: &str) -> Vec<String> {
-    let mut argv = command("search", workspace, &["--names"]);
+pub fn search_args(workspace: u64, boot: &str, query: &str) -> Vec<String> {
+    let mut argv = command("search", workspace, boot, &["--names"]);
     argv.push(query.to_owned());
     argv
 }
 
-fn command(action: &str, workspace: u64, flags: &[&str]) -> Vec<String> {
+fn command(action: &str, workspace: u64, boot: &str, flags: &[&str]) -> Vec<String> {
     let mut argv: Vec<String> = ["files", action].map(str::to_owned).into();
     argv.extend(flags.iter().map(|&flag| flag.to_owned()));
-    argv.extend(["--workspace", &workspace.to_string(), "--json", "--"].map(str::to_owned));
+    argv.extend(["--workspace", &workspace.to_string(), "--boot", boot, "--json", "--"].map(str::to_owned));
     argv
 }
 

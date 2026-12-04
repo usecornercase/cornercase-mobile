@@ -15,7 +15,10 @@ const ASK_ONE: &str = include_str!(concat!(
 ));
 const VIEW: [&str; 8] = ["view", "--tab", "942", "--cols", "80", "--rows", "24", "--no-claim"];
 const SURFACE: [&str; 4] = ["surface", "--view", "43", "--patches"];
-const ASKING: Asking = Asking { tab: 942, pane: 941, size: SIZE };
+
+fn asking() -> Asking {
+    Asking { tab: 942, pane: 941, boot: BOOT.to_owned(), size: SIZE }
+}
 
 fn question(label: &str) -> Asked {
     let rows = vec![vec![Run { text: label.to_owned(), width: 3, style: Style::default(), link: None }]];
@@ -29,7 +32,7 @@ fn card(label: &str) -> Card {
 }
 
 fn batched(said: Vec<Asked>) -> Vec<Emitted> {
-    let mut asks = Asks::new(MachineId(7), ASKING);
+    let mut asks = Asks::new(MachineId(7), &asking());
     for asked in said {
         asks.add(asked);
     }
@@ -77,7 +80,7 @@ impl Watched {
         let fake = views.on(serving(&[with_tab(tab)]), &VIEW, &[&unclaimed(tab)]);
         let studio = connected_to(surfaces.on(fake, &SURFACE, &[&asked_on_the_view()]));
         let recorder = Recorder::default();
-        open(&studio.state, recorder.clone(), spawned, ASKING).expect("the question opens");
+        open(&studio.state, recorder.clone(), spawned, asking()).expect("the question opens");
         settle().await;
         Self { studio, views, surfaces, recorder }
     }
@@ -110,7 +113,7 @@ mod asks {
 
     #[test]
     fn are_taken_only_once() {
-        let mut asks = Asks::new(MachineId(7), ASKING);
+        let mut asks = Asks::new(MachineId(7), &asking());
         asks.add(question("Red"));
         asks.take();
         assert_eq!(asks.take(), []);
@@ -123,7 +126,7 @@ mod opening {
     #[tokio::test(start_paused = true)]
     async fn needs_a_connected_machine() {
         let studio = Studio::new();
-        let refused = open(&studio.state, Recorder::default(), spawned, ASKING).expect_err("no machine");
+        let refused = open(&studio.state, Recorder::default(), spawned, asking()).expect_err("no machine");
         assert_eq!(refused.code, ErrorCode::NotConnected);
     }
 
@@ -189,7 +192,7 @@ mod over_ipc {
     #[test]
     fn refuses_to_open_without_a_connected_machine() {
         let ipc = Ipc::new(Studio::new().reloaded());
-        let refused = ipc.invoke("question_open", json!({ "tab": 942, "pane": 941 }));
+        let refused = ipc.invoke("question_open", json!({ "tab": 942, "pane": 941, "boot": BOOT }));
         assert_eq!(refused.expect_err("no machine")["code"], "not_connected");
     }
 

@@ -506,7 +506,7 @@ describe('Agent, without its row', () => {
     )
     const source = flat(chatHeaderSource)
     expect(source).toContain('label="Terminal" icon="square-terminal" onclick={() => onterminal(row)}')
-    expect(source).toContain('label="Changes" icon="git-compare" onclick={() => onchanges(row.workspace, row.workspace_name)}')
+    expect(source).toContain('label="Changes" icon="git-compare" onclick={() => onchanges(row.workspace, row.workspace_name, row.boot)}')
   })
 
   it("offers the changes of its agent's workspace, beside its terminal", () => {
@@ -518,7 +518,7 @@ describe('Agent, without its row', () => {
   it("offers the files of its agent's workspace after its changes, titled with the workspace's name", () => {
     const body = draw(chatWith(ROW))
     expect(body.search(FILES)).toBeGreaterThan(body.search(CHANGES))
-    expect(flat(chatHeaderSource)).toContain('label="Files" icon="folder" onclick={() => onfiles(row.workspace, row.workspace_name)}')
+    expect(flat(chatHeaderSource)).toContain('label="Files" icon="folder" onclick={() => onfiles(row.workspace, row.workspace_name, row.boot)}')
   })
 
   it("offers starting a new agent in its agent's workspace last, once connected", () => {

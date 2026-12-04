@@ -39,8 +39,8 @@
     progress: Progress
     onback: () => void
     onterminal: (row: AgentRow) => void
-    onchanges: (workspace: number, title: string) => void
-    onfiles: (workspace: number, title: string) => void
+    onchanges: (workspace: number, title: string, boot: string) => void
+    onfiles: (workspace: number, title: string, boot: string) => void
     onstart: (workspace: number) => void
     onclose: (from: HTMLElement | null) => void
     bar?: HTMLElement | null
@@ -69,8 +69,8 @@
   {/snippet}
   {#snippet right()}
     <ToolButton label="Terminal" icon="square-terminal" onclick={() => onterminal(row)} />
-    <ToolButton label="Changes" icon="git-compare" onclick={() => onchanges(row.workspace, row.workspace_name)} />
-    <ToolButton label="Files" icon="folder" onclick={() => onfiles(row.workspace, row.workspace_name)} />
+    <ToolButton label="Changes" icon="git-compare" onclick={() => onchanges(row.workspace, row.workspace_name, row.boot)} />
+    <ToolButton label="Files" icon="folder" onclick={() => onfiles(row.workspace, row.workspace_name, row.boot)} />
     <ToolButton label="New agent" icon="plus" disabled={!sendable} onclick={() => onstart(row.workspace)} />
   {/snippet}
 </NavBar>
