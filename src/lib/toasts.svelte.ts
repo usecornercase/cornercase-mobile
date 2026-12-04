@@ -1,5 +1,4 @@
-import type { Toast } from './bindings'
-import { dismiss, empty, expire, messageOf, nextExpiry, push, type Stack } from './toasts'
+import { dismiss, empty, expire, messageOf, nextExpiry, push, type Stack, type Told } from './toasts'
 
 export class Toasts {
   #stack: Stack = $state.raw(empty)
@@ -14,7 +13,7 @@ export class Toasts {
     return this.#stack.items
   }
 
-  push(toast: Toast) {
+  push(toast: Told) {
     this.#set(push(this.#stack, toast, this.#now()))
   }
 

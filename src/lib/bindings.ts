@@ -32,7 +32,8 @@ export const commands = {
 	questionOpen: (tab: number, pane: number) => typedError<null, CommandError>(__TAURI_INVOKE("question_open", { tab, pane })),
 	questionClose: (tab: number, pane: number) => __TAURI_INVOKE<void>("question_close", { tab, pane }),
 	closeAgentCheck: (pane: number, boot: string) => typedError<AgentClosing_Serialize, CommandError>(__TAURI_INVOKE("close_agent_check", { pane, boot })),
-	closeAgent: (pane: number, boot: string) => typedError<AgentClosing_Serialize, CommandError>(__TAURI_INVOKE("close_agent", { pane, boot })),
+	closeAgent: (pane: number, boot: string, tabs: number[], stops: number[]) => typedError<AgentClosing_Serialize, CommandError>(__TAURI_INVOKE("close_agent", { pane, boot, tabs, stops })),
+	agentsReopen: (workspace: number, boot: string) => typedError<null, CommandError>(__TAURI_INVOKE("agents_reopen", { workspace, boot })),
 	terminalOpen: (tab: number, pane: number | null, shape: Shape_Deserialize) => typedError<null, CommandError>(__TAURI_INVOKE("terminal_open", { tab, pane, shape })),
 	terminalClose: (tab: number) => __TAURI_INVOKE<void>("terminal_close", { tab }),
 	terminalFit: (tab: number, fit: boolean) => __TAURI_INVOKE<void>("terminal_fit", { tab, fit }),
@@ -132,6 +133,7 @@ export type AgentClosing_Deserialize = {
 	keeps?: PaneRef_Deserialize[],
 	run?: number | null,
 	closed?: boolean,
+	closed_agents?: number,
 	warning?: string | null,
 };
 
@@ -145,6 +147,7 @@ export type AgentClosing_Serialize = {
 	keeps: PaneRef_Serialize[],
 	run: number | null,
 	closed: boolean,
+	closed_agents: number,
 	warning: string | null,
 };
 

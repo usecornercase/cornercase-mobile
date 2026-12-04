@@ -516,6 +516,7 @@ describe('Closing an agent from the board', () => {
     keeps: [],
     run: null,
     closed: false,
+    closed_agents: 0,
     warning: null,
   }
 
@@ -531,13 +532,13 @@ describe('Closing an agent from the board', () => {
 
   const dialog = (body: string) => body.match(/<div class="sheet svelte-[\w-]+" role="dialog" aria-modal="true" aria-label="([^"]+)"/)?.[1]
 
-  it('hides a red Close behind each closable row on iOS, out of reach until the row opens', async () => {
+  it('hides a blue Close behind each closable row on iOS, out of reach until the row opens', async () => {
     const body = draw(BRANCH, CONNECTED, 0, unfolded(60, 1, 2), await closerAt('idle'))
     expect(body.match(CLOSE)).toHaveLength(3)
     const source = flat(rowSource)
     expect(source).toContain("{#if gesture === 'swipe' && closable}")
     expect(source).toContain("tabindex={open ? undefined : -1} aria-hidden={open ? undefined : 'true'} onclick={() => onclose(row, root)}")
-    expect(source).toContain('background: var(--failed); color: var(--glass);')
+    expect(source).toContain('background: var(--brand); color: var(--glass);')
     expect(source).toContain('clip-path: inset(0 0 0 calc(100% - var(--reveal)));')
   })
 
@@ -582,16 +583,13 @@ describe('Closing an agent from the board', () => {
     expect(dialog(body)).toBeUndefined()
   })
 
-  it.each([
-    ['confirming', ' type="button">'],
-    ['rechecking', ' type="button" disabled="" aria-busy="true">'],
-  ] as const)('asks before closing while %s, naming the row as the board does', async (kind, button) => {
-    const body = draw(BRANCH, CONNECTED, 0, 64, await closerAt(kind))
+  it('asks before closing, naming the row as the board does and closing with that name', async () => {
+    const body = draw(BRANCH, CONNECTED, 0, 64, await closerAt('confirming'))
     expect(dialog(body)).toBe('Close Lead?')
     expect(body).toContain('Also stops 2 subagents')
-    expect(body).toMatch(new RegExp(`<button class="button danger svelte-[\\w-]+( busy)?"${button}`))
+    expect(body).toMatch(/<button class="button primary svelte-[\w-]+" type="button">(<!--[^>]*-->| )*Close/)
     expect(flat(boardSource)).toContain(
-      "<CloseConfirm plan={asking.state.plan} label={label(asking.row, agents ?? [])} rechecking={asking.state.kind === 'rechecking'} {anchor} oncancel={() => closer?.cancel(pane)} onconfirm={() => void closer?.confirm(pane)} />",
+      '{@const named = label(asking.row, agents ?? [])} <CloseConfirm plan={asking.state.plan} label={named} {anchor} oncancel={() => closer?.cancel(pane)} onconfirm={() => void closer?.confirm(pane, named)} />',
     )
   })
 

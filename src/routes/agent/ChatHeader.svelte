@@ -83,9 +83,9 @@
 </header>
 <div class="close" class:spoken={boxed} bind:this={closing}>
   {#if progress === 'closing'}
-    <Button tone="danger" quiet resting>Closing…</Button>
+    <Button tone="plain" quiet resting>Closing…</Button>
   {:else}
-    <Button tone="danger" quiet resting={!closable && progress === null} busy={progress === 'checking'} onclick={() => onclose(closing)}>
+    <Button tone="plain" quiet resting={!closable && progress === null} busy={progress === 'checking'} onclick={() => onclose(closing)}>
       Close agent
     </Button>
   {/if}

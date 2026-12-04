@@ -5,8 +5,10 @@ import { Toasts } from './toasts.svelte'
 
 const INFO: Toast = { level: 'info', message: 'Machine added' }
 const ERROR: Toast = { level: 'error', message: 'Connection refused' }
+const UNDO: toasts.Action = { label: 'Reopen', run: () => {} }
+const CLOSED: toasts.Told = { level: 'info', message: 'Closed Builder', action: UNDO }
 
-const pushed = (...steps: [Toast, number][]) =>
+const pushed = (...steps: [toasts.Told, number][]) =>
   steps.reduce((stack, [toast, now]) => toasts.push(stack, toast, now), toasts.empty)
 
 const messages = (stack: toasts.Stack) => stack.items.map((shown) => shown.message)
@@ -41,6 +43,20 @@ describe('push', () => {
     expect(stack.items.map((shown) => shown.count)).toEqual([1, 1])
   })
 
+  it('keeps the action of a toast', () => {
+    expect(pushed([CLOSED, 0]).items).toEqual([{ ...CLOSED, id: 1, count: 1, at: 0 }])
+    expect(pushed([CLOSED, 0]).items[0].action).toBe(UNDO)
+  })
+
+  it('never merges a toast with an action, nor counts it', () => {
+    const stack = pushed([CLOSED, 0], [CLOSED, 10], [{ level: 'info', message: CLOSED.message }, 20])
+    expect(stack.items.map((shown) => [shown.id, shown.count])).toEqual([
+      [1, 1],
+      [2, 1],
+      [3, 1],
+    ])
+  })
+
   it('shows a toast again as a new one once the first has expired', () => {
     expect(pushed([INFO, 0], [INFO, 4000]).items).toEqual([{ ...INFO, id: 2, count: 1, at: 4000 }])
   })
@@ -54,6 +70,16 @@ describe('expire', () => {
     [ERROR, 8000, 0],
   ])('keeps a %o toast %i ms after it arrived: %i left', (toast, now, left) => {
     expect(toasts.expire(pushed([toast, 0]), now).items).toHaveLength(left)
+  })
+
+  it.each([
+    [CLOSED, 7999, 1],
+    [CLOSED, 8000, 0],
+    [{ ...CLOSED, level: 'error' as const }, 7999, 1],
+    [{ ...CLOSED, level: 'error' as const }, 8000, 0],
+  ])('keeps a toast with an action %o for 8 s whatever its level: %i ms, %i left', (toast, now, left) => {
+    expect(toasts.expire(pushed([toast, 0]), now).items).toHaveLength(left)
+    expect(toasts.ACTION_LIFETIME).toBe(8000)
   })
 
   it('counts from the last time a merged toast arrived', () => {

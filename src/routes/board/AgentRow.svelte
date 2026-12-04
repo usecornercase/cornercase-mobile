@@ -168,7 +168,7 @@
     padding: 0;
     border: none;
     border-radius: var(--radius-control);
-    background: var(--failed);
+    background: var(--brand);
     color: var(--glass);
     font: inherit;
     font-weight: 600;

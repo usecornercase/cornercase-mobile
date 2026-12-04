@@ -1,6 +1,10 @@
 import type { Toast, ToastLevel } from './bindings'
 
-export type Shown = Toast & { id: number; count: number; at: number }
+export type Action = { label: string; run: () => void }
+
+export type Told = Toast & { action?: Action }
+
+export type Shown = Told & { id: number; count: number; at: number }
 
 export type Stack = { items: Shown[]; next: number }
 
@@ -8,22 +12,25 @@ const LIMIT = 3
 
 const LIFETIME: Record<ToastLevel, number> = { info: 4000, error: 8000 }
 
+export const ACTION_LIFETIME = 8000
+
 export const empty: Stack = { items: [], next: 1 }
 
-const endOf = (shown: Shown) => shown.at + LIFETIME[shown.level]
+const endOf = (shown: Shown) => shown.at + (shown.action ? ACTION_LIFETIME : LIFETIME[shown.level])
 
 const alive = (items: Shown[], now: number) => items.filter((shown) => now < endOf(shown))
 
-const same = (shown: Shown, toast: Toast) => shown.level === toast.level && shown.message === toast.message
+const same = (shown: Shown, toast: Told) =>
+  !shown.action && !toast.action && shown.level === toast.level && shown.message === toast.message
 
 const renewed = (shown: Shown, now: number): Shown => ({ ...shown, count: shown.count + 1, at: now })
 
-export const push = (stack: Stack, toast: Toast, now: number): Stack => {
+export const push = (stack: Stack, toast: Told, now: number): Stack => {
   const items = alive(stack.items, now)
   if (items.some((shown) => same(shown, toast))) {
     return { ...stack, items: items.map((shown) => (same(shown, toast) ? renewed(shown, now) : shown)) }
   }
-  const added = { level: toast.level, message: toast.message, id: stack.next, count: 1, at: now }
+  const added = { level: toast.level, message: toast.message, action: toast.action, id: stack.next, count: 1, at: now }
   return { items: [...items, added].slice(-LIMIT), next: stack.next + 1 }
 }
 

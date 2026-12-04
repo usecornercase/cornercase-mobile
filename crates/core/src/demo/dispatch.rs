@@ -116,6 +116,7 @@ fn answer(world: &mut World, argv: &[String], stdin: Option<&str>) -> Answer {
         (Some("account"), _) => start::accounts(argv),
         (Some("start"), _) => start::answer(world, argv),
         (Some("close"), Some(pane)) => close::answer(world, pane, argv),
+        (Some("agents"), _) if argv.get(1).map(String::as_str) == Some("reopen") => close::reopened(world, argv),
         (Some("issue" | "flow"), _) => empty::answer(argv),
         (Some("changes"), _) => changes::answer(world, argv),
         (Some("files"), _) => files::answer(world, argv),

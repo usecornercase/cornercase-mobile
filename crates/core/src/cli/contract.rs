@@ -28,6 +28,8 @@ const SINCE: &[(Kind, &str, &str)] = &[
     (Kind::Feature, "mark-seen", "0.14.3"),
     (Kind::Feature, "paste-then-send", "0.14.9"),
     (Kind::Feature, "paste-undo", "0.14.10"),
+    (Kind::Feature, "close-agent-keep", "0.14.13"),
+    (Kind::Feature, "close-agent-bound", "0.14.13"),
 ];
 
 pub const REQUIRED: Required = Required {
@@ -61,6 +63,7 @@ pub const REQUIRED: Required = Required {
         "flow-list",
         "flow-run",
         "close-agent",
+        "agents-reopen",
         "app-routes",
         "pending-question",
     ],
@@ -85,6 +88,8 @@ pub const REQUIRED: Required = Required {
         "mark-seen",
         "paste-then-send",
         "paste-undo",
+        "close-agent-keep",
+        "close-agent-bound",
     ],
     streams: &[("events", 1), ("watch", 1), ("app", 1), ("surface", 1), ("view", 1), ("changes", 1), ("files", 1)],
 };

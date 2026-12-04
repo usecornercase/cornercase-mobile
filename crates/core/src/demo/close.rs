@@ -1,20 +1,61 @@
 use std::collections::HashMap;
-use std::iter;
+use std::{iter, mem};
 
 use super::dispatch::{Answer, flagged, json, valued};
 use super::world::World;
 use crate::board::{Place, places};
 use crate::cli::close::{AgentClosing, PaneRef};
 
+mod reopen;
+
+pub(super) use reopen::reopened;
+
 pub(super) fn answer(world: &mut World, pane: u64, argv: &[String]) -> Answer {
     let asked = flagged(argv, "--agent") && flagged(argv, "--json");
     let same_boot = valued(argv, "--boot") == Some(world.session.boot.as_str());
     let Some(closing) = world.closing(pane).filter(|_| asked && same_boot) else { return Answer::unknown(argv) };
-    let closed = !flagged(argv, "--check");
-    if closed {
-        world.closed(&closing.tabs);
+    if flagged(argv, "--check") {
+        return Answer::printed(json(&closing));
     }
-    Answer::printed(json(&AgentClosing { closed, ..closing }))
+    if let Some(refusal) = unconfirmed(&closing, argv) {
+        return Answer::failed(refusal);
+    }
+    world.closed(&closing.tabs, flagged(argv, "--keep"));
+    let closed_agents = world.kept_agents(closing.workspace);
+    Answer::printed(json(&AgentClosing { closed: true, closed_agents, ..closing }))
+}
+
+fn unconfirmed(closing: &AgentClosing, argv: &[String]) -> Option<String> {
+    let stops: Vec<u64> = closing.stops.iter().map(|stop| stop.pane).collect();
+    let (tabs, stops) = (added(&closing.tabs, argv, "--tabs"), added(&stops, argv, "--stops"));
+    let named: Vec<String> = [named("close tab", "close tabs", &tabs), named("stop pane", "stop panes", &stops)]
+        .into_iter()
+        .flatten()
+        .collect();
+    if named.is_empty() {
+        return None;
+    }
+    let (were, pane) = (if tabs.len() + stops.len() == 1 { "was" } else { "were" }, closing.pane);
+    Some(format!(
+        "Error: closing pane {pane} would now also {}, which {were} not confirmed; nothing was closed: \
+         check again with `cornercase close --agent --pane {pane} --check`",
+        named.join(" and ")
+    ))
+}
+
+fn added(now: &[u64], argv: &[String], flag: &str) -> Vec<u64> {
+    let Some(confirmed) = valued(argv, flag) else { return Vec::new() };
+    let confirmed: Vec<u64> = confirmed.split(',').filter_map(|id| id.parse().ok()).collect();
+    now.iter().copied().filter(|id| !confirmed.contains(id)).collect()
+}
+
+fn named(one: &str, several: &str, ids: &[u64]) -> Option<String> {
+    let listed = ids.iter().map(u64::to_string).collect::<Vec<_>>().join(", ");
+    match ids.len() {
+        0 => None,
+        1 => Some(format!("{one} {listed}")),
+        _ => Some(format!("{several} {listed}")),
+    }
 }
 
 fn reference(place: &Place) -> PaneRef {
@@ -46,18 +87,33 @@ impl World {
             workspace: root.workspace.id,
             tabs,
             stops,
+            closed_agents: self.kept_agents(root.workspace.id),
             ..AgentClosing::default()
         })
     }
 
-    fn closed(&mut self, tabs: &[u64]) {
+    fn closed(&mut self, tabs: &[u64], keep: bool) {
         let gone: Vec<u64> =
             places(&self.session).filter(|place| tabs.contains(&place.tab.id)).map(|place| place.pane.id).collect();
         let workspaces = self.session.projects.iter_mut().flat_map(|project| project.workspaces.iter_mut());
-        workspaces.for_each(|workspace| workspace.tabs.retain(|tab| !tabs.contains(&tab.id)));
+        for workspace in workspaces {
+            let (closing, left) = mem::take(&mut workspace.tabs).into_iter().partition(|tab| tabs.contains(&tab.id));
+            workspace.tabs = left;
+            if keep && !closing.is_empty() {
+                self.kept.entry(workspace.id).or_default().extend::<Vec<_>>(closing);
+            }
+        }
         self.due.retain(|pane, _| !gone.contains(pane));
-        self.printed.retain(|pane, _| !gone.contains(pane));
+        if !keep {
+            self.printed.retain(|pane, _| !gone.contains(pane));
+        }
         self.revised();
+    }
+
+    fn kept_agents(&self, workspace: u64) -> u64 {
+        let tabs = self.kept.get(&workspace).map_or(&[][..], Vec::as_slice);
+        let agents = tabs.iter().flat_map(|tab| &tab.panes).filter(|pane| pane.agent.is_some());
+        u64::try_from(agents.count()).unwrap_or(u64::MAX)
     }
 }
 

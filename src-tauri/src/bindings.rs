@@ -57,6 +57,7 @@ macro_rules! app_commands {
             chat::question::question_close,
             close::close_agent_check,
             close::close_agent,
+            close::agents_reopen,
             terminal::terminal_open::<Wry>,
             terminal::terminal_close,
             terminal::terminal_fit,

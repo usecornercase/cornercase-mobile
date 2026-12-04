@@ -2,7 +2,7 @@ import { createRawSnippet } from 'svelte'
 import { render } from 'svelte/server'
 import { describe, expect, it } from 'vitest'
 import type { AgentClosing_Serialize as AgentClosing } from '../bindings'
-import { NOTHING_DELETED } from '../closeAgent.svelte'
+import { KEPT, NOTHING_DELETED } from '../closeAgent.svelte'
 import { WIDE } from '../layout.svelte'
 import { atWidth } from '../layoutFakes'
 import Button from './Button.svelte'
@@ -102,7 +102,7 @@ describe('Sheet', () => {
     )
   })
 
-  it('keeps Tab on the dialog itself while it has no button to take it, as while rechecking', () => {
+  it('keeps Tab on the dialog itself while it has no button to take it', () => {
     expect(flat(sheetSource)).toContain(
       'const next = cycled(items, now, event.shiftKey) ?? dialog event.preventDefault() next.focus()',
     )
@@ -160,37 +160,30 @@ describe('CloseConfirm', () => {
     keeps: [],
     run: null,
     closed: false,
+    closed_agents: 0,
     warning: 'Its worktree has changes',
   }
-  const confirm = (rechecking?: boolean, plan = PLAN) =>
-    render(CloseConfirm, { props: { plan, label: 'codex · api', rechecking, oncancel: () => {}, onconfirm: () => {} } })
-      .body
+  const confirm = (plan = PLAN) =>
+    render(CloseConfirm, { props: { plan, label: 'codex · api', oncancel: () => {}, onconfirm: () => {} } }).body
 
   it('titles the sheet with the agent, then says each line of the plan', () => {
     const body = confirm()
     expect(body).toContain('aria-label="Close codex · api?"')
     expect(body).toMatch(/<h2 class="title svelte-[\w-]+">Close codex · api\?<\/h2>/)
     const lines = [...body.matchAll(/<p class="line svelte-[\w-]+">([^<]*)<\/p>/g)].map((match) => match[1])
-    expect(lines).toEqual([NOTHING_DELETED, 'Its worktree has changes'])
+    expect(lines).toEqual([KEPT, NOTHING_DELETED, 'Its worktree has changes'])
   })
 
-  it('offers Cancel plain and Close danger', () => {
+  it('offers Cancel plain and Close primary, neither of them ever resting nor busy', () => {
     const body = confirm()
     expect(body).toMatch(/<button class="button plain svelte-[\w-]+" type="button">(<!--[^>]*-->| )*Cancel/)
-    expect(body).toMatch(/<button class="button danger svelte-[\w-]+" type="button">(<!--[^>]*-->| )*Close/)
-  })
-
-  it('spins on Close and rests Cancel while it checks again', () => {
-    const body = confirm(true)
-    expect(body).toMatch(/<button class="button plain svelte-[\w-]+ resting" type="button" disabled="" aria-disabled="true">/)
-    expect(body).toMatch(
-      /<button class="button danger svelte-[\w-]+ busy" type="button" disabled="" aria-busy="true">(<!--[^>]*-->)*<span class="spinner /,
-    )
+    expect(body).toMatch(/<button class="button primary svelte-[\w-]+" type="button">(<!--[^>]*-->| )*Close/)
+    expect(closeConfirmSource).not.toMatch(/resting|busy|danger/)
   })
 
   it('says the plan it is given, so a plan that grew shows its new lines', () => {
     const grown = { ...PLAN, stops: [...PLAN.stops, { ...PLAN.stops[0], pane: 6 }], warning: null }
-    expect(confirm(false, grown)).toMatch(/<p class="line svelte-[\w-]+">Also stops 1 subagent<\/p>/)
+    expect(confirm(grown)).toMatch(/<p class="line svelte-[\w-]+">Also stops 1 subagent<\/p>/)
     expect(closeConfirmSource).toContain('const text = $derived(confirmationText(plan, label))')
   })
 

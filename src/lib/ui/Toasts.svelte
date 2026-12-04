@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Shown } from '../toasts'
+  import type { Action, Shown } from '../toasts'
   import Glass from './Glass.svelte'
   import { dropIn, fadeOut } from './motion'
 
@@ -12,19 +12,32 @@
     ondismiss: (id: number) => void
     below?: number
   } = $props()
+
+  const acted = (id: number, action: Action) => {
+    ondismiss(id)
+    action.run()
+  }
 </script>
 
 <div class="toasts" style:--below="{below}px" aria-live="polite">
   {#each items as toast (toast.id)}
     <div class="toast {toast.level}" in:dropIn out:fadeOut>
       <Glass>
-        <button class="body" type="button" onclick={() => ondismiss(toast.id)} ontouchstart={() => {}}>
-          <span class="bar"></span>
-          <span class="text">{toast.message}</span>
-          {#if toast.count > 1}
-            <span class="count">×{toast.count}</span>
+        <div class="row">
+          <button class="body" type="button" onclick={() => ondismiss(toast.id)} ontouchstart={() => {}}>
+            <span class="bar"></span>
+            <span class="text">{toast.message}</span>
+            {#if toast.count > 1}
+              <span class="count">×{toast.count}</span>
+            {/if}
+          </button>
+          {#if toast.action}
+            {@const action = toast.action}
+            <button class="action" type="button" onclick={() => acted(toast.id, action)} ontouchstart={() => {}}>
+              {action.label}
+            </button>
           {/if}
-        </button>
+        </div>
       </Glass>
     </div>
   {/each}
@@ -51,12 +64,18 @@
     pointer-events: auto;
   }
 
+  .row {
+    display: flex;
+    align-items: stretch;
+  }
+
   .body {
     box-sizing: border-box;
     display: flex;
     align-items: center;
     gap: 10px;
-    width: 100%;
+    flex: 1;
+    min-width: 0;
     min-height: 44px;
     padding: 10px 14px;
     border: 0;
@@ -64,6 +83,19 @@
     color: var(--text);
     font: inherit;
     text-align: left;
+  }
+
+  .action {
+    flex: none;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
   }
 
   .bar {
