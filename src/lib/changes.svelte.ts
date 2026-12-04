@@ -180,7 +180,7 @@ export class ChangesState {
   }
 
   #restarted() {
-    if (!this.gone) {
+    if (!this.#left && !this.gone) {
       this.#close()
     }
   }

@@ -301,6 +301,16 @@ describe('ChangesState, its open diff', () => {
     expect(changes.diff?.reading).toEqual({ kind: 'failed', reason })
   })
 
+  it('tells nothing when a read is refused for a stale boot after the screen left', async () => {
+    const answer = later<Read>()
+    const { changes, tell } = await following({ read: () => answer.promise })
+    const opening = changes.open('src/a.rs')
+    changes.stop()
+    answer.answer({ status: 'error', error: { code: 'stale_boot', message: STALE } })
+    await opening
+    expect([changes.gone, tell.mock.calls]).toEqual([false, []])
+  })
+
   it('closes the diff and goes gone, as when the stream says closed, when a read is refused for a stale boot', async () => {
     const { changes, tell } = await following({ read: () => refusal(STALE, 'stale_boot') })
     await changes.open('src/a.rs')
