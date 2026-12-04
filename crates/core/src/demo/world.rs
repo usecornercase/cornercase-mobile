@@ -116,4 +116,8 @@ impl World {
         self.pastes += 1;
         self.pastes
     }
+
+    pub(super) fn shown_project(&self) -> Option<u64> {
+        self.session.projects.first().map(|project| project.id)
+    }
 }

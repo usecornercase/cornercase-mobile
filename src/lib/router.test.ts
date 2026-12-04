@@ -55,6 +55,7 @@ const ON_ISSUE: Route = {
       author: 'grace',
       updated_at: '2026-11-09T09:20:24Z',
       branch: 'issue-41-checkout-forgets-the-coupon',
+      project: 4,
     },
     prompt: 'https://github.com/acme/shop/issues/41',
   },

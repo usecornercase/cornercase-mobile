@@ -1,0 +1,21 @@
+{
+  "issues": [
+    {
+      "assignees": [],
+      "author": "linus",
+      "branch": "issue-12-the-cart-badge-lags",
+      "closed": false,
+      "key": "#12",
+      "labels": ["cart"],
+      "number": 12,
+      "project": 7,
+      "source": "github",
+      "state": "open",
+      "title": "The cart badge lags behind the cart",
+      "updated_at": "2026-09-14T10:05:00Z",
+      "url": "https://github.com/acme/shop/issues/12"
+    }
+  ],
+  "project": 7,
+  "sources": [{ "cached": false, "count": 1, "project": 7, "source": "github" }]
+}

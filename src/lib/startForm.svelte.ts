@@ -319,14 +319,14 @@ export class StartForm {
     }
     const chosen = this.checkPlace()
     this.agentError = errorIf(this.agent === '', AGENT_EMPTY)
-    const { agent, model, branch, issueBranch } = this
+    const { agent, model, branch, issueBranch, prompt } = this
     if (chosen === undefined || this.agentError !== null) {
       return
     }
     const { key, source } = issue.issue
     const place = placeOf(chosen, branch)
     const accounts = this.accounts.picks([agent])
-    const form = { place, agent, model, key, source, issue_branch: issueBranch, accounts }
+    const form = { place, agent, model, key, source, issue_branch: issueBranch, prompt, accounts }
     await this.#launch(() => this.#calls.startIssue(form), agent)
   }
 

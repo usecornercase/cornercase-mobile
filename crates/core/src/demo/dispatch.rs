@@ -117,7 +117,7 @@ fn answer(world: &mut World, argv: &[String], stdin: Option<&str>) -> Answer {
         (Some("start"), _) => start::answer(world, argv),
         (Some("close"), Some(pane)) => close::answer(world, pane, argv),
         (Some("agents"), _) if argv.get(1).map(String::as_str) == Some("reopen") => close::reopened(world, argv),
-        (Some("issue" | "flow"), _) => empty::answer(argv),
+        (Some("issue" | "flow"), _) => empty::answer(argv, world.shown_project()),
         (Some("changes"), _) => changes::answer(world, argv),
         (Some("files"), _) => files::answer(world, argv),
         (Some("read"), Some(pane)) if flagged(argv, "--messages") && flagged(argv, "--json") => {

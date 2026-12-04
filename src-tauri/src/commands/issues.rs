@@ -17,13 +17,23 @@ pub(crate) async fn issue_sources(state: State<'_, AppState>, project: u64) -> R
 
 #[tauri::command(async)]
 #[specta::specta]
-pub(crate) async fn issue_list(
+pub(crate) async fn issue_list(state: State<'_, AppState>, filter: ListFilter) -> Result<Lists, CommandError> {
+    listed(&state, issues::list_args(&filter)).await
+}
+
+#[tauri::command(async)]
+#[specta::specta]
+pub(crate) async fn issue_page(
     state: State<'_, AppState>,
     project: u64,
     filter: ListFilter,
+    after: String,
 ) -> Result<Lists, CommandError> {
-    let transport = connected(&state)?;
-    let argv = issues::list_args(project, &filter);
+    listed(&state, issues::page_args(project, &filter, &after)).await
+}
+
+async fn listed(state: &AppState, argv: Vec<String>) -> Result<Lists, CommandError> {
+    let transport = connected(state)?;
     partial_json(transport.as_ref(), argv).await.map_err(|error| CommandError::reason(&error))
 }
 

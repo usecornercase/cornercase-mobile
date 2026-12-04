@@ -1,0 +1,37 @@
+{
+  "issues": [
+    {
+      "assignees": [],
+      "author": "grace",
+      "branch": "issue-52-the-login-page-hangs",
+      "closed": false,
+      "key": "#52",
+      "labels": ["bug"],
+      "number": 52,
+      "project": 7,
+      "source": "github",
+      "state": "open",
+      "title": "The login page hangs on a slow network",
+      "updated_at": "2026-11-10T08:00:00Z",
+      "url": "https://github.com/acme/shop/issues/52"
+    },
+    {
+      "assignees": ["ada"],
+      "author": "ada",
+      "branch": "1207-login-with-a-passkey",
+      "closed": false,
+      "key": "1207",
+      "labels": [],
+      "source": "asana",
+      "state": "open",
+      "title": "Log in with a passkey",
+      "updated_at": "2026-11-06T17:45:00Z",
+      "url": "https://app.asana.com/0/42/1207"
+    }
+  ],
+  "project": 7,
+  "sources": [
+    { "cached": false, "count": 1, "project": 7, "search": "tracker", "source": "github" },
+    { "account": "ada@acme.example", "cached": false, "count": 1, "search": "local", "source": "asana" }
+  ]
+}

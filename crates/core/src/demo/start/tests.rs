@@ -160,10 +160,28 @@ mod a_launch {
             key: "SHOP-12".to_owned(),
             source: "github".to_owned(),
             issue_branch: String::new(),
+            prompt: String::new(),
             accounts: Vec::new(),
         };
         let started = start::started(&asked(&store, issue.argv()).await.expect("the issue starts")).expect("a start");
         assert_eq!(started.workspace, MAIN);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn titles_an_issue_by_its_key_and_opens_with_the_user_s_words() {
+        let (store, _) = entered().await;
+        let argv =
+            ["start", "claude", "--project", "1", "--issue=SHOP-12", "--prompt=Keep it small", "--placed", "--json"]
+                .map(str::to_owned)
+                .to_vec();
+        let started = start::started(&asked(&store, argv).await.expect("the issue starts")).expect("a start");
+
+        let rows = store.agents().expect("a board");
+        let title = rows.into_iter().find(|row| row.pane == started.pane).and_then(|row| row.title);
+        let read = conversation(&store, started.pane).await;
+
+        assert_eq!(title.as_deref(), Some("SHOP-12"));
+        assert_eq!(said(&read).first(), Some(&(Role::User, "Keep it small")));
     }
 
     #[rstest]

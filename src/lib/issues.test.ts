@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   CommandError,
   IssueInfo_Serialize as IssueInfo,
@@ -12,7 +12,15 @@ import type {
   Sources_Serialize as Sources,
   StartChoices_Serialize as StartChoices,
 } from './bindings'
-import { ANY_FILTERS, CAP, IssueState, IssuesState, type IssueCalls, type ReadCalls } from './issues.svelte'
+import {
+  ANY_FILTERS,
+  IssueState,
+  IssuesState,
+  SEARCH_DELAY,
+  type Filters,
+  type IssueCalls,
+  type ReadCalls,
+} from './issues.svelte'
 import type { Found } from './issueSweep'
 import { CHOICES_UNANSWERED } from './startForm.svelte'
 
@@ -48,23 +56,28 @@ const issue = (key: string, title: string, labels: string[] = []): IssueInfo => 
   author: 'grace',
   updated_at: '2026-11-09T09:20:24Z',
   branch: `issue-${key.slice(1)}`,
+  project: PROJECT,
 })
 
-const listed = (source: string, count: number, error: string | null = null): ListedInfo => ({
+const listed = (source: string, count: number, more: Partial<ListedInfo> = {}): ListedInfo => ({
   source,
   count,
   cached: false,
-  error,
+  error: null,
+  project: null,
+  next: null,
+  search: null,
+  ...more,
 })
 
 const ACME_41 = issue('#41', 'Checkout forgets the coupon', ['bug', 'checkout'])
 const ACME_38 = issue('#38', 'Add a dark theme', ['design'])
-const ENG_42 = { ...issue('ENG-42', 'Speed up the search'), source: 'shortcut' }
+const ENG_42 = { ...issue('ENG-42', 'Speed up the search'), source: 'shortcut', project: null }
 
-const found = (listedIssue: IssueInfo, project = PROJECT, repository = true): Found => ({
+const found = (listedIssue: IssueInfo): Found => ({
   ...listedIssue,
-  project,
-  repository,
+  project: listedIssue.project ?? PROJECT,
+  repository: listedIssue.project !== null,
 })
 
 const lists = (issues: IssueInfo[], sources: ListedInfo[] = [listed('github', issues.length)]): Lists => ({
@@ -79,21 +92,25 @@ const choice = (id: number, name: string): ProjectChoice => ({ id, name, workspa
 
 const SHOP = choice(PROJECT, 'shop')
 
-type Lister = (project: number, filter: ListFilter) => Promise<Answer<Lists>>
+type Lister = (filter: ListFilter) => Promise<Answer<Lists>>
+
+type Pager = (project: number, filter: ListFilter, after: string) => Promise<Answer<Lists>>
 
 const live =
   (fresh: Lists, kept: Lists = lists([])): Lister =>
-  (_project, filter) =>
+  (filter) =>
     answered(filter.cached === true ? kept : fresh)
 
 const fakes = (
   trackers: Sources = sources(tracker('github')),
   list: Lister = live(lists([ACME_41, ACME_38])),
   projects: ProjectChoice[] = [SHOP],
+  page: Pager = () => answered(lists([])),
 ) => ({
   startProjects: vi.fn<IssueCalls['startProjects']>(() => answered<StartChoices>({ boot: null, projects })),
   issueSources: vi.fn<IssueCalls['issueSources']>((project) => answered({ ...trackers, project })),
   issueList: vi.fn<IssueCalls['issueList']>(list),
+  issuePage: vi.fn<IssueCalls['issuePage']>(page),
 })
 
 const opened = async (calls = fakes()) => {
@@ -102,13 +119,22 @@ const opened = async (calls = fakes()) => {
   return { state, calls }
 }
 
-const filtersSent = (calls: ReturnType<typeof fakes>) => calls.issueList.mock.calls.map(([, filter]) => filter)
+const filtersSent = (calls: ReturnType<typeof fakes>) => calls.issueList.mock.calls.map(([filter]) => filter)
+
+const sent = (cached: boolean, more: Partial<Filters & { query: string }> = {}) => ({
+  ...ANY_FILTERS,
+  query: '',
+  cached,
+  ...more,
+})
 
 const held = <T>() => {
   const waiting: ((answer: Answer<T>) => void)[] = []
   const call = () => new Promise<Answer<T>>((resolve) => waiting.push(resolve))
   const answer = (index: number, data: T) => waiting[index]?.({ status: 'ok', data })
-  return { call, answer, waiting }
+  const refuse = (index: number, message: string) =>
+    waiting[index]?.({ status: 'error', error: { code: 'failed', message } })
+  return { call, answer, refuse, waiting }
 }
 
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0))
@@ -143,6 +169,13 @@ describe('IssuesState trackers', () => {
     const state = new IssuesState(MACHINE, fakes())
     expect(state.connect).toBe(false)
     expect(state.trackers).toEqual({ kind: 'loading' })
+  })
+
+  it('lists nothing before the trackers are read', async () => {
+    const calls = fakes()
+    const state = new IssuesState(MACHINE, calls)
+    await state.list()
+    expect(calls.issueList).not.toHaveBeenCalled()
   })
 
   it.each<[string, () => Promise<Answer<Sources>>, string]>([
@@ -185,19 +218,13 @@ const NOTES_12 = {
   ...issue('#12', 'Notes lose their colour'),
   url: 'https://github.com/acme/notes/issues/12',
   updated_at: '2026-11-10T08:00:00Z',
+  project: NOTES,
 }
 const STORY = { ...ENG_42, updated_at: '2026-11-09T12:00:00Z' }
 
-const everywhere = (): Lister => (project, filter) => {
-  const issues = filter.source === 'shortcut' ? [STORY] : project === NOTES ? [NOTES_12] : [ACME_41]
-  return answered({ project, issues, sources: [listed(filter.source ?? '', issues.length)] })
-}
+const everywhere = live(lists([ACME_41, STORY, NOTES_12], [listed('github', 2), listed('shortcut', 1)]))
 
-const both = () =>
-  fakes(sources(tracker('github'), tracker('shortcut')), everywhere(), [SHOP, choice(NOTES, 'notes')])
-
-const asked = (calls: ReturnType<typeof fakes>) =>
-  calls.issueList.mock.calls.map(([project, filter]) => `${filter.source}@${project}${filter.cached ? ' cached' : ''}`)
+const both = () => fakes(sources(tracker('github'), tracker('shortcut')), everywhere, [SHOP, choice(NOTES, 'notes')])
 
 describe('IssuesState across projects', () => {
   it('reads the trackers of every project', async () => {
@@ -205,49 +232,19 @@ describe('IssuesState across projects', () => {
     expect(calls.issueSources.mock.calls).toEqual([[PROJECT], [NOTES]])
   })
 
-  it('lists a tracker of the account once and GitHub in each project, the cache first', async () => {
+  it('lists every project in one issue list, the cache first', async () => {
     const { calls } = await opened(both())
-    expect(asked(calls)).toEqual([
-      `github@${PROJECT} cached`,
-      `shortcut@${PROJECT} cached`,
-      `github@${NOTES} cached`,
-      `github@${PROJECT}`,
-      `shortcut@${PROJECT}`,
-      `github@${NOTES}`,
-    ])
+    expect(calls.issueList.mock.calls).toEqual([[sent(true)], [sent(false)]])
   })
 
-  it('shows the issues of every project, the newest first, each with the project it was listed with', async () => {
+  it('shows the issues of every project, the newest first, a repository issue with its own project', async () => {
     const { state } = await opened(both())
-    expect(state.issues).toEqual([found(NOTES_12, NOTES), found(STORY, PROJECT, false), found(ACME_41)])
-  })
-
-  it('shows each list as it comes, while the rest are read', async () => {
-    const pending = held<Lists>()
-    const calls = both()
-    calls.issueList.mockImplementation(pending.call)
-    const state = new IssuesState(MACHINE, calls)
-    const loading = state.load()
-    await settled()
-    pending.answer(2, { ...lists([NOTES_12]), project: NOTES })
-    await settled()
-    expect([state.issues, state.loading]).toEqual([[found(NOTES_12, NOTES)], true])
-    pending.answer(0, lists([ACME_41]))
-    pending.answer(1, lists([STORY], [listed('shortcut', 1)]))
-    await settled()
-    ;[3, 4, 5].forEach((at) => pending.answer(at, { ...lists([]), project: at === 5 ? NOTES : PROJECT }))
-    await loading
-    expect([state.issues, state.loading]).toEqual([[], false])
-  })
-
-  it('keeps the lists that came and says why one failed', async () => {
-    const calls = both()
-    calls.issueList.mockImplementation((project, filter) =>
-      project === NOTES && filter.cached !== true ? refusal('gh failed') : everywhere()(project, filter),
-    )
-    const { state } = await opened(calls)
-    expect(state.issues).toEqual([found(NOTES_12, NOTES), found(STORY, PROJECT, false), found(ACME_41)])
-    expect([state.error, state.loading]).toEqual(['gh failed', false])
+    expect(state.issues).toEqual([found(NOTES_12), found(STORY), found(ACME_41)])
+    expect(state.issues.map(({ project, repository }) => [project, repository])).toEqual([
+      [NOTES, true],
+      [PROJECT, false],
+      [PROJECT, true],
+    ])
   })
 
   it('names each project, or gives its id when it does not know it', async () => {
@@ -285,29 +282,17 @@ describe('IssuesState across projects', () => {
 })
 
 describe('IssuesState filters', () => {
-  it('lists the open issues of each connected tracker at first', async () => {
-    const { calls } = await opened(fakes(sources(tracker('github'), tracker('shortcut'))))
-    expect(filtersSent(calls)).toEqual([
-      { ...ANY_FILTERS, source: 'github', cached: true },
-      { ...ANY_FILTERS, source: 'shortcut', cached: true },
-      { ...ANY_FILTERS, source: 'github', cached: false },
-      { ...ANY_FILTERS, source: 'shortcut', cached: false },
-    ])
-  })
-
-  it.each<[string, Partial<typeof ANY_FILTERS>, string[]]>([
-    ['closed ones too', { closed: true }, ['github', 'shortcut']],
-    ['mine', { mine: true }, ['github', 'shortcut']],
-    ['one tracker', { source: 'shortcut' }, ['shortcut']],
-    ['mine, closed ones too, in one tracker', { closed: true, mine: true, source: 'shortcut' }, ['shortcut']],
-  ])('lists %s again', async (_, change, trackers) => {
+  it.each<[string, Partial<Filters>]>([
+    ['closed ones too', { closed: true }],
+    ['mine', { mine: true }],
+    ['one tracker', { source: 'shortcut' }],
+    ['mine, closed ones too, in one tracker', { closed: true, mine: true, source: 'shortcut' }],
+  ])('lists %s again', async (_, change) => {
     const { state, calls } = await opened(fakes(sources(tracker('github'), tracker('shortcut'))))
     calls.issueList.mockClear()
     await state.filter(change)
     expect(state.filters).toEqual({ ...ANY_FILTERS, ...change })
-    expect(filtersSent(calls)).toEqual(
-      [true, false].flatMap((cached) => trackers.map((source) => ({ ...ANY_FILTERS, ...change, source, cached }))),
-    )
+    expect(filtersSent(calls)).toEqual([sent(true, change), sent(false, change)])
   })
 
   it('asks nothing when the filters stay the same', async () => {
@@ -323,7 +308,7 @@ describe('IssuesState filters', () => {
     const { state } = await opened(calls)
     calls.issueList.mockImplementation(pending.call)
     void state.filter({ mine: true })
-    expect(state.swept).toBeNull()
+    expect(state.pages).toBeNull()
     expect(state.loading).toBe(true)
   })
 
@@ -337,7 +322,7 @@ describe('IssuesState filters', () => {
     calls.issueList.mockClear()
     await state.refresh()
     expect(state.filters.source).toBeNull()
-    expect(filtersSent(calls).at(-1)).toEqual({ ...ANY_FILTERS, source: 'github', cached: false })
+    expect(filtersSent(calls).at(-1)).toEqual(sent(false))
   })
 })
 
@@ -380,7 +365,7 @@ describe('IssuesState cached then live', () => {
   })
 
   it('goes on to the live list when the cache cannot be read', async () => {
-    const calls = fakes(sources(tracker('github')), (_project, filter) =>
+    const calls = fakes(sources(tracker('github')), (filter) =>
       filter.cached === true ? refusal('no cache') : answered(lists([ACME_41])),
     )
     const { state } = await opened(calls)
@@ -390,7 +375,7 @@ describe('IssuesState cached then live', () => {
   it('keeps what it shows and says why when the live list fails, and lists again on Try again', async () => {
     const calls = fakes()
     const { state } = await opened(calls)
-    calls.issueList.mockImplementation((_project, filter) =>
+    calls.issueList.mockImplementation((filter) =>
       filter.cached === true ? answered(lists([])) : refusal('gh failed'),
     )
     await state.refresh()
@@ -405,45 +390,323 @@ describe('IssuesState cached then live', () => {
   })
 })
 
+const drained = async () => {
+  for (let tick = 0; tick < 20; tick += 1) {
+    await Promise.resolve()
+  }
+}
+
+const waited = async (time = SEARCH_DELAY) => {
+  await vi.advanceTimersByTimeAsync(time)
+  await drained()
+}
+
 describe('IssuesState search', () => {
-  it.each<[string, string, IssueInfo[]]>([
-    ['nothing typed', '  ', [ACME_41, ACME_38, ENG_42]],
-    ['a key', 'eng-42', [ENG_42]],
-    ['a word of a title', 'COUPON', [ACME_41]],
-    ['a label', 'design', [ACME_38]],
-    ['several words, each somewhere', 'bug  forgets', [ACME_41]],
-    ['a word nowhere', 'invoice', []],
-  ])('filters on the phone by %s', async (_, query, shown) => {
-    const all = lists([ACME_41, ACME_38, ENG_42])
-    const { state, calls } = await opened(fakes(sources(tracker('github')), live(all)))
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('asks the trackers after a pause, the cache first, with the words trimmed and the filters kept', async () => {
+    const { state, calls } = await opened()
+    await state.filter({ closed: true })
     calls.issueList.mockClear()
-    state.query = query
-    expect(state.issues).toEqual(shown.map((one) => found(one)))
+    state.search('  login page ')
+    await waited(SEARCH_DELAY - 1)
+    expect([state.query, calls.issueList.mock.calls.length]).toEqual(['  login page ', 0])
+    await waited(1)
+    const query = 'login page'
+    expect(filtersSent(calls)).toEqual([sent(true, { closed: true, query }), sent(false, { closed: true, query })])
+  })
+
+  it('asks once, with the last words, when typing goes on within the pause', async () => {
+    const { state, calls } = await opened()
+    calls.issueList.mockClear()
+    state.search('lo')
+    await waited(SEARCH_DELAY - 100)
+    state.search('login')
+    await waited()
+    expect(filtersSent(calls)).toEqual([sent(true, { query: 'login' }), sent(false, { query: 'login' })])
+  })
+
+  it('asks nothing for the same words again', async () => {
+    const { state, calls } = await opened()
+    state.search('login')
+    await waited()
+    calls.issueList.mockClear()
+    state.search(' login  ')
+    await waited()
     expect(calls.issueList).not.toHaveBeenCalled()
+  })
+
+  it('lists without a search once the words are cleared', async () => {
+    const { state, calls } = await opened()
+    state.search('login')
+    await waited()
+    calls.issueList.mockClear()
+    state.search('   ')
+    await waited()
+    expect(filtersSent(calls)).toEqual([sent(true), sent(false)])
+  })
+
+  it('lists once with the words when a filter is tapped while the search waits', async () => {
+    const { state, calls } = await opened()
+    calls.issueList.mockClear()
+    state.search('login')
+    await state.filter({ mine: true })
+    await waited()
+    expect(filtersSent(calls)).toEqual([
+      sent(true, { mine: true, query: 'login' }),
+      sent(false, { mine: true, query: 'login' }),
+    ])
+  })
+
+  it('drops an answer for words it no longer shows', async () => {
+    const pending = held<Lists>()
+    const { state, calls } = await opened()
+    calls.issueList.mockImplementation(pending.call)
+    state.search('coupon')
+    await waited()
+    state.search('theme')
+    await waited()
+    pending.answer(0, lists([ACME_41]))
+    await drained()
+    expect(state.pages).toBeNull()
+    pending.answer(1, lists([ACME_38]))
+    await drained()
+    expect(state.issues).toEqual([found(ACME_38)])
+  })
+
+  it('shows what the trackers found, with no filter of its own', async () => {
+    const { state, calls } = await opened()
+    calls.issueList.mockImplementation(live(lists([ACME_38])))
+    state.search('coupon')
+    await waited()
+    expect(state.issues).toEqual([found(ACME_38)])
+  })
+
+  it('asks nothing once it is left', async () => {
+    const { state, calls } = await opened()
+    calls.issueList.mockClear()
+    state.search('login')
+    state.stop()
+    await waited()
+    expect(calls.issueList).not.toHaveBeenCalled()
+  })
+})
+
+const LATER_12 = { ...issue('#12', 'The cart badge lags'), updated_at: '2026-09-14T10:05:00Z', project: NOTES }
+const STORY_7 = {
+  ...ENG_42,
+  key: 'sc-7',
+  url: 'https://app.shortcut.com/acme/story/7',
+  updated_at: '2026-10-01T10:00:00Z',
+}
+
+const PAGED = lists(
+  [ACME_41],
+  [listed('github', 1, { project: NOTES, next: '100' }), listed('shortcut', 0, { next: 'c2hvcnRjdXQ' })],
+)
+
+const paged =
+  (more: Partial<ListedInfo> = {}): Pager =>
+  (project, filter) =>
+    answered(
+      filter.source === 'github'
+        ? { project, issues: [LATER_12], sources: [listed('github', 1, { project, ...more })] }
+        : { project, issues: [STORY_7], sources: [listed('shortcut', 1)] },
+    )
+
+const withPages = (page: Pager = paged()) => fakes(sources(tracker('github')), live(PAGED), [SHOP], page)
+
+describe('IssuesState pages', () => {
+  it('offers more once the live answer has a next page, not from the cached one', async () => {
+    const pending = held<Lists>()
+    const state = new IssuesState(MACHINE, fakes(sources(tracker('github')), pending.call))
+    const loading = state.load()
+    await settled()
+    pending.answer(0, PAGED)
+    await settled()
+    const cached = state.more
+    pending.answer(1, PAGED)
+    await loading
+    expect([cached, state.more]).toEqual([false, true])
+  })
+
+  it('asks each tracker for its next page with the round s filters and search', async () => {
+    const calls = withPages()
+    const state = new IssuesState(MACHINE, calls)
+    state.query = ' login '
+    await state.load()
+    await state.loadMore()
+    const filter = (source: string) => ({ ...sent(false, { query: 'login' }), source })
+    expect(calls.issuePage.mock.calls).toEqual([
+      [NOTES, filter('github'), '100'],
+      [PROJECT, filter('shortcut'), 'c2hvcnRjdXQ'],
+    ])
+  })
+
+  it('adds the rows newest first and asks again from each page s own next', async () => {
+    const calls = withPages(paged({ next: '200' }))
+    const { state } = await opened(calls)
+    await state.loadMore()
+    expect([state.issues, state.more, state.loadingMore]).toEqual([
+      [found(ACME_41), found(STORY_7), found(LATER_12)],
+      true,
+      false,
+    ])
+    calls.issuePage.mockClear()
+    await state.loadMore()
+    expect(calls.issuePage.mock.calls.map(([project, , after]) => [project, after])).toEqual([[NOTES, '200']])
+  })
+
+  it('offers nothing more after the last pages', async () => {
+    const { state } = await opened(withPages())
+    await state.loadMore()
+    expect(state.more).toBe(false)
+    expect(state.issues).toHaveLength(3)
+  })
+
+  it('says why a page failed and asks it again on the next try', async () => {
+    const calls = withPages((project, filter, after) =>
+      filter.source === 'github' ? refusal('GitHub is rate limited') : paged()(project, filter, after),
+    )
+    const { state } = await opened(calls)
+    await state.loadMore()
+    expect([state.moreFailures, state.more, state.issues]).toEqual([
+      [{ source: 'github', name: 'GITHUB', error: 'GitHub is rate limited' }],
+      true,
+      [found(ACME_41), found(STORY_7)],
+    ])
+    calls.issuePage.mockClear()
+    await state.loadMore()
+    expect(calls.issuePage.mock.calls.map(([, filter, after]) => [filter.source, after])).toEqual([['github', '100']])
+  })
+
+  it('takes a page whose tracker failed in its answer as a failed page, keeping its next', async () => {
+    const failing = (project: number) =>
+      answered({ project, issues: [], sources: [listed('github', 0, { project, error: 'GitHub rate limit' })] })
+    const calls = withPages((project, filter, after) =>
+      filter.source === 'github' ? failing(project) : paged()(project, filter, after),
+    )
+    const { state } = await opened(calls)
+    await state.loadMore()
+    expect([state.moreFailures, state.more, state.failures, state.issues]).toEqual([
+      [{ source: 'github', name: 'GITHUB', error: 'GitHub rate limit' }],
+      true,
+      [],
+      [found(ACME_41), found(STORY_7)],
+    ])
+    calls.issuePage.mockClear()
+    await state.loadMore()
+    expect(calls.issuePage.mock.calls.map(([project, , after]) => [project, after])).toEqual([[NOTES, '100']])
+  })
+
+  it('names each tracker whose page failed once, and forgets them on the next try', async () => {
+    const calls = withPages((project) =>
+      answered({ project, issues: [], sources: [listed('github', 0, { error: `down in ${project}` })] }),
+    )
+    const state = new IssuesState(MACHINE, calls)
+    const twice = [PROJECT, NOTES].map((project) => listed('github', 1, { project, next: `${project}` }))
+    calls.issueList.mockImplementation(live(lists([ACME_41], twice)))
+    await state.load()
+    await state.loadMore()
+    const first = state.moreFailures
+    calls.issuePage.mockImplementation(paged())
+    await state.loadMore()
+    const once = [{ source: 'github', name: 'GITHUB', error: `down in ${PROJECT}` }]
+    expect([first, state.moreFailures]).toEqual([once, []])
+  })
+
+  it('asks nothing more while the list or other pages are read', async () => {
+    const pending = held<Lists>()
+    const calls = withPages(pending.call)
+    const { state } = await opened(calls)
+    void state.loadMore()
+    await state.loadMore()
+    expect([calls.issuePage.mock.calls.length, state.loadingMore]).toEqual([2, true])
+    calls.issueList.mockImplementation(held<Lists>().call)
+    void state.refresh()
+    await settled()
+    await state.loadMore()
+    expect(calls.issuePage).toHaveBeenCalledTimes(2)
+  })
+
+  it('drops a page that comes after the filters changed', async () => {
+    const pending = held<Lists>()
+    const { state } = await opened(withPages(pending.call))
+    void state.loadMore()
+    await state.filter({ mine: true })
+    pending.answer(0, lists([LATER_12]))
+    await settled()
+    expect([state.issues, state.loadingMore]).toEqual([[found(ACME_41)], false])
+  })
+
+  it('drops the pages and the next ones for a new search', async () => {
+    vi.useFakeTimers()
+    const calls = withPages()
+    const { state } = await opened(calls)
+    await state.loadMore()
+    calls.issueList.mockImplementation(held<Lists>().call)
+    state.search('cart')
+    await waited()
+    vi.useRealTimers()
+    expect([state.pages, state.more]).toEqual([null, false])
+  })
+})
+
+describe('IssuesState local searches', () => {
+  const searched = lists(
+    [ACME_41],
+    [listed('github', 1, { search: 'tracker' }), listed('asana', 0, { search: 'local' })],
+  )
+
+  it('names a tracker that cornercase searched for, once the live answer came', async () => {
+    const state = new IssuesState(
+      MACHINE,
+      fakes(sources(tracker('github'), tracker('asana')), live(searched, searched)),
+    )
+    state.query = 'login'
+    await state.load()
+    expect(state.searchedHere).toEqual(['ASANA'])
+  })
+
+  it('names none without a search', async () => {
+    const { state } = await opened(fakes(sources(tracker('github'), tracker('asana')), live(searched)))
+    expect(state.searchedHere).toEqual([])
+  })
+
+  it('follows the words the rows were listed with, not the words being typed', async () => {
+    vi.useFakeTimers()
+    const calls = fakes(sources(tracker('github'), tracker('asana')), live(searched, searched))
+    const state = new IssuesState(MACHINE, calls)
+    state.query = 'login'
+    await state.load()
+    calls.issueList.mockImplementation(held<Lists>().call)
+    state.search('')
+    const typing = [state.listedQuery, state.searchedHere]
+    await waited()
+    vi.useRealTimers()
+    expect([typing, state.listedQuery]).toEqual([['login', ['ASANA']], ''])
   })
 })
 
 describe('IssuesState partial lists', () => {
   it('lists what came and one failure per tracker that failed, by its name', async () => {
-    const partial = lists([ACME_41], [listed('github', 1), listed('shortcut', 0, 'Shortcut rejected the token')])
+    const failing = listed('shortcut', 0, { error: 'Shortcut rejected the token' })
+    const partial = lists([ACME_41], [listed('github', 1), failing])
     const { state } = await opened(fakes(sources(tracker('github'), tracker('shortcut')), live(partial)))
     expect(state.issues).toEqual([found(ACME_41)])
     expect(state.failures).toEqual([{ source: 'shortcut', name: 'SHORTCUT', error: 'Shortcut rejected the token' }])
   })
 
   it('names a failing tracker it does not know by its id', async () => {
-    const partial = lists([], [listed('plane', 0, 'Plane is down')])
+    const partial = lists([], [listed('plane', 0, { error: 'Plane is down' })])
     const { state } = await opened(fakes(sources(tracker('github')), live(partial)))
     expect(state.failures).toEqual([{ source: 'plane', name: 'plane', error: 'Plane is down' }])
-  })
-
-  it.each<[string, ListedInfo[], boolean]>([
-    ['a tracker listed as many as cornercase lists', [listed('github', 1), listed('shortcut', CAP)], true],
-    ['every tracker listed fewer', [listed('github', CAP - 1), listed('shortcut', 3)], false],
-    ['only a failed tracker counts as many', [listed('shortcut', CAP, 'rate limited')], false],
-  ])('asks to narrow the filters when %s', async (_, counts, capped) => {
-    const { state } = await opened(fakes(sources(tracker('github')), live(lists([ACME_41], counts))))
-    expect(state.capped).toBe(capped)
   })
 })
 
@@ -459,32 +722,12 @@ describe('IssuesState stale answers', () => {
     await settled()
     pending.answer(0, lists([ENG_42]))
     await first
-    expect(state.swept).toBeNull()
+    expect(state.pages).toBeNull()
     pending.answer(1, lists([ACME_38]))
     await settled()
     pending.answer(2, lists([ACME_41]))
     await second
     expect(state.issues).toEqual([found(ACME_41)])
-  })
-
-  it('drops a list of a project that comes after the filters changed', async () => {
-    const pending = held<Lists>()
-    const calls = both()
-    const { state } = await opened(calls)
-    calls.issueList.mockImplementation(pending.call)
-    void state.filter({ mine: true })
-    await settled()
-    void state.filter({ mine: false })
-    await settled()
-    pending.answer(2, { ...lists([NOTES_12]), project: NOTES })
-    await settled()
-    expect([state.swept, pending.waiting.length]).toEqual([null, 6])
-  })
-
-  it('drops a list that comes for another project', async () => {
-    const calls = fakes(sources(tracker('github')), live({ ...lists([ENG_42]), project: PROJECT + 1 }))
-    const { state } = await opened(calls)
-    expect([state.swept, state.loading]).toEqual([null, false])
   })
 
   it('drops what comes once it is left', async () => {
@@ -495,7 +738,7 @@ describe('IssuesState stale answers', () => {
     state.stop()
     pending.answer(0, lists([ACME_41]))
     await loading
-    expect(state.swept).toBeNull()
+    expect(state.pages).toBeNull()
     expect(pending.waiting).toHaveLength(1)
     await state.filter({ mine: true })
     expect(pending.waiting).toHaveLength(1)

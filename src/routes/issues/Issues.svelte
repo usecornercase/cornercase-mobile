@@ -2,6 +2,7 @@
   import type { SourceInfo_Serialize as SourceInfo } from '../../lib/bindings'
   import type { Failure, Filters, IssuesState } from '../../lib/issues.svelte'
   import type { Found } from '../../lib/issueSweep'
+  import { atEnd } from '../../lib/thread'
   import Button from '../../lib/ui/Button.svelte'
   import NavBar from '../../lib/ui/NavBar.svelte'
   import SearchField from '../../lib/ui/SearchField.svelte'
@@ -60,7 +61,7 @@
   ])
 
   const empty = $derived.by(() => {
-    if (issues.query.trim() !== '') {
+    if (issues.listedQuery !== '') {
       return 'No issue matches the search'
     }
     return filters.closed ? 'No issues' : 'No open issues'
@@ -72,7 +73,21 @@
   }
 
   const retry = () => void issues.retry()
+
+  const MORE_MARGIN = 400
+
+  const loadMore = () => void issues.loadMore()
+
+  const nearEnd = () => atEnd(scrollY, innerHeight, document.documentElement.scrollHeight, MORE_MARGIN)
+
+  const reachEnd = () => {
+    if (issues.more && issues.moreFailures.length === 0 && nearEnd()) {
+      loadMore()
+    }
+  }
 </script>
+
+<svelte:window onscroll={reachEnd} />
 
 {#snippet group(label: string, segments: Segment[])}
   <div class="segments" role="group" aria-label={label}>
@@ -100,7 +115,7 @@
 <section class="screen">
   <NavBar {backTo} title="Issues" {onback} topmost measure="column">
     {#snippet right()}
-      {#if issues.loading && issues.swept !== null}
+      {#if issues.loading && issues.pages !== null}
         <span class="busy"><Spinner /></span>
       {/if}
     {/snippet}
@@ -112,7 +127,11 @@
   {:else if issues.connect}
     <Connect sources={trackers.sources} onretry={() => void issues.load()} />
   {:else}
-    <SearchField label="Search issues" bind:value={issues.query} />
+    <SearchField
+      label="Search issues"
+      value={issues.query}
+      oninput={(event) => issues.search(event.currentTarget.value)}
+    />
     <div class="filters">
       {@render group('State', states)}
       {@render group('People', people)}
@@ -126,21 +145,31 @@
     {#if issues.error !== null}
       {@render failed(issues.error)}
     {/if}
+    {#each issues.searchedHere as name (name)}
+      <p class="note">{name} has no search of its own: cornercase filtered what it lists.</p>
+    {/each}
     {#if shown.length > 0}
       <ul class="issues">
         {#each shown as issue (`${issue.project}:${issue.source}:${issue.key}`)}
           <li><IssueRow {issue} where={whereOf(issue)} {now} {onopen} /></li>
         {/each}
       </ul>
-    {:else if issues.swept === null}
+    {:else if issues.pages === null}
       {#if issues.loading}
         <p class="note"><Spinner />Reading the issues…</p>
       {/if}
     {:else}
       <p class="note">{empty}</p>
     {/if}
-    {#if issues.capped}
-      <p class="note">A tracker has more issues than these. Narrow the filters to see the rest.</p>
+    {#if issues.more}
+      {#each issues.moreFailures as failure (failure.source)}
+        <p class="note failing">{failure.name}: {failure.error}</p>
+      {/each}
+      <div class="more">
+        <Button tone="plain" busy={issues.loadingMore} onclick={loadMore}>
+          {issues.loadingMore ? 'Reading more issues…' : 'More issues'}
+        </Button>
+      </div>
     {/if}
   {/if}
 </section>
@@ -217,6 +246,10 @@
   .reason {
     color: var(--failed);
     overflow-wrap: anywhere;
+  }
+
+  .more {
+    display: flex;
   }
 
   .failed {

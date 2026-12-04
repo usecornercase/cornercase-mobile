@@ -101,6 +101,7 @@ const TICKET: IssueInfo = {
   author: 'ada',
   updated_at: '2026-11-08T17:02:11Z',
   branch: 'ada/sc-7/refunds',
+  project: null,
 }
 
 const place = (project: number, workspace: number | null, label: string): PlaceInfo => ({
@@ -524,6 +525,7 @@ describe('StartForm from an issue', () => {
     key: 'sc-7',
     source: 'shortcut',
     issue_branch: 'ada/sc-7/refunds',
+    prompt: '',
     accounts: [],
   })
 
@@ -551,6 +553,20 @@ describe('StartForm from an issue', () => {
     expect(commands.startAgent).not.toHaveBeenCalled()
     expect(onstarted.mock.calls).toEqual([[STARTED, 'codex']])
     expect(memory.agent).toBe('codex')
+  })
+
+  it("sends the user's words with the issue", async () => {
+    const { form, commands } = await fromIssue()
+    form.prompt = 'Keep it small'
+    await form.startIssue()
+    expect(commands.startIssue.mock.calls).toEqual([[{ ...sent('ada/sc-7/refunds'), prompt: 'Keep it small' }]])
+  })
+
+  it('sends empty words when none were typed, and needs none', async () => {
+    const { form, commands } = await fromIssue()
+    await form.startIssue()
+    expect(commands.startIssue.mock.calls).toEqual([[sent('ada/sc-7/refunds')]])
+    expect(form.promptError).toBeNull()
   })
 
   it('needs no prompt but refuses no agent under its field without sending', async () => {

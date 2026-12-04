@@ -77,6 +77,7 @@ macro_rules! app_commands {
             files::files_search_stop,
             issues::issue_sources,
             issues::issue_list,
+            issues::issue_page,
             issues::issue_read,
             flows::issue_flows,
             flows::start_flow,

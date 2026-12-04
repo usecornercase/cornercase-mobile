@@ -2,7 +2,9 @@ use rstest::rstest;
 use serde_json::json;
 
 use super::*;
-use crate::cli::issues::fixtures::{CONNECTED, NONE_CONNECTED, PARTIAL_LIST, PLACES, WITH_COMMENTS};
+use crate::cli::issues::fixtures::{
+    ALL_PROJECTS, CONNECTED, NONE_CONNECTED, PAGE, PARTIAL_LIST, PLACES, SEARCHED, WITH_COMMENTS,
+};
 use crate::error::Error;
 use crate::transport::fake::FakeTransport;
 use crate::transport::partial_json;
@@ -28,7 +30,15 @@ fn place(project: u64, workspace: Option<u64>, label: &str, worktree: bool) -> P
 }
 
 fn filter(source: Option<&str>, closed: bool, mine: bool, cached: bool) -> ListFilter {
-    ListFilter { source: source.map(str::to_owned), closed, mine, cached }
+    ListFilter { source: source.map(str::to_owned), closed, mine, cached, query: String::new() }
+}
+
+fn searching(query: &str) -> ListFilter {
+    ListFilter { query: query.to_owned(), ..ListFilter::default() }
+}
+
+fn listed(source: &str, count: u32) -> ListedInfo {
+    ListedInfo { source: source.to_owned(), count, ..ListedInfo::default() }
 }
 
 mod the_sources {
@@ -113,6 +123,7 @@ mod a_list {
             author: "grace".to_owned(),
             updated_at: "2026-11-09T09:20:24Z".to_owned(),
             branch: "issue-41-checkout-forgets-the-coupon".to_owned(),
+            project: None,
         };
         let read = lists(PARTIAL_LIST);
         assert_eq!((read.project, read.issues.len()), (7, 2));
@@ -130,14 +141,41 @@ mod a_list {
     #[test]
     fn reads_how_many_each_tracker_listed_and_which_failed() {
         let read = lists(PARTIAL_LIST);
-        let github = ListedInfo { source: "github".to_owned(), count: 2, cached: false, error: None };
-        let shortcut = ListedInfo {
-            source: "shortcut".to_owned(),
-            count: 0,
-            cached: false,
-            error: Some("Shortcut rejected the token".to_owned()),
-        };
-        assert_eq!(read.sources, [github, shortcut]);
+        let shortcut = ListedInfo { error: Some("Shortcut rejected the token".to_owned()), ..listed("shortcut", 0) };
+        assert_eq!(read.sources, [listed("github", 2), shortcut]);
+    }
+
+    #[test]
+    fn reads_each_repository_issue_s_project_and_none_for_an_account_tracker_s() {
+        let read = lists(ALL_PROJECTS);
+        let projects: Vec<_> = read.issues.iter().map(|issue| (issue.key.as_str(), issue.project)).collect();
+        assert_eq!(projects, [("#41", Some(7)), ("#3", Some(9)), ("sc-48", None)]);
+        assert_eq!(read.project, 7);
+    }
+
+    #[test]
+    fn reads_each_tracker_s_project_and_next_page() {
+        let read = lists(ALL_PROJECTS);
+        let expected = [
+            ListedInfo { project: Some(7), next: Some("100".to_owned()), ..listed("github", 100) },
+            ListedInfo { project: Some(9), ..listed("github", 1) },
+            ListedInfo { next: Some("c2hvcnRjdXQ".to_owned()), ..listed("shortcut", 2) },
+        ];
+        assert_eq!(read.sources, expected);
+    }
+
+    #[test]
+    fn reads_how_each_tracker_searched() {
+        let read = lists(SEARCHED);
+        let searched: Vec<_> = read.sources.iter().map(|listed| (listed.source.as_str(), listed.search)).collect();
+        assert_eq!(searched, [("github", Some(SearchedBy::Tracker)), ("asana", Some(SearchedBy::Local))]);
+    }
+
+    #[test]
+    fn reads_a_last_page_without_a_next_one() {
+        let read = lists(PAGE);
+        assert_eq!(read.sources, [ListedInfo { project: Some(7), ..listed("github", 1) }]);
+        assert_eq!(read.issues[0].project, Some(7));
     }
 }
 
@@ -207,6 +245,27 @@ mod leniency {
         assert_eq!((issue.key.as_str(), issue.url.as_str()), ("#4", ""));
     }
 
+    #[rstest]
+    #[case::the_tracker("tracker", SearchedBy::Tracker)]
+    #[case::cornercase("local", SearchedBy::Local)]
+    #[case::a_new_way("semantic", SearchedBy::Other)]
+    fn reads_how_a_tracker_searched(#[case] search: &str, #[case] expected: SearchedBy) {
+        let line = json!({ "sources": [{ "source": "github", "search": search }] });
+        assert_eq!(lists(&line.to_string()).sources[0].search, Some(expected));
+    }
+
+    #[test]
+    fn reads_an_older_list_without_projects_pages_or_searches() {
+        let older = json!({
+            "project": 3,
+            "issues": [{ "source": "github", "key": "#4" }],
+            "sources": [{ "source": "github", "count": 1 }]
+        });
+        let read = lists(&older.to_string());
+        assert_eq!(read.issues[0].project, None);
+        assert_eq!(read.sources, [listed("github", 1)]);
+    }
+
     #[test]
     fn reads_missing_fields_as_their_defaults() {
         assert_eq!(sources("{}"), Sources::default());
@@ -220,6 +279,7 @@ mod leniency {
     fn reads_a_filter_from_the_app_with_missing_fields() {
         let read: ListFilter = serde_json::from_value(json!({ "mine": true })).expect("a filter");
         assert_eq!(read, filter(None, false, true, false));
+        assert_eq!(read.query, "");
     }
 }
 
@@ -242,11 +302,33 @@ mod the_arguments {
         filter(Some(" linear "), true, true, true),
         &["--source=linear", "--closed", "--assignee", "me", "--cached"]
     )]
-    fn list_with_the_filters(#[case] filter: ListFilter, #[case] flags: &[&str]) {
-        let mut expected = vec!["issue", "list", "--project", "7"];
+    #[case::a_search(searching("  login  "), &["--query=login"])]
+    #[case::a_search_like_an_option(searching("-v"), &["--query=-v"])]
+    #[case::a_blank_search_as_none(searching("   "), &[])]
+    fn list_every_project_with_the_filters(#[case] filter: ListFilter, #[case] flags: &[&str]) {
+        let mut expected = vec!["issue", "list", "--all-projects"];
         expected.extend(flags);
         expected.push("--json");
-        assert_eq!(list_args(7, &filter), expected);
+        assert_eq!(list_args(&filter), expected);
+    }
+
+    #[rstest]
+    #[case::from_the_tracker(false)]
+    #[case::never_from_the_cache(true)]
+    fn ask_for_a_later_page_of_one_tracker_in_one_project(#[case] cached: bool) {
+        let filter = ListFilter { query: "login".to_owned(), ..filter(Some("github"), true, false, cached) };
+        let expected = [
+            "issue",
+            "list",
+            "--project",
+            "7",
+            "--source=github",
+            "--closed",
+            "--query=login",
+            "--after=100",
+            "--json",
+        ];
+        assert_eq!(page_args(7, &filter, " 100 "), expected);
     }
 
     #[rstest]
@@ -264,10 +346,10 @@ mod the_arguments {
 mod a_partial_list {
     use super::*;
 
-    const LIST: [&str; 5] = ["issue", "list", "--project", "7", "--json"];
+    const LIST: [&str; 4] = ["issue", "list", "--all-projects", "--json"];
 
     async fn listed(fake: &FakeTransport) -> Result<Lists, Error> {
-        partial_json(fake, list_args(7, &ListFilter::default())).await
+        partial_json(fake, list_args(&ListFilter::default())).await
     }
 
     #[tokio::test]
