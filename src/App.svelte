@@ -19,7 +19,6 @@
   import { apply, connecting, firstToConnect, onTheBar, screen, type Screen } from './lib/connection'
   import { DemoExit } from './lib/demoExit'
   import { FilesState } from './lib/files.svelte'
-  import { LocalHistory } from './lib/history'
   import { IssuesState, IssueState } from './lib/issues.svelte'
   import type { Found } from './lib/issueSweep'
   import { latestWins } from './lib/join'
@@ -70,7 +69,6 @@
     close: commands.questionClose,
     listen: (heard) => events.questionChanged.listen((event) => heard(event.payload)),
   }
-  const history = new LocalHistory(commands)
 
   const route = $derived(router.current)
   const shownMachine = $derived(current.machine)
@@ -87,7 +85,7 @@
       : new Chat(
           owner,
           pane,
-          commands.lastMessage,
+          commands.messages,
           commands.send,
           commands.keys,
           commands.markReviewed,
@@ -95,7 +93,6 @@
           haptics,
           timers,
           asker,
-          history,
         ),
   )
   const seen = $derived(chat?.row != null)
@@ -470,10 +467,12 @@
       events.agentsChanged.listen((event) => show(apply(current, event.payload))),
       events.paneStatusChanged.listen((event) => {
         if (chat !== null && touches(event.payload, chat.machine, chat.pane)) {
-          if (event.payload.pane === null) {
-            chat.lose()
-          }
           void chat.refresh()
+        }
+      }),
+      events.lastMessageChanged.listen((event) => {
+        if (chat !== null && touches(event.payload, chat.machine, chat.pane)) {
+          chat.heardMessage()
         }
       }),
       events.toast.listen((event) => toasts.push(event.payload)),

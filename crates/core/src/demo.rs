@@ -19,6 +19,7 @@ mod dispatch;
 mod empty;
 mod files;
 mod follow;
+mod messages;
 mod question;
 mod queue;
 mod start;

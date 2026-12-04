@@ -36,7 +36,8 @@ pub fn run() {
             let data_dir = app.path().app_data_dir();
             let store = secrets::store(app.handle());
             let routes = secrets::routes(data_dir.as_deref().ok(), Arc::clone(&store));
-            app.manage(AppState::load(data_dir, &*store, routes).keeping_history(app.path().app_cache_dir().ok()));
+            state::forget_kept_conversations(app.path().app_cache_dir().ok().as_deref());
+            app.manage(AppState::load(data_dir, &*store, routes));
             network::follow_in_background(app.handle(), paths);
             Ok(())
         })

@@ -6,7 +6,6 @@ pub(crate) mod demo;
 pub(crate) mod error;
 pub(crate) mod files;
 pub(crate) mod flows;
-pub(crate) mod history;
 pub(crate) mod identity;
 pub(crate) mod issues;
 pub(crate) mod machines;

@@ -79,11 +79,14 @@ mod the_contract {
         let (store, driver) = store_on(vec![route(LAN)], vec![(LAN, contract(BEFORE_THE_CLI))], &asked);
         let lacking = |name: &str, kind: Kind| Missing { name: name.to_owned(), kind, reason: None };
         let expected = vec![
+            lacking("read-messages", Kind::Operation),
             lacking("app-routes", Kind::Operation),
             lacking("pending-question", Kind::Operation),
             lacking("cli-endpoint", Kind::Feature),
             lacking("cli-tls", Kind::Feature),
             lacking("pending-question", Kind::Feature),
+            lacking("read-messages", Kind::Feature),
+            lacking("last-message-events", Kind::Feature),
         ];
         assert_eq!(settled(&store, driver).await, connections(Connection::Missing(expected)));
         assert_eq!(asked.all(), [format!("{LAN}: contract --json")]);

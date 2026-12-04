@@ -1,12 +1,12 @@
 use std::collections::HashMap;
 use std::fmt::Display;
-use std::path::PathBuf;
+use std::fs;
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use cornercase_core::error::Error;
-use cornercase_core::history::HistoryEntry;
-use cornercase_core::history::store::JsonFolderStore;
 use cornercase_core::identity::Identity;
 use cornercase_core::machines::MachineId;
 use cornercase_core::machines::registry::Machines;
@@ -25,7 +25,7 @@ use crate::state::attached::AttachedImages;
 pub(crate) mod attached;
 
 const MACHINES_FILE: &str = "machines.json";
-const HISTORY_FOLDER: &str = "history";
+const OLD_CONVERSATIONS: &str = "history";
 const REDEEMED_FOR: Duration = Duration::from_mins(10);
 pub(crate) const DEMO: MachineId = MachineId(0xFFFF_FFFF);
 
@@ -36,14 +36,12 @@ pub(crate) struct AppState {
     network: Mutex<Option<Network>>,
     boots: Mutex<HashMap<MachineId, String>>,
     attached: AttachedImages,
-    history: Mutex<Option<JsonFolderStore>>,
     redeemed: Mutex<Option<Redeemed>>,
     demo: Mutex<Option<Demo>>,
 }
 
 pub(crate) struct Demo {
     pub(crate) previous: Option<MachineId>,
-    history: HashMap<(String, u64), Vec<HistoryEntry>>,
 }
 
 struct Redeemed {
@@ -88,14 +86,9 @@ impl AppState {
             network: Mutex::new(None),
             boots: Mutex::new(HashMap::new()),
             attached: AttachedImages::default(),
-            history: Mutex::new(None),
             redeemed: Mutex::new(None),
             demo: Mutex::new(None),
         }
-    }
-
-    pub(crate) fn keeping_history(self, cache_dir: Option<PathBuf>) -> Self {
-        Self { history: Mutex::new(cache_dir.map(|folder| JsonFolderStore::new(folder.join(HISTORY_FOLDER)))), ..self }
     }
 
     pub(crate) fn machines<T>(
@@ -140,10 +133,6 @@ impl AppState {
         &self.attached
     }
 
-    pub(crate) fn history(&self) -> MutexGuard<'_, Option<JsonFolderStore>> {
-        self.history.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
     pub(crate) fn redeemed(&self, code: &str, secret: Token) {
         let code = code.trim().to_owned();
         *self.redeemed_slot() = Some(Redeemed { code, secret, until: Instant::now() + REDEEMED_FOR });
@@ -169,22 +158,11 @@ impl AppState {
     }
 
     pub(crate) fn entered_demo(&self, previous: Option<MachineId>) {
-        *self.demo_slot() = Some(Demo { previous, history: HashMap::new() });
+        *self.demo_slot() = Some(Demo { previous });
     }
 
     pub(crate) fn in_demo(&self) -> bool {
         self.demo_slot().is_some()
-    }
-
-    pub(crate) fn demo_history(&self, boot: &str, pane: u64) -> Vec<HistoryEntry> {
-        let demo = self.demo_slot();
-        demo.as_ref().and_then(|demo| demo.history.get(&(boot.to_owned(), pane)).cloned()).unwrap_or_default()
-    }
-
-    pub(crate) fn kept_in_demo(&self, boot: &str, pane: u64, entries: &[HistoryEntry]) {
-        if let Some(demo) = self.demo_slot().as_mut() {
-            demo.history.insert((boot.to_owned(), pane), entries.to_vec());
-        }
     }
 
     pub(crate) fn left_demo(&self) -> Option<Demo> {
@@ -197,6 +175,16 @@ impl AppState {
 
     fn redeemed_slot(&self) -> MutexGuard<'_, Option<Redeemed>> {
         self.redeemed.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+pub(crate) fn forget_kept_conversations(cache_dir: Option<&Path>) {
+    let Some(folder) = cache_dir else { return };
+    match fs::remove_dir_all(folder.join(OLD_CONVERSATIONS)) {
+        Err(error) if error.kind() != ErrorKind::NotFound => {
+            eprintln!("cornercase-mobile: the old conversations were not removed: {:?}", error.kind());
+        }
+        _ => {}
     }
 }
 

@@ -6,7 +6,6 @@ import {
   type Clock,
   type MarkReviewed,
   type PressKey,
-  type ReadLast,
   type SendText,
 } from '../../lib/chat.svelte'
 import { fakeAsker, fakeClock } from '../../lib/chatFakes'
@@ -32,7 +31,7 @@ export const ROW: AgentRow = {
   project_name: 'web',
 }
 
-export const unread: ReadLast = () => new Promise(() => {})
+export const unread: History = () => new Promise(() => {})
 
 export const unsent: SendText = () => new Promise(() => {})
 
@@ -48,8 +47,6 @@ export const unattached: Images = {
 
 export const unasked = fakeAsker().asker
 
-export const unkept: History = { open: () => Promise.resolve({ entries: [], keep: () => {} }) }
-
 export const CHIPS: Chip[] = [
   { id: 1, name: 'IMG_0042.jpg', size: '47 KiB', thumbnail: null, pasted: false },
   { id: 2, name: 'pasted.png', size: '900 B', thumbnail: null, pasted: false },
@@ -60,7 +57,7 @@ export const still = { impactFeedback: () => Promise.resolve({ status: 'ok' as c
 export const flat = (text: string) => text.replace(/\s+/g, ' ')
 
 export const chatWith = (row: AgentRow | null, draft = '') => {
-  const chat = new Chat(1, ROW.pane, unread, unsent, unpressed, unmarked, unattached, still, timers, unasked, unkept)
+  const chat = new Chat(1, ROW.pane, unread, unsent, unpressed, unmarked, unattached, still, timers, unasked)
   if (row !== null) {
     chat.see(1, [row])
   }
@@ -79,7 +76,7 @@ export const clockAt = (millis: number) => {
 }
 
 export const lineChat = (status: string | null, since: string | null = ROW.since, clock: Clock = clockAt(LATER).clock) => {
-  const chat = new Chat(1, ROW.pane, unread, unsent, unpressed, unmarked, unattached, still, clock, unasked, unkept)
+  const chat = new Chat(1, ROW.pane, unread, unsent, unpressed, unmarked, unattached, still, clock, unasked)
   chat.see(1, [{ ...ROW, status, since }])
   return chat
 }

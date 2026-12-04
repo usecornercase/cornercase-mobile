@@ -1,44 +1,48 @@
 <script lang="ts">
-  import type { HistoryEntry_Serialize as Entry } from '../../lib/bindings'
-  import type { Chat } from '../../lib/chat.svelte'
-  import { sendNews, shownState } from '../../lib/thread'
+  import type { Chat, Outgoing } from '../../lib/chat.svelte'
+  import { sendNews } from '../../lib/thread'
   import Button from '../../lib/ui/Button.svelte'
   import Icon from '../../lib/ui/Icon.svelte'
   import Spinner from '../../lib/ui/Spinner.svelte'
 
-  type You = Extract<Entry, { kind: 'you' }>
+  type State = Outgoing['state']
 
-  const NAMES: Record<ReturnType<typeof shownState>, string> = {
+  const NAMES: Record<State, string> = {
     sending: 'sending',
     sent: 'sent',
     failed: 'not sent',
-    unconfirmed: 'not confirmed',
   }
 
-  let { entry, chat }: { entry: You; chat: Chat | null } = $props()
+  let {
+    text,
+    chips,
+    state,
+    reason,
+    chat,
+  }: { text: string; chips: string[]; state: State | null; reason: string | null; chat: Chat | null } = $props()
 
-  const shown = $derived(shownState(entry.state, chat !== null))
+  const label = $derived(state === null ? 'Your message' : `Your message, ${NAMES[state]}`)
 </script>
 
-<article class="sent" aria-label="Your message, {NAMES[shown]}">
+<article class="sent" aria-label={label}>
   <div class="bubble">
-    {#if entry.text !== ''}
-      <p class="text">{entry.text}</p>
+    {#if text !== ''}
+      <p class="text">{text}</p>
     {/if}
-    {#if entry.chips.length > 0}
+    {#if chips.length > 0}
       <ul class="chips">
-        {#each entry.chips as chip, index (index)}
+        {#each chips as chip, index (index)}
           <li class="chip">{chip}</li>
         {/each}
       </ul>
     {/if}
   </div>
-  {#if shown === 'sending'}
+  {#if state === 'sending'}
     <p class="state"><Spinner />Sending…</p>
-  {:else if shown === 'sent'}
+  {:else if state === 'sent'}
     <p class="state"><Icon name="check" size={14} />Sent</p>
-  {:else if shown === 'failed'}
-    <p class="state failed"><Icon name="circle-alert" size={14} />{sendNews(entry)}</p>
+  {:else if state === 'failed'}
+    <p class="state failed"><Icon name="circle-alert" size={14} />{sendNews({ state, reason })}</p>
     {#if chat !== null}
       <div class="actions">
         <Button tone="plain" resting={!chat.canRetry} onclick={() => void chat.retry()}>
@@ -47,8 +51,6 @@
         <Button tone="plain" onclick={() => chat.edit()}><Icon name="pencil" size={16} />Edit</Button>
       </div>
     {/if}
-  {:else}
-    <p class="state"><Icon name="circle-alert" size={14} />Not confirmed: the chat closed before an answer came back</p>
   {/if}
 </article>
 

@@ -1,4 +1,3 @@
-use std::collections::HashMap;
 use std::pin::pin;
 use std::sync::{Mutex, PoisonError};
 
@@ -7,6 +6,7 @@ use tokio::sync::watch;
 use tokio::time::{self, Instant};
 
 use super::changes::Listed;
+use super::status::Told;
 use super::surface::Surface;
 use super::world::World;
 use crate::cli::changes::Mode;
@@ -46,7 +46,8 @@ async fn view(world: &Mutex<World>, out: OutSink, tab: u64, size: Size) -> Resul
 }
 
 async fn events(world: &Mutex<World>, out: OutSink) -> Result<Exit, Error> {
-    let mut told = HashMap::new();
+    let since = world.lock().unwrap_or_else(PoisonError::into_inner).now();
+    let mut told = Told::since(since);
     followed(world, out, move |world| Ok(world.events(&mut told))).await
 }
 

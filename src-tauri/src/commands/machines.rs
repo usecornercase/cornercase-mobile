@@ -6,7 +6,6 @@ use tauri::{AppHandle, Runtime, State};
 use crate::commands::connection::Launcher;
 use crate::commands::demo;
 use crate::commands::error::CommandError;
-use crate::commands::history;
 use crate::events::{ConnectionChanged, Emit, Emitted};
 use crate::state::{AppState, DEMO};
 use crate::view::{ConnectionView, MachineList};
@@ -92,9 +91,6 @@ pub(crate) fn remove(state: &AppState, emit: &dyn Emit, id: MachineId) -> Result
 }
 
 fn release(state: &AppState, emit: &dyn Emit, id: MachineId) {
-    if let Err(line) = history::forget(state, id) {
-        eprintln!("{line}");
-    }
     let mut active = state.active();
     if active.as_ref().is_some_and(|active| active.machine() == id) {
         *active = None;

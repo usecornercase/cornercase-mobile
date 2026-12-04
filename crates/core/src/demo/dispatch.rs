@@ -68,7 +68,7 @@ pub(super) async fn run(
         Kind::Input => queue::input(stdin, out).await,
         Kind::Pasted => queue::pasted(&argv, stdin).await.sent(&mut out).await,
         Kind::Followed(followed) => follow::run(world, followed, out).await,
-        Kind::Answered => answered(world, &argv).sent(&mut out).await,
+        Kind::Answered => answered(world, &argv, None).sent(&mut out).await,
     }
 }
 
@@ -87,17 +87,17 @@ fn kind(argv: &[String]) -> Kind {
     }
 }
 
-pub(super) fn answered(world: &Mutex<World>, argv: &[String]) -> Answer {
+pub(super) fn answered(world: &Mutex<World>, argv: &[String], stdin: Option<&str>) -> Answer {
     let mut world = world.lock().unwrap_or_else(PoisonError::into_inner);
     world.settle();
-    answer(&mut world, argv)
+    answer(&mut world, argv, stdin)
 }
 
-fn answer(world: &mut World, argv: &[String]) -> Answer {
+fn answer(world: &mut World, argv: &[String], stdin: Option<&str>) -> Answer {
     match (argv.first().map(String::as_str), pane(argv)) {
         (Some("contract"), _) if flagged(argv, "--json") => Answer::printed(world.contract()),
         (Some("send"), Some(pane)) => {
-            world.sent(pane);
+            world.sent(pane, stdin.unwrap_or_default());
             Answer::printed(String::new())
         }
         (Some("keys"), Some(pane)) => {
@@ -115,9 +115,9 @@ fn answer(world: &mut World, argv: &[String]) -> Answer {
         (Some("issue" | "flow"), _) => empty::answer(argv),
         (Some("changes"), _) => changes::answer(world, argv),
         (Some("files"), _) => files::answer(world, argv),
-        (Some("read"), Some(pane)) if flagged(argv, "--last-message") && flagged(argv, "--json") => world
-            .last_message(pane)
-            .map_or_else(|| Answer::unknown(argv), |read| read.map_or_else(Answer::failed, Answer::printed)),
+        (Some("read"), Some(pane)) if flagged(argv, "--messages") && flagged(argv, "--json") => {
+            world.messages(pane, argv).map_or_else(Answer::failed, Answer::printed)
+        }
         (Some("read"), Some(pane)) if flagged(argv, "--pending") && flagged(argv, "--json") => {
             world.pending(pane).map_or_else(Answer::failed, Answer::printed)
         }

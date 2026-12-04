@@ -7,6 +7,7 @@ use tokio::time::Instant;
 use super::changes::{self, Diffs};
 use super::data;
 use super::files::Tree;
+use super::messages::{ASSISTANT, Said};
 use super::question::Question;
 use super::surface::Row;
 use crate::board::places;
@@ -19,7 +20,8 @@ const BOOT: &str = "demo";
 pub(crate) struct World {
     pub(super) session: Snapshot,
     pub(super) changed: HashMap<u64, SystemTime>,
-    pub(super) written: HashMap<u64, SystemTime>,
+    pub(super) said: HashMap<u64, Vec<Said>>,
+    pub(super) replied: HashMap<u64, SystemTime>,
     pub(super) replies: Vec<String>,
     pub(super) turns: HashMap<u64, u64>,
     pub(super) due: HashMap<u64, (Instant, &'static str)>,
@@ -52,12 +54,15 @@ impl Default for World {
         let issued = issued.max().unwrap_or_default();
         let changed: HashMap<u64, SystemTime> =
             data::ages().map(|(pane, ago)| (pane, entered.checked_sub(ago).unwrap_or(entered))).collect();
+        let replies = data::replies();
+        let said = seeded(&session, &changed, &replies);
         Self {
             told: watch::Sender::new(session.revision),
             session,
-            written: changed.clone(),
+            said,
+            replied: HashMap::new(),
             changed,
-            replies: data::replies(),
+            replies,
             turns: HashMap::new(),
             due: HashMap::new(),
             questions: data::questions(),
@@ -71,6 +76,17 @@ impl Default for World {
             started: Instant::now(),
         }
     }
+}
+
+fn seeded(session: &Snapshot, changed: &HashMap<u64, SystemTime>, replies: &[String]) -> HashMap<u64, Vec<Said>> {
+    let agents = places(session).filter(|place| place.pane.agent.is_some()).map(|place| place.pane.id);
+    let aged = agents.filter_map(|pane| Some((pane, *changed.get(&pane)?)));
+    aged.map(|(pane, written)| (pane, vec![Said::new(ASSISTANT, reply(replies, pane, 0), written)])).collect()
+}
+
+pub(super) fn reply(replies: &[String], pane: u64, turn: u64) -> String {
+    let at = usize::try_from(pane + turn).unwrap_or_default();
+    replies[at % replies.len()].clone()
 }
 
 impl World {

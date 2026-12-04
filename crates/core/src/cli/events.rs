@@ -45,6 +45,10 @@ pub enum What {
     Dropped {
         count: u64,
     },
+    #[serde(rename = "last-message")]
+    LastMessage {
+        agent: String,
+    },
     #[serde(skip)]
     Other(Value),
 }

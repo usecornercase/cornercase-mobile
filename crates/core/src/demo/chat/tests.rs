@@ -1,32 +1,39 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use futures_util::FutureExt;
 use rstest::rstest;
 use tokio::time;
 
 use crate::board::AgentRow;
-use crate::cli::last_message::{self, LastMessage};
+use crate::cli::events::What;
 use crate::cli::mark;
+use crate::cli::messages::{self, Messages, Page, Role};
+use crate::cli::send;
 use crate::demo::DemoTransport;
 use crate::demo::tests::{entered, status};
 use crate::queue::Outcome;
-use crate::store::Store;
-use crate::transport::{self, Output, Stdin, Transport};
+use crate::store::{Change, Store};
+use crate::transport::{self, Stdin, Transport};
 
 const RESTING: u64 = 8;
 const SHELL: u64 = 10;
 const THINKING_AT_MOST: Duration = Duration::from_secs(4);
+const TIDY: &str = "Tidy up the importer";
 
 async fn sent(store: &Store, pane: u64) {
     let queue = store.queue().expect("the demo has a queue");
-    let text = Some(Stdin::Text("Tidy up the importer".to_owned()));
-    let outcome = queue.ask(last_message::send_args(pane), text).await;
+    let outcome = queue.ask(send::args(pane), Some(Stdin::Text(TIDY.to_owned()))).await;
     assert!(matches!(outcome, Ok(Outcome::Done(_))), "{outcome:?}");
 }
 
-async fn read(store: &Store, pane: u64) -> LastMessage {
+async fn read(store: &Store, pane: u64) -> Messages {
     let transport: Arc<dyn Transport> = store.transport().expect("the demo is connected");
-    transport::json(transport.as_ref(), last_message::args(pane)).await.expect("the demo has a last message")
+    transport::json(transport.as_ref(), messages::args(pane, Page::Last)).await.expect("the demo has a conversation")
+}
+
+fn replies(read: &Messages) -> Vec<String> {
+    read.messages.iter().filter(|message| message.role == Role::Assistant).map(|message| message.text.clone()).collect()
 }
 
 mod a_message {
@@ -61,20 +68,20 @@ mod a_message {
     #[tokio::test(start_paused = true)]
     async fn gets_a_new_reply_each_time() {
         let (store, _) = entered().await;
-        let mut replies = vec![read(&store, RESTING).await.text];
 
         for _ in 0..2 {
             sent(&store, RESTING).await;
             time::sleep(THINKING_AT_MOST).await;
-            replies.push(read(&store, RESTING).await.text);
         }
 
+        let replies = replies(&read(&store, RESTING).await);
+        assert_eq!(replies.len(), 3, "{replies:?}");
         assert!(replies.windows(2).all(|pair| pair[0] != pair[1]), "{replies:?}");
         assert!(replies.iter().all(|reply| !reply.is_empty()));
     }
 
     #[tokio::test(start_paused = true)]
-    async fn leaves_the_turn_open_until_the_reply() {
+    async fn is_said_by_the_user_and_then_replied_to() {
         let (store, _) = entered().await;
         let first = read(&store, RESTING).await;
 
@@ -83,9 +90,50 @@ mod a_message {
         time::sleep(THINKING_AT_MOST).await;
         let replied = read(&store, RESTING).await;
 
-        assert_eq!((first.turn_over, thinking.turn_over, replied.turn_over), (Some(true), Some(false), Some(true)));
-        assert_eq!((&thinking.text, &thinking.written), (&first.text, &first.written));
-        assert!(first.written < replied.written);
+        let roles =
+            |read: &Messages| read.messages.iter().map(|message| (message.id, message.role)).collect::<Vec<_>>();
+        assert_eq!(roles(&first), [(1, Role::Assistant)]);
+        assert_eq!(roles(&thinking), [(1, Role::Assistant), (2, Role::User)]);
+        assert_eq!(roles(&replied), [(1, Role::Assistant), (2, Role::User), (3, Role::Assistant)]);
+        assert_eq!(thinking.messages[1].text, TIDY);
+        assert!(first.messages[0].written < replied.messages[2].written);
+        assert_eq!(replied.conversation.as_deref(), Some("demo-8"));
+    }
+}
+
+mod a_reply {
+    use super::*;
+
+    fn told(changes: &[Change], pane: u64) -> Vec<&'static str> {
+        let what = |change: &Change| match change {
+            Change::Event(event) if event.pane == Some(pane) => match event.what {
+                What::Status { .. } => Some("status"),
+                What::LastMessage { .. } => Some("last-message"),
+                _ => None,
+            },
+            _ => None,
+        };
+        changes.iter().filter_map(what).collect()
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn is_told_on_the_events_after_the_status() {
+        let (store, _) = entered().await;
+        let mut changes = store.changes();
+
+        sent(&store, RESTING).await;
+        time::sleep(THINKING_AT_MOST + Duration::from_secs(1)).await;
+
+        let heard: Vec<Change> = std::iter::from_fn(|| changes.next().now_or_never().flatten()).collect();
+        assert_eq!(told(&heard, RESTING), ["status", "status", "last-message"]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn written_before_the_events_opened_is_not_told() {
+        let (_, seen) = entered().await;
+        let told =
+            |change: &Change| matches!(change, Change::Event(event) if matches!(event.what, What::LastMessage { .. }));
+        assert!(!seen.iter().any(told));
     }
 }
 
@@ -95,7 +143,7 @@ mod a_review {
     const FINISHED: u64 = 17;
 
     #[tokio::test(start_paused = true)]
-    async fn keeps_the_message_as_it_was_written() {
+    async fn keeps_the_conversation_as_it_was_written() {
         let (store, _) = entered().await;
         let queue = store.queue().expect("the demo has a queue");
         let before = read(&store, FINISHED).await;
@@ -105,7 +153,7 @@ mod a_review {
         let after = read(&store, FINISHED).await;
 
         assert_eq!(status(&store, FINISHED).as_deref(), Some("idle"));
-        assert_eq!((after.text, after.written), (before.text, before.written));
+        assert_eq!(after, before);
     }
 }
 
@@ -123,12 +171,16 @@ mod a_shell {
     }
 
     #[rstest]
-    #[case::a_shell(SHELL)]
-    #[case::no_pane(99)]
+    #[case::a_shell(
+        SHELL,
+        "Error: pane 10 runs no agent, and cornercase only reads the messages of Claude Code, Codex, Gemini CLI, \
+         opencode, Grok Build, Cursor CLI, Vibe CLI and GitHub Copilot CLI; `cornercase read --pane 10` prints its screen"
+    )]
+    #[case::no_pane(99, "Error: there is no pane 99; `cornercase status` lists them")]
     #[tokio::test]
-    async fn has_no_last_message(#[case] pane: u64) {
-        let answer = transport::output(&DemoTransport::new(), last_message::args(pane)).await.expect("an answer");
-        let stderr = format!("error: the demo has no answer for `{}`", last_message::args(pane).join(" "));
-        assert_eq!(answer, Output { stdout: String::new(), stderr, code: 2 });
+    async fn has_no_conversation_to_read(#[case] pane: u64, #[case] stderr: &str) {
+        let answer =
+            transport::output(&DemoTransport::new(), messages::args(pane, Page::Last)).await.expect("an answer");
+        assert_eq!((answer.code, answer.stdout.as_str(), answer.stderr.as_str()), (1, "", stderr));
     }
 }

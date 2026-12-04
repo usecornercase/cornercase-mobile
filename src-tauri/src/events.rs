@@ -47,6 +47,14 @@ pub(crate) struct PaneStatusChanged {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type, Event)]
+pub(crate) struct LastMessageChanged {
+    #[specta(type = u32)]
+    pub(crate) machine: u64,
+    #[specta(type = u32)]
+    pub(crate) pane: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type, Event)]
 pub(crate) struct TerminalChanged {
     #[specta(type = u32)]
     pub(crate) machine: u64,
@@ -108,6 +116,7 @@ pub(crate) enum Emitted {
     Connection(ConnectionChanged),
     Agents(AgentsChanged),
     PaneStatus(PaneStatusChanged),
+    LastMessage(LastMessageChanged),
     Terminal(TerminalChanged),
     Question(QuestionChanged),
     Changes(ChangesChanged),
@@ -124,6 +133,7 @@ impl<R: Runtime> Emit for AppHandle<R> {
             Emitted::Connection(changed) => changed.emit(self),
             Emitted::Agents(changed) => changed.emit(self),
             Emitted::PaneStatus(changed) => changed.emit(self),
+            Emitted::LastMessage(changed) => changed.emit(self),
             Emitted::Terminal(changed) => changed.emit(self),
             Emitted::Question(changed) => changed.emit(self),
             Emitted::Changes(changed) => changed.emit(self),
@@ -234,16 +244,19 @@ fn translated(machine: MachineId, machines: &SharedMachines, change: Change) -> 
     match change {
         Change::Connection(connection) => connection_changed(machine, machines, &connection),
         Change::Warning(error) => vec![warned(&error)],
-        Change::Event(event) => pane_status_changed(machine, &event).into_iter().collect(),
+        Change::Event(event) => pane_changed(machine, &event).into_iter().collect(),
         Change::Reopened => vec![Emitted::PaneStatus(PaneStatusChanged { machine: machine.0, pane: None })],
         Change::Session | Change::App => Vec::new(),
     }
 }
 
-fn pane_status_changed(machine: MachineId, event: &CliEvent) -> Option<Emitted> {
+fn pane_changed(machine: MachineId, event: &CliEvent) -> Option<Emitted> {
     let pane = match event.what {
         What::Status { .. } => Some(event.pane?),
         What::Dropped { .. } => None,
+        What::LastMessage { .. } => {
+            return Some(Emitted::LastMessage(LastMessageChanged { machine: machine.0, pane: event.pane? }));
+        }
         What::Opened { .. } | What::Closed { .. } | What::Exited { .. } | What::Notice { .. } | What::Other(_) => {
             return None;
         }

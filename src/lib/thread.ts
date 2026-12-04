@@ -1,7 +1,7 @@
-import type { AgentRow_Serialize as AgentRow, HistoryEntry_Serialize as Entry, SendState } from './bindings'
+import type { AgentRow_Serialize as AgentRow, Message_Serialize as Message } from './bindings'
 import { elapsed, span } from './board'
 import type { Outgoing, Reading } from './chat.svelte'
-import { lastAgent, type AgentEntry } from './history'
+import { said } from './history'
 
 export const STALL_MS = 120_000
 
@@ -47,47 +47,62 @@ export const sendNews = (outgoing: Pick<Outgoing, 'state' | 'reason'> | null) =>
   return outgoing.state === 'sending' ? 'Sending' : 'Sent'
 }
 
-export type Bubble = { entry: Entry; live: boolean; going: boolean }
+export type Bubble =
+  | { kind: 'message'; key: string; message: Message }
+  | { kind: 'you'; key: 'you'; outgoing: Outgoing }
 
 export const AT_END_MARGIN = 48
 
-export const threadOf = (conversation: Entry[], live: boolean): Bubble[] => {
-  const agent = lastAgent(conversation)
-  const you = conversation.findLast((entry) => entry.kind === 'you')
-  return conversation.map((entry) => ({
-    entry,
-    live: live && entry === you,
-    going: entry === agent && agent.turn_over === false,
-  }))
+export const EARLIER_MARGIN = 400
+
+export const threadOf = (messages: Message[], send: Outgoing | null): Bubble[] => {
+  const bubbles: Bubble[] = messages.map((message) => ({ kind: 'message', key: `m${message.id}`, message }))
+  return send === null ? bubbles : [...bubbles, { kind: 'you', key: 'you', outgoing: send }]
 }
 
-export const readingNote = (reading: Reading) => {
-  if (reading.kind === 'message') {
-    return null
+export const readingNote = (reading: Reading, empty: boolean) => {
+  if (reading.kind === 'loading') {
+    return 'Reading the conversation…'
   }
-  return reading.kind === 'loading' ? 'Reading its last message…' : reading.reason
+  if (reading.kind === 'unreadable') {
+    return reading.reason
+  }
+  return empty ? 'No messages yet' : null
 }
-
-export const shownState = (state: SendState, live: boolean) => (state === 'sending' && !live ? 'unconfirmed' : state)
 
 export const atEnd = (scrollY: number, viewport: number, height: number, margin = AT_END_MARGIN) =>
   scrollY + viewport >= height - margin
 
-export type Landing = 'end' | 'start' | 'stay'
+export const nearTop = (scrollTop: number, margin = EARLIER_MARGIN) => scrollTop <= margin
 
-export type Change = { opened: boolean; sent: boolean; pinned: boolean; fresh: boolean }
+export type Landing = 'end' | 'start' | 'stay' | 'keep'
+
+export type Change = { opened: boolean; sent: boolean; earlier: boolean; pinned: boolean; fresh: boolean }
+
+type Ends = { first?: number; last?: number }
+
+export const endsOf = (messages: Message[]): Ends => ({ first: messages[0]?.id, last: messages.at(-1)?.id })
+
+export const answeredAnew = (before: Message | null, after: Message | null) =>
+  after !== null && (after.id !== before?.id || after.text !== before.text)
+
+export const prepended = (before: Ends, after: Ends) =>
+  before.first !== undefined && after.first !== undefined && after.first < before.first && after.last === before.last
 
 export const sentAnew = (before: Outgoing | null, after: Outgoing | null) =>
   after !== null && after !== before && after.state === 'sending'
 
-export const lastAnswer = (conversation: Entry[]): AgentEntry | null => {
-  const last = conversation.at(-1)
-  return last?.kind === 'agent' ? last : null
+export const lastAnswer = (bubbles: Bubble[]): Message | null => {
+  const last = bubbles.at(-1)
+  return last?.kind === 'message' && !said(last.message) ? last.message : null
 }
 
-export const landingAfter = ({ opened, sent, pinned, fresh }: Change): Landing => {
+export const landingAfter = ({ opened, sent, earlier, pinned, fresh }: Change): Landing => {
   if (opened || sent) {
     return 'end'
+  }
+  if (earlier) {
+    return 'keep'
   }
   if (!pinned) {
     return 'stay'

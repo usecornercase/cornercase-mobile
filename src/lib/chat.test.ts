@@ -1,26 +1,17 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi, type Mock } from 'vitest'
 import type { AttachImage } from './attach.svelte'
-import type { AgentRow_Serialize as AgentRow, LastMessage_Serialize as LastMessage } from './bindings'
-import {
-  Chat,
-  FOLLOW_MS,
-  INTERRUPT_WINDOW_MS,
-  read,
-  timers,
-  touches,
-  whileShown,
-  type PressKey,
-  type ReadLast,
-} from './chat.svelte'
+import type { AgentRow_Serialize as AgentRow, Messages_Serialize as Messages } from './bindings'
+import { Chat, INTERRUPT_WINDOW_MS, read, timers, touches, whileShown, type PressKey } from './chat.svelte'
 import {
   MACHINE,
   PANE,
   row,
-  message,
   ok,
+  page,
+  said,
   refused,
   gate,
-  noRead,
+  fakeHistory,
   sentOk,
   pressedOk,
   attachedOk,
@@ -37,35 +28,40 @@ import {
   THUMBNAIL,
   FakePage,
 } from './chatFakes'
+import type { History } from './history'
 import type { KeyName } from './keys'
 
+const one = (text: string) => ok(page([said(1, 'assistant', text)]))
+
+const texts = (chat: Chat) => chat.conversation.messages.map((message) => message.text)
+
 describe('read', () => {
-  it('hands the message over', async () => {
-    expect(await read(() => Promise.resolve(ok(message('Done.'))), PANE)).toEqual({
-      kind: 'message',
-      message: message('Done.'),
+  it('hands the page over', async () => {
+    expect(await read(() => Promise.resolve(one('Done.')), PANE, { kind: 'last' })).toEqual({
+      kind: 'page',
+      page: page([said(1, 'assistant', 'Done.')]),
     })
   })
 
   it("tells cornercase's refusal as unreadable, with its reason", async () => {
-    expect(await read(() => Promise.resolve(refused('no message yet')), PANE)).toEqual({
+    expect(await read(() => Promise.resolve(refused('pane 12 runs no agent')), PANE, { kind: 'last' })).toEqual({
       kind: 'unreadable',
-      reason: 'no message yet',
+      reason: 'pane 12 runs no agent',
     })
   })
 
-  it.each<[string, ReadLast, string]>([
+  it.each<[string, History, string]>([
     ['a dropped connection', () => Promise.resolve(refused('the connection dropped', 'dropped')), 'the connection dropped'],
     ['no machine', () => Promise.resolve(refused('no machine is connected', 'not_connected')), 'no machine is connected'],
     ['a rejected call', () => Promise.reject(new Error('IPC is gone')), 'IPC is gone'],
-  ])('tells %s as lost on the way, with its reason', async (_, readLast, reason) => {
-    expect(await read(readLast, PANE)).toEqual({ kind: 'lost', reason })
+  ])('tells %s as lost on the way, with its reason', async (_, history, reason) => {
+    expect(await read(history, PANE, { kind: 'last' })).toEqual({ kind: 'lost', reason })
   })
 
-  it('asks for the pane given', async () => {
-    const readLast = vi.fn(noRead)
-    await read(readLast, PANE)
-    expect(readLast.mock.calls).toEqual([[PANE]])
+  it('asks for the pane and the page given', async () => {
+    const history = fakeHistory()
+    await read(history, PANE, { kind: 'before', id: 41 })
+    expect(history.mock.calls).toEqual([[PANE, { kind: 'before', id: 41 }]])
   })
 })
 
@@ -82,6 +78,11 @@ describe('touches', () => {
 
   it('touches nothing without a machine', () => {
     expect(touches({ machine: 7, pane: PANE }, null, PANE)).toBe(false)
+  })
+
+  it('takes the last message of a pane, which always names one', () => {
+    const changed: { machine: number; pane: number } = { machine: 7, pane: PANE }
+    expect(touches(changed, 7, PANE)).toBe(true)
   })
 })
 
@@ -275,92 +276,92 @@ describe('Chat, while an image is being attached', () => {
 })
 
 describe('Chat, its reading', () => {
-  it('shows the message read, or the reason it cannot be read', async () => {
-    const readLast = vi
-      .fn<ReadLast>()
-      .mockResolvedValueOnce(ok(message('All done.')))
+  it('shows that the conversation was read, or the reason it cannot be read', async () => {
+    const history = vi
+      .fn<History>()
+      .mockResolvedValueOnce(one('All done.'))
       .mockResolvedValue(refused('this agent keeps no record'))
-    const chat = ready(sentOk, 'done', readLast)
+    const chat = ready(sentOk, 'done', history)
     await chat.refresh()
-    expect(chat.reading).toEqual({ kind: 'message', message: message('All done.') })
+    expect([chat.reading, texts(chat)]).toEqual([{ kind: 'read' }, ['All done.']])
     await chat.refresh()
     expect(chat.reading).toEqual({ kind: 'unreadable', reason: 'this agent keeps no record' })
   })
 
-  it('keeps the message shown when a read fails on the way', async () => {
-    const readLast = vi
-      .fn<ReadLast>()
-      .mockResolvedValueOnce(ok(message('All done.')))
+  it('keeps what is shown when a read fails on the way', async () => {
+    const history = vi
+      .fn<History>()
+      .mockResolvedValueOnce(one('All done.'))
       .mockResolvedValueOnce(refused('the connection dropped', 'dropped'))
       .mockRejectedValue(new Error('IPC is gone'))
-    const chat = ready(sentOk, 'done', readLast)
+    const chat = ready(sentOk, 'done', history)
     await chat.refresh()
     await chat.refresh()
     await chat.refresh()
-    expect(chat.reading).toEqual({ kind: 'message', message: message('All done.') })
+    expect([chat.reading, texts(chat)]).toEqual([{ kind: 'read' }, ['All done.']])
   })
 
-  it('shows why a read failed on the way while no message was shown', async () => {
+  it('shows why a read failed on the way while nothing was read', async () => {
     const chat = ready(sentOk, 'done', () => Promise.resolve(refused('the connection dropped', 'dropped')))
     await chat.refresh()
     expect(chat.reading).toEqual({ kind: 'unreadable', reason: 'the connection dropped' })
   })
 
   it('reads nothing before its row is seen', async () => {
-    const readLast = vi.fn(noRead)
-    const chat = fresh({ readLast })
+    const history = fakeHistory()
+    const chat = fresh({ history })
     await chat.refresh()
-    expect([readLast.mock.calls.length, chat.reading]).toEqual([0, { kind: 'loading' }])
+    expect([history.mock.calls.length, chat.reading]).toEqual([0, { kind: 'loading' }])
   })
 
   it('reads once more, not twice, for two events during a read', async () => {
-    const first = gate<ReturnType<typeof ok<LastMessage>>>()
-    const readLast = vi.fn<ReadLast>().mockReturnValueOnce(first.promise).mockResolvedValue(ok(message('second')))
-    const chat = ready(sentOk, 'done', readLast)
+    const first = gate<ReturnType<typeof ok<Messages>>>()
+    const history = vi.fn<History>().mockReturnValueOnce(first.promise).mockResolvedValue(one('second'))
+    const chat = ready(sentOk, 'done', history)
     const reading = chat.refresh()
     await Promise.all([chat.refresh(), chat.refresh()])
-    expect(readLast).toHaveBeenCalledTimes(1)
-    first.open(ok(message('first')))
+    expect(history).toHaveBeenCalledTimes(1)
+    first.open(one('first'))
     await reading
-    expect(readLast).toHaveBeenCalledTimes(2)
-    expect(chat.reading).toEqual({ kind: 'message', message: message('second') })
+    expect(history).toHaveBeenCalledTimes(2)
+    expect(texts(chat)).toEqual(['second'])
   })
 
   it('shows the answer of a read before the one queued behind it', async () => {
-    const first = gate<ReturnType<typeof ok<LastMessage>>>()
-    const second = gate<ReturnType<typeof ok<LastMessage>>>()
-    const readLast = vi.fn<ReadLast>().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
-    const chat = ready(sentOk, 'done', readLast)
+    const first = gate<ReturnType<typeof ok<Messages>>>()
+    const second = gate<ReturnType<typeof ok<Messages>>>()
+    const history = vi.fn<History>().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+    const chat = ready(sentOk, 'done', history)
     const reading = chat.refresh()
     void chat.refresh()
-    first.open(ok(message('first')))
+    first.open(one('first'))
     await settle()
-    expect(chat.reading).toEqual({ kind: 'message', message: message('first') })
-    second.open(ok(message('second')))
+    expect(texts(chat)).toEqual(['first'])
+    second.open(one('second'))
     await reading
-    expect(chat.reading).toEqual({ kind: 'message', message: message('second') })
+    expect(texts(chat)).toEqual(['second'])
   })
 
   it('reads again once a read has settled', async () => {
-    const readLast = vi.fn(noRead)
-    const chat = ready(sentOk, 'done', readLast)
+    const history = fakeHistory()
+    const chat = ready(sentOk, 'done', history)
     await chat.refresh()
     await chat.refresh()
-    expect(readLast).toHaveBeenCalledTimes(2)
+    expect(history).toHaveBeenCalledTimes(2)
   })
 
   it('drops a late answer from before the agent went away, and reads no more', async () => {
-    const first = gate<ReturnType<typeof ok<LastMessage>>>()
-    const readLast = vi.fn<ReadLast>().mockReturnValueOnce(first.promise).mockResolvedValue(ok(message('other')))
-    const chat = ready(sentOk, 'done', readLast)
+    const first = gate<ReturnType<typeof ok<Messages>>>()
+    const history = vi.fn<History>().mockReturnValueOnce(first.promise).mockResolvedValue(one('other'))
+    const chat = ready(sentOk, 'done', history)
     const reading = chat.refresh()
     void chat.refresh()
     chat.see(MACHINE, [row(3, 'working')])
-    first.open(ok(message('old')))
+    first.open(one('old'))
     await reading
     await chat.refresh()
-    expect(chat.reading).toEqual({ kind: 'loading' })
-    expect(readLast).toHaveBeenCalledTimes(1)
+    expect([chat.reading, texts(chat)]).toEqual([{ kind: 'loading' }, []])
+    expect(history).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -624,108 +625,75 @@ describe('timers', () => {
   })
 })
 
-const followed = (status: string | null, readLast: ReadLast = vi.fn(noRead)) => {
+const followed = (status: string | null, history: Mock<History> = fakeHistory()) => {
   const { clock, tick, pending } = fakeClock()
-  const chat = seen({ readLast, clock }, status)
+  const chat = seen({ history, clock }, status)
   const stop = chat.follow()
-  return { chat, stop, tick, pending, readLast }
+  return { chat, stop, tick, pending, history }
 }
 
 describe('Chat, while it is followed', () => {
-  it('reads its last message again every 10 s while the agent works', async () => {
-    const { tick, readLast } = followed('working')
-    tick(FOLLOW_MS - 1)
-    expect(readLast).not.toHaveBeenCalled()
-    tick(1)
+  it('reads once as it starts, as the screen comes back into sight', async () => {
+    const { history } = followed('working')
     await settle()
-    tick(FOLLOW_MS)
+    expect(history).toHaveBeenCalledExactlyOnceWith(PANE, { kind: 'last' })
+  })
+
+  it('never reads on a timer', async () => {
+    const { tick, pending, history } = followed('working')
     await settle()
-    expect(readLast).toHaveBeenCalledTimes(2)
-  })
-
-  it.each(['waiting', 'done', 'shell', null])('reads nothing while the agent is %s', (status) => {
-    const { tick, readLast } = followed(status)
-    tick(FOLLOW_MS * 3)
-    expect(readLast).not.toHaveBeenCalled()
-  })
-
-  it('reads nothing while it is not followed', () => {
-    const readLast = vi.fn(noRead)
-    const { clock, tick } = fakeClock()
-    seen({ readLast, clock }, 'working')
-    tick(FOLLOW_MS * 3)
-    expect(readLast).not.toHaveBeenCalled()
-  })
-
-  it('keeps its pace when the same work is seen again', () => {
-    const { chat, tick, readLast } = followed('working')
-    tick(FOLLOW_MS / 2)
-    chat.see(MACHINE, [row(PANE, 'working')])
-    tick(FOLLOW_MS / 2)
-    expect(readLast).toHaveBeenCalledTimes(1)
-  })
-
-  it('stops when the agent stops working, and starts again when it works again', async () => {
-    const { chat, tick, readLast } = followed('working')
-    tick(FOLLOW_MS)
+    tick(60_000)
     await settle()
-    chat.see(MACHINE, [row(PANE, 'done')])
-    tick(FOLLOW_MS * 3)
-    expect(readLast).toHaveBeenCalledTimes(1)
-    chat.see(MACHINE, [row(PANE, 'working')])
-    tick(FOLLOW_MS)
-    expect(readLast).toHaveBeenCalledTimes(2)
+    expect([pending(), history.mock.calls.length]).toEqual([0, 1])
   })
 
-  it('stops when it is told to', () => {
-    const { stop, tick, readLast } = followed('working')
+  it('reads again when cornercase says the last message changed', async () => {
+    const { chat, history } = followed('working')
+    await settle()
+    chat.heardMessage()
+    await settle()
+    expect(history).toHaveBeenCalledTimes(2)
+  })
+
+  it('reads nothing for the last message while it is not followed', async () => {
+    const history = fakeHistory()
+    const chat = seen({ history }, 'working')
+    chat.heardMessage()
+    await settle()
+    expect(history).not.toHaveBeenCalled()
+  })
+
+  it('reads nothing for the last message once it is told to stop', async () => {
+    const { chat, stop, history } = followed('working')
+    await settle()
     stop()
-    tick(FOLLOW_MS * 3)
-    expect(readLast).not.toHaveBeenCalled()
+    chat.heardMessage()
+    await settle()
+    expect(history).toHaveBeenCalledTimes(1)
   })
 
-  it('stops when the agent is gone', () => {
-    const { chat, tick, readLast } = followed('working')
+  it('reads nothing for the last message once the agent is gone', async () => {
+    const { chat, history } = followed('working')
+    await settle()
     chat.see(MACHINE, [row(3, 'working')])
-    tick(FOLLOW_MS * 3)
-    expect(chat.gone).toBe(true)
-    expect(readLast).not.toHaveBeenCalled()
+    chat.heardMessage()
+    await settle()
+    expect([chat.gone, history.mock.calls.length]).toEqual([true, 1])
   })
 
-  it('leaves no read waiting once the agent is gone', () => {
-    const { chat, pending } = followed('working')
-    expect(pending()).toBe(1)
-    chat.see(MACHINE, [row(3, 'working')])
-    expect(pending()).toBe(0)
-  })
-
-  it('reads once more, not once per beat, behind a slow read', async () => {
-    const first = gate<ReturnType<typeof ok<LastMessage>>>()
-    const readLast = vi.fn<ReadLast>().mockReturnValueOnce(first.promise).mockResolvedValue(ok(message('second')))
-    const { chat, tick } = followed('working', readLast)
-    tick(FOLLOW_MS)
-    tick(FOLLOW_MS)
-    tick(FOLLOW_MS)
-    expect(readLast).toHaveBeenCalledTimes(1)
-    first.open(ok(message('first')))
+  it('reads once more, not once per event, behind a slow read', async () => {
+    const first = gate<ReturnType<typeof ok<Messages>>>()
+    const history = vi.fn<History>().mockReturnValueOnce(first.promise).mockResolvedValue(one('second'))
+    const { chat } = followed('working', history)
+    chat.heardMessage()
+    chat.heardMessage()
+    chat.heardMessage()
+    expect(history).toHaveBeenCalledTimes(1)
+    first.open(one('first'))
     await settle()
     await settle()
-    expect(readLast).toHaveBeenCalledTimes(2)
-    expect(chat.reading).toEqual({ kind: 'message', message: message('second') })
-  })
-
-  it('keeps the message shown while it reads it again', async () => {
-    const later = gate<ReturnType<typeof ok<LastMessage>>>()
-    const readLast = vi.fn<ReadLast>().mockResolvedValueOnce(ok(message('Half'))).mockReturnValueOnce(later.promise)
-    const { chat, tick } = followed('working', readLast)
-    tick(FOLLOW_MS)
-    await settle()
-    tick(FOLLOW_MS)
-    await settle()
-    expect([readLast.mock.calls.length, chat.reading]).toEqual([2, { kind: 'message', message: message('Half') }])
-    later.open(ok(message('Half, and the rest')))
-    await settle()
-    expect(chat.reading).toEqual({ kind: 'message', message: message('Half, and the rest') })
+    expect(history).toHaveBeenCalledTimes(2)
+    expect(texts(chat)).toEqual(['second'])
   })
 })
 

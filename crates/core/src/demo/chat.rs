@@ -1,10 +1,9 @@
 use std::time::Duration;
 
-use serde_json::json;
 use tokio::time::Instant;
 
-use super::clock;
-use super::world::World;
+use super::messages::{ASSISTANT, USER};
+use super::world::{World, reply};
 use crate::board::places;
 use crate::cli::status::Tab;
 
@@ -15,7 +14,10 @@ const SHORTEST: u64 = 2;
 const SPREAD: u64 = 3;
 
 impl World {
-    pub(super) fn sent(&mut self, pane: u64) {
+    pub(super) fn sent(&mut self, pane: u64, text: &str) {
+        if !text.is_empty() && self.runs_agent(pane) {
+            self.said(pane, USER, text.to_owned());
+        }
         self.worked(pane, IDLE);
     }
 
@@ -41,30 +43,14 @@ impl World {
         for (pane, then) in over {
             self.due.remove(&pane);
             *self.turns.entry(pane).or_default() += 1;
-            self.written.insert(pane, self.now());
+            self.said(pane, ASSISTANT, reply(&self.replies, pane, self.turn(pane)));
+            self.replied.insert(pane, self.now());
             self.moved(pane, then);
         }
     }
 
     pub(super) fn next_due(&self) -> Option<Instant> {
         self.due.values().map(|&(at, _)| at).min()
-    }
-
-    pub(super) fn last_message(&self, pane: u64) -> Option<Result<String, String>> {
-        let place = places(&self.session).find(|place| place.pane.id == pane)?;
-        let agent = place.pane.agent.as_deref()?;
-        let Some(written) = self.written.get(&pane) else {
-            return Some(Err(format!("Error: the {agent} agent in pane {pane} has not written a message yet")));
-        };
-        let at = usize::try_from(pane + self.turn(pane)).unwrap_or_default();
-        let message = json!({
-            "pane": pane,
-            "agent": agent,
-            "text": self.replies[at % self.replies.len()],
-            "written": clock::iso(*written),
-            "turn_over": !self.due.contains_key(&pane),
-        });
-        Some(Ok(message.to_string()))
     }
 
     fn turn(&self, pane: u64) -> u64 {
