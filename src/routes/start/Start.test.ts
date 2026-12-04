@@ -359,7 +359,7 @@ describe('Start, the model', () => {
     const body = agentForm(await formOf(CLAUDE))
     expect(labels(body)).toEqual(['Workspace', 'Agent', 'Model', 'Prompt'])
     expect(modelsOf(body)).toEqual(MODELS)
-    expect(body).not.toContain('placeholder="The agent&#39;s default"')
+    expect(body).not.toContain('placeholder="The agent\'s default"')
   })
 
   it('shows a model not suggested as another model, with its name in a field of its own', async () => {
@@ -369,6 +369,7 @@ describe('Start, the model', () => {
     expect(labels(body)).toEqual(['Workspace', 'Agent', 'Model', 'Model name', 'Prompt'])
     expect(modelsOf(body).at(-1)).toBe('* another Another model…')
     expect(body).toMatch(/placeholder="As the agent names it"[^>]*value="gpt-5"/)
+    expect(body).toMatch(/placeholder="As the agent names it" autocapitalize="off" autocorrect="off" spellcheck="false"/)
   })
 
   const reading = async (calls: Partial<StartCalls>) => {
@@ -385,7 +386,9 @@ describe('Start, the model', () => {
   ])('leaves the model as free text for %s', async (_, calls) => {
     const body = agentForm(await reading(calls))
     expect(labels(body)).toEqual(['Workspace', 'Agent', 'Model', 'Prompt'])
-    expect(body).toMatch(/>Model<\/label>[^]*?<input[^>]*placeholder="The agent's default"/)
+    expect(body).toMatch(
+      />Model<\/label>[^]*?<input[^>]*placeholder="The agent's default" autocapitalize="off" autocorrect="off" spellcheck="false"/,
+    )
     expect(body).not.toContain('unknown agent')
   })
 

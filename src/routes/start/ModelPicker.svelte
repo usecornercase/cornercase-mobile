@@ -6,6 +6,8 @@
 
   let { form }: { form: StartForm } = $props()
 
+  const AS_TYPED = { autocapitalize: 'off', autocorrect: 'off', spellcheck: false } as const
+
   const models = $derived(form.models.of(form.agent))
 
   const nameOf = (value: string) => {
@@ -17,7 +19,13 @@
 </script>
 
 {#if models.length === 0}
-  <Field label="Model" placeholder="The agent's default" bind:value={form.model} disabled={form.sending} />
+  <Field
+    label="Model"
+    placeholder="The agent's default"
+    {...AS_TYPED}
+    bind:value={form.model}
+    disabled={form.sending}
+  />
 {:else}
   <div class="model">
     <Picker
@@ -33,6 +41,7 @@
       <Field
         label="Model name"
         placeholder="As the agent names it"
+        {...AS_TYPED}
         bind:value={form.model}
         disabled={form.sending}
       />
