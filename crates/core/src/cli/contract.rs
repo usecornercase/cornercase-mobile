@@ -33,6 +33,7 @@ const SINCE: &[(Kind, &str, &str)] = &[
     (Kind::Feature, "start-issue-prompt", "0.14.12"),
     (Kind::Feature, "close-agent-keep", "0.14.13"),
     (Kind::Feature, "close-agent-bound", "0.14.13"),
+    (Kind::Feature, "status-since", "0.14.8"),
 ];
 
 pub const REQUIRED: Required = Required {
@@ -96,6 +97,7 @@ pub const REQUIRED: Required = Required {
         "start-issue-prompt",
         "close-agent-keep",
         "close-agent-bound",
+        "status-since",
     ],
     streams: &[("events", 1), ("watch", 1), ("app", 1), ("surface", 1), ("view", 1), ("changes", 1), ("files", 1)],
 };

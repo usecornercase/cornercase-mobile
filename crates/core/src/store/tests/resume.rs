@@ -7,7 +7,7 @@ use rstest::rstest;
 use super::boot::late;
 use super::connect::{contract, refusing, without_notices};
 use super::retry::{exit, held};
-use super::streams::{connected, connections, fine, line, served, serving, status_event, watched};
+use super::streams::{SINCE, connected, connections, dated, fine, line, served, serving};
 use super::*;
 use crate::cli::contract::Kind;
 use crate::cli::status::fixtures::WATCH;
@@ -95,22 +95,19 @@ mod resuming {
 
     #[rstest]
     #[tokio::test(start_paused = true)]
-    async fn forgets_since_when_each_agent_is_in_its_status(
+    async fn keeps_since_when_each_agent_is_in_its_status(
         #[values(Resume::Foreground, Resume::Network)] resume: Resume,
     ) {
-        let lines = [Vec::new(), vec![watched(7, "waiting")], fine()[2].clone()];
-        let fake = once(serving(lines), EVENTS, &status_event("waiting"));
-        let (store, mut changes) = spawned(fake, &Asked::default());
+        let lines = [Vec::new(), vec![dated(7, "waiting", SINCE)], fine()[2].clone()];
+        let (store, mut changes) = spawned(serving(lines), &Asked::default());
         until_connected(&mut changes).await;
         time::sleep(Duration::from_secs(1)).await;
-        assert!(since_of_the_first(&store).is_some());
+        assert_eq!(since_of_the_first(&store).as_deref(), Some(SINCE));
         unread(&mut changes);
         poke(&store, resume);
         time::sleep(Duration::from_secs(60)).await;
-        let changes = unread(&mut changes);
-        assert_eq!(connections(&changes), connected());
-        assert_eq!(since_of_the_first(&store), None);
-        assert!(changes.contains(&Change::Session));
+        assert_eq!(connections(&unread(&mut changes)), connected());
+        assert_eq!(since_of_the_first(&store).as_deref(), Some(SINCE));
     }
 
     #[rstest]

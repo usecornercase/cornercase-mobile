@@ -342,6 +342,22 @@ mod a_reopen {
         assert_eq!(world.next_due(), None);
     }
 
+    #[tokio::test(start_paused = true)]
+    async fn dates_a_turn_it_cut_short_from_the_close() {
+        let mut world = World::default();
+        let since_of = |world: &World| {
+            places(&world.session).find(|place| place.pane.id == FINISHED).and_then(|place| place.pane.since.clone())
+        };
+        world.worked(FINISHED, DONE);
+        let worked = since_of(&world);
+        time::advance(Duration::from_secs(1)).await;
+        closing_in(&mut world, FINISHED, &[], &[]);
+
+        reopening_in(&mut world, 15, "demo");
+
+        assert!(since_of(&world) > worked, "{:?} after {worked:?}", since_of(&world));
+    }
+
     #[test]
     fn brings_back_an_agent_with_no_turn_as_it_was() {
         let mut world = World::default();

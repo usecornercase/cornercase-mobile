@@ -1,8 +1,6 @@
-use std::collections::{HashMap, HashSet};
-
 use serde::Serialize;
 
-use self::tree::{Item, Node};
+use self::tree::Node;
 use crate::cli::status::{Pane, Project, Snapshot, Tab, Workspace};
 
 #[cfg(test)]
@@ -37,10 +35,10 @@ pub struct AgentRow {
     pub rank_status: Option<String>,
 }
 
-pub(crate) fn agents(snapshot: &Snapshot, since: &Since) -> Vec<AgentRow> {
+pub(crate) fn agents(snapshot: &Snapshot) -> Vec<AgentRow> {
     let listed: Vec<Place> = places(snapshot).filter(|place| place.pane.agent.is_some()).collect();
-    let items: Vec<Item> = listed.iter().map(|place| place.item(since)).collect();
-    tree::order(&items).iter().filter_map(|node| listed[node.at].row(&items[node.at], node)).collect()
+    let panes: Vec<&Pane> = listed.iter().map(|place| place.pane).collect();
+    tree::order(&panes).iter().filter_map(|node| listed[node.at].row(node)).collect()
 }
 
 fn agent_title(title: Option<&str>) -> Option<String> {
@@ -67,12 +65,8 @@ pub(crate) struct Place<'a> {
     pub(crate) pane: &'a Pane,
 }
 
-impl<'a> Place<'a> {
-    fn item(&self, since: &'a Since) -> Item<'a> {
-        Item { pane: self.pane, since: since.of(self.pane.id, self.pane.status.as_deref()) }
-    }
-
-    fn row(&self, item: &Item, node: &Node) -> Option<AgentRow> {
+impl Place<'_> {
+    fn row(&self, node: &Node) -> Option<AgentRow> {
         let agent = self.pane.agent.clone()?;
         let status = self.pane.status.clone();
         Some(AgentRow {
@@ -87,7 +81,7 @@ impl<'a> Place<'a> {
             workspace_count: self.project.workspaces.len(),
             agent,
             title: agent_title(self.pane.title.as_deref()),
-            since: item.since.map(str::to_owned),
+            since: self.pane.since.clone(),
             status,
             parent: node.parent,
             depth: node.depth,
@@ -99,80 +93,6 @@ impl<'a> Place<'a> {
 
 fn shown(name: &str, custom_name: Option<&str>) -> String {
     custom_name.unwrap_or(name).to_owned()
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct Since {
-    panes: HashMap<u64, Heard>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-struct Heard {
-    status: Option<String>,
-    time: Option<String>,
-    ahead: Option<Ahead>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct Ahead {
-    status: Option<String>,
-    time: String,
-}
-
-impl Heard {
-    fn unseen(&self) -> bool {
-        self.status.is_none() && self.time.is_none() && self.ahead.is_some()
-    }
-}
-
-impl Since {
-    pub(crate) fn heard(&mut self, pane: u64, to: Option<&str>, time: &str) {
-        match self.panes.get_mut(&pane) {
-            Some(heard) if heard.status.as_deref() == to => {
-                heard.time = Some(time.to_owned());
-                heard.ahead = None;
-            }
-            _ => {
-                let ahead = Ahead { status: to.map(str::to_owned), time: time.to_owned() };
-                self.panes.entry(pane).or_default().ahead = Some(ahead);
-            }
-        }
-    }
-
-    pub(crate) fn reconcile(&mut self, snapshot: &Snapshot) {
-        let present: HashSet<u64> = places(snapshot).map(|place| place.pane.id).collect();
-        self.panes.retain(|pane, heard| present.contains(pane) || heard.unseen());
-        for place in places(snapshot).filter(|place| place.pane.agent.is_some()) {
-            self.see(place.pane);
-        }
-    }
-
-    pub(crate) fn doubt(&mut self) -> bool {
-        let mut doubted = false;
-        for heard in self.panes.values_mut() {
-            doubted |= heard.time.take().is_some() | heard.ahead.take().is_some();
-        }
-        doubted
-    }
-
-    pub(crate) fn clear(&mut self) {
-        self.panes.clear();
-    }
-
-    pub(crate) fn of(&self, pane: u64, status: Option<&str>) -> Option<&str> {
-        let heard = self.panes.get(&pane)?;
-        if heard.status.as_deref() == status { heard.time.as_deref() } else { None }
-    }
-
-    fn see(&mut self, pane: &Pane) {
-        let heard = self.panes.entry(pane.id).or_default();
-        if let Some(ahead) = heard.ahead.take_if(|ahead| ahead.status == pane.status) {
-            *heard = Heard { status: ahead.status, time: Some(ahead.time), ahead: None };
-        } else if heard.status != pane.status {
-            heard.status.clone_from(&pane.status);
-            heard.time = None;
-        }
-    }
 }
 
 pub(crate) fn places(snapshot: &Snapshot) -> impl Iterator<Item = Place<'_>> {

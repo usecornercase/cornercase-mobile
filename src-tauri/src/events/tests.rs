@@ -28,6 +28,7 @@ use crate::test_util::{
 const RESTARTED: &str = "5152-1770000100";
 const NO_FOLDER: Result<PathBuf, &str> = Err("no home folder");
 const HEARD: &str = "2026-10-16T09:30:00.123Z";
+const SINCE: &str = "2026-11-28T10:46:03.123Z";
 const LAN_HOST: &str = "studio.lan";
 const TAILSCALE_HOST: &str = "100.101.102.103";
 const TAILSCALE: &str = "ws://100.101.102.103:9000/";
@@ -79,6 +80,12 @@ fn with_claude(revision: u64, status: &str) -> String {
     let workspace = json!({ "id": 2, "name": "default", "tabs": [tab] });
     let project = json!({ "id": 1, "name": "shop", "workspaces": [workspace] });
     json!({ "boot": BOOT, "revision": revision, "version": "first", "projects": [project] }).to_string()
+}
+
+fn with_claude_since(revision: u64, status: &str, since: &str) -> String {
+    let mut snapshot: Value = serde_json::from_str(&with_claude(revision, status)).expect("a snapshot with claude");
+    snapshot["projects"][0]["workspaces"][0]["tabs"][0]["panes"][0]["since"] = since.into();
+    snapshot.to_string()
 }
 
 fn status_event(to: &str) -> String {
@@ -376,35 +383,27 @@ mod the_agents {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn are_sent_again_when_a_status_event_says_since_when() {
+    async fn carry_the_since_of_the_snapshot_from_the_first() {
         let studio = Studio::new();
-        let fake = later(serving(&[with_claude(7, "waiting")]), EVENTS, &[status_event("waiting")]);
-        let recorder = watched(studio.id, fake, studio.state.shared_machines());
+        let recorder =
+            watched(studio.id, serving(&[with_claude_since(7, "waiting", SINCE)]), studio.state.shared_machines());
         settle().await;
-        assert_eq!(rows(&recorder), [Some(claude("waiting", None)), Some(claude("waiting", Some(HEARD)))]);
+        assert_eq!(rows(&recorder), [Some(claude("waiting", Some(SINCE)))]);
     }
 
     #[tokio::test(start_paused = true)]
-    async fn are_not_sent_again_for_a_status_event_ahead_of_the_snapshot() {
-        let studio = Studio::new();
-        let events = [status_event("working"), status_event("waiting")];
-        let fake = later(serving(&[with_claude(7, "working")]), EVENTS, &events);
-        let recorder = watched(studio.id, fake, studio.state.shared_machines());
-        settle().await;
-        assert_eq!(rows(&recorder), [Some(claude("working", None)), Some(claude("working", Some(HEARD)))]);
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn are_sent_again_without_their_times_once_some_events_were_dropped() {
+    async fn keep_the_since_of_the_snapshot_through_a_dropped_event() {
         let studio = Studio::new();
         let dropped = json!({ "time": HEARD, "event": "dropped", "count": 3 }).to_string();
-        let fake = later(serving(&[with_claude(7, "waiting")]), EVENTS, &[status_event("waiting"), dropped]);
+        let fake =
+            later(serving(&[with_claude_since(7, "waiting", SINCE)]), EVENTS, &[status_event("waiting"), dropped]);
         let recorder = watched(studio.id, fake, studio.state.shared_machines());
         settle().await;
-        assert_eq!(rows(&recorder).last(), Some(&Some(claude("waiting", None))));
+        assert_eq!(rows(&recorder), [Some(claude("waiting", Some(SINCE)))]);
     }
 
     #[rstest]
+    #[case::status(serde_json::from_str(&status_event("waiting")).expect("a status event"))]
     #[case::opened(json!({ "time": HEARD, "event": "opened", "kind": "tab", "project": 1, "workspace": 2, "tab": 3 }))]
     #[case::notice(json!({
         "time": HEARD, "event": "notice", "token": "cc-ab12cd-3", "agent": "claude", "status": "waiting",
@@ -441,13 +440,13 @@ mod a_pane_status {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn is_sent_for_the_pane_of_a_status_event_along_with_the_agents() {
+    async fn is_sent_for_the_pane_of_a_status_event_without_the_agents_again() {
         let studio = Studio::new();
         let fake = later(serving(&[with_claude(7, "waiting")]), EVENTS, &[status_event("waiting")]);
         let recorder = watched(studio.id, fake, studio.state.shared_machines());
         settle().await;
         assert_eq!(recorder.pane_statuses(), [PaneStatusChanged { machine: studio.id.0, pane: Some(4) }]);
-        assert_eq!(rows(&recorder), [Some(claude("waiting", None)), Some(claude("waiting", Some(HEARD)))]);
+        assert_eq!(rows(&recorder), [Some(claude("waiting", None))]);
     }
 
     #[tokio::test(start_paused = true)]
@@ -648,8 +647,8 @@ mod a_change {
 
     #[rstest]
     #[case::session(Change::Session, true)]
-    #[case::status(event(What::Status { agent: "claude".into(), from: None, to: Some("waiting".into()) }), true)]
-    #[case::dropped(event(What::Dropped { count: 3 }), true)]
+    #[case::status(event(What::Status { agent: "claude".into(), from: None, to: Some("waiting".into()) }), false)]
+    #[case::dropped(event(What::Dropped { count: 3 }), false)]
     #[case::exited(event(What::Exited { program: "sh".into() }), false)]
     #[case::last_message(event(What::LastMessage { agent: "claude".into() }), false)]
     #[case::app(Change::App, false)]

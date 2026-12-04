@@ -3,6 +3,8 @@ use serde_json::json;
 use super::*;
 use crate::cli::status::fixtures::{STATUS, STATUS_TREE, VIEW, WATCH};
 
+const SINCE: &str = "2026-11-28T10:46:03.123Z";
+
 fn parsed(text: &str) -> Snapshot {
     serde_json::from_str(text).expect("a status line")
 }
@@ -12,6 +14,7 @@ fn agent(id: u64, title: Option<String>, parent: Option<u64>, active: bool) -> P
         id,
         agent: Some("claude".into()),
         status: Some("working".into()),
+        since: None,
         program: Some("claude".into()),
         title,
         path: Some("/home/me/web-shop".into()),
@@ -75,6 +78,8 @@ fn expected() -> Snapshot {
 }
 
 mod reading {
+    use rstest::rstest;
+
     use super::*;
 
     #[test]
@@ -127,6 +132,15 @@ mod reading {
         assert_eq!(snapshot.projects[0].path, None);
     }
 
+    #[rstest]
+    #[case::given(&json!({ "projects": [{ "workspaces": [{ "tabs": [{ "panes": [{ "id": 4, "since": SINCE }] }] }] }] }).to_string(), Some(SINCE))]
+    #[case::left_out(WATCH, None)]
+    fn reads_since_when_each_pane_is_in_its_status(#[case] line: &str, #[case] since: Option<&str>) {
+        let snapshot = parsed(line);
+        let read: Vec<Option<&str>> = panes(&snapshot).map(|pane| pane.since.as_deref()).collect();
+        assert!(!read.is_empty() && read.iter().all(|read| *read == since), "{read:?}");
+    }
+
     #[test]
     fn leaves_what_is_missing_empty() {
         assert_eq!(parsed("{}"), Snapshot::default());
@@ -150,11 +164,17 @@ mod writing {
 
     #[test]
     fn writes_every_field_of_a_pane_with_the_names_of_the_contract() {
-        let pane = Pane { role: Some("coder".into()), at_prompt: Some(true), ..agent(5, None, Some(4), false) };
+        let pane = Pane {
+            since: Some(SINCE.to_owned()),
+            role: Some("coder".into()),
+            at_prompt: Some(true),
+            ..agent(5, None, Some(4), false)
+        };
         let expected = json!({
             "id": 5,
             "agent": "claude",
             "status": "working",
+            "since": SINCE,
             "program": "claude",
             "title": null,
             "path": "/home/me/web-shop",

@@ -2,10 +2,10 @@ use std::time::Duration;
 
 use tokio::time::Instant;
 
+use super::clock;
 use super::messages::{ASSISTANT, USER};
-use super::world::{World, reply};
+use super::world::{World, reply, tabs};
 use crate::board::places;
-use crate::cli::status::Tab;
 
 pub(super) const WORKING: &str = "working";
 pub(super) const DONE: &str = "done";
@@ -58,22 +58,20 @@ impl World {
     }
 
     fn moved(&mut self, pane: u64, to: &str) -> bool {
-        let now = self.now();
-        let Some(tab) = self.tabs().find(|tab| tab.panes.iter().any(|seen| seen.id == pane && seen.agent.is_some()))
+        let since = Some(clock::iso(self.now()));
+        let Some(tab) =
+            tabs(&mut self.session).find(|tab| tab.panes.iter().any(|seen| seen.id == pane && seen.agent.is_some()))
         else {
             return false;
         };
         let status = Some(to.to_owned());
-        tab.panes.iter_mut().filter(|seen| seen.id == pane).for_each(|seen| seen.status.clone_from(&status));
+        tab.panes.iter_mut().filter(|seen| seen.id == pane).for_each(|seen| {
+            seen.status.clone_from(&status);
+            seen.since.clone_from(&since);
+        });
         tab.status = status;
-        self.changed.insert(pane, now);
         self.revised();
         true
-    }
-
-    fn tabs(&mut self) -> impl Iterator<Item = &mut Tab> {
-        let workspaces = self.session.projects.iter_mut().flat_map(|project| project.workspaces.iter_mut());
-        workspaces.flat_map(|workspace| workspace.tabs.iter_mut())
     }
 }
 
