@@ -207,7 +207,7 @@ describe('the App Store listing', () => {
     keywords: localization.keywords as string,
     promotionalText: localization.promotionalText as string,
     description: text(localization.description),
-    whatsNew: readFileSync(join(store, 'en-US/whats-new.txt'), 'utf8'),
+    whatsNew: text(localization.whatsNew),
   }
 
   it('fits the subtitle in 30 characters', () => {
@@ -289,8 +289,8 @@ describe('the listing metadata', () => {
     expect([privacy, localization.supportUrl].filter((url) => !releases.includes(`\`${url}\``))).toEqual([])
   })
 
-  it('leaves whatsNew out of the first version', () => {
-    expect(localization).not.toHaveProperty('whatsNew')
+  it('sends whatsNew from its file', () => {
+    expect(localization.whatsNew).toEqual({ $file: 'en-US/whats-new.txt' })
   })
 
   it('has a copyright without a personal name and a manual release', () => {

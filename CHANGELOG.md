@@ -2,6 +2,22 @@
 
 Every release adds a section here for its new version. The section becomes the notes of its GitHub Release, so write it for users.
 
+## 0.2.0
+
+The connection to your computer is now encrypted, and the app reads more from cornercase itself. It needs cornercase 0.14.13 or later on your computer.
+
+- **Pair your machines again.** The app now talks to cornercase over TLS and checks, by the fingerprint in its QR code, that it reached the computer you paired. A machine added with an earlier version shows `Pair this machine again`: in cornercase, open Settings › Remote › Phone app and scan its new code.
+- **iPad and tablets.** In a wide window, on an iPad, an Android tablet or a phone in landscape, the board stays on the left and the agent you open shows on the right. It follows Split View, Stage Manager and rotation.
+- **The whole conversation, as it is written.** The chat comes from the agent's own record, so older messages are there even after they scrolled off its terminal, and a new answer shows as soon as the agent writes it. After you send, the chat lands at the end, at the start of the new answer.
+- **Questions read from the agent.** When an agent asks you something, its question and options come from its own record, whole, instead of from what its terminal shows.
+- **Since when, as on your computer.** The board shows how long each agent has been in its status with the times cornercase keeps.
+- **Watching leaves your computer alone.** Opening an agent's terminal no longer resizes it in cornercase's window, and opening a finished agent marks it seen, as cornercase's window does, rather than reviewed.
+- **Images go with your message.** Attached images reach the agent together with your text, and removing one with `×` takes it back out of the agent's input.
+- **Close and reopen.** Closing an agent keeps it saved, and `Reopen` brings it back with its conversation. Only what the confirmation listed is closed.
+- **Find the issue to start on.** Search with cornercase's own search, load more with `More issues`, see the issues of every project at once, and add your own words to the issue's prompt.
+- **Pick the model.** The start form offers the models each agent has, as cornercase lists them.
+- **Safe after a restart.** If cornercase restarts while you have an agent open, the app treats that agent as gone instead of sending your message or keys to whichever agent took its place.
+
 ## 0.1.0
 
 The first release: follow, answer and start cornercase's coding agents from your iPhone or Android phone. It needs cornercase 0.13.78 or later on your computer (Linux or macOS).
