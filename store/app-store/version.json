@@ -1,7 +1,7 @@
 {
   "appStoreVersions": {
     "attributes": {
-      "versionString": "0.1.0",
+      "versionString": "0.1.1",
       "copyright": "2026 The cornercase-mobile authors",
       "releaseType": "MANUAL"
     }
@@ -10,6 +10,7 @@
     "en-US": {
       "attributes": {
         "description": { "$file": "en-US/description.txt" },
+        "whatsNew": { "$file": "en-US/whats-new.txt" },
         "keywords": "developer,terminal,code review,diff,worktree,prompt,llm,programming,git,assistant,automation",
         "promotionalText": "See which agents need you, answer their questions and start new work from your iPhone or iPad, while they keep running on your computer.",
         "supportUrl": "https://usecornercase.github.io/cornercase-mobile/support/",
