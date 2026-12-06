@@ -2,7 +2,7 @@
 
 A topic of [Releases](../releases.md): what "Cornercase remote" shows on the App Store and tells App Review, kept in the repository so that the API can apply it and the next version can start from it (065, decided on 2026-11-17).
 
-Code: `store/app-store/` (the listing, its texts, the screenshots, the recording for App Review, and `README.md`: the endpoints, the order, what is still missing and how to take the screenshots again), `scripts/store.test.ts`.
+Code: `store/app-store/` (the listing, its texts, the screenshots, the recording for App Review, and `README.md`: the endpoints, the order, what was applied, the known issues and how to take the screenshots again), `scripts/store.test.ts`.
 
 ## The format
 
@@ -11,7 +11,7 @@ Code: `store/app-store/` (the listing, its texts, the screenshots, the recording
 - **Not fastlane `deliver`**: its metadata folder would hold the same texts, but it is a Ruby toolchain for one step, the reason `scripts/ios-release.sh` already rejected it (Releases › iOS), and its folder only fastlane reads. These files go to the API from any client, by hand or by a script.
 - **The specification**: App Store Connect's OpenAPI 4.6 (`openapi.oas.json` dated 2026-11-04, downloaded on 2026-11-17). Every attribute comes from the resource's create or update request there, and every endpoint in the README was found in it. Left out: `ageRatingOverride` and `usesIdfa`, both deprecated there (`ageRatingOverrideV2` replaces the first); `platform`, which only a version's create takes (the README says to add `IOS` then).
 - **Content rights have an API** (`contentRightsDeclaration` on `apps`, `DOES_NOT_USE_THIRD_PARTY_CONTENT`), which the ticket thought was manual. App Privacy has none: "Data Not Collected" (`PRIVACY.md`) is set by hand.
-- **Nothing applied** (the user's decision, 2026-11-17): no request has been sent to App Store Connect and the API key was not used. Another session applies it once the user approves, so "through the API where it allows it" is met by a format the API takes as it is.
+- **Applied from 0.1.1 on** (2026-12-06, the user's request): until then nothing had been sent (the user's decision, 2026-11-17), and 0.1.0 was submitted without it. 0.1.1 went through the API with the key, from the version to the review submission, as `store/app-store/README.md` › Applied lists; the review submission has an API too, so no step but App Privacy is left by hand.
 
 ## What is left `null`
 

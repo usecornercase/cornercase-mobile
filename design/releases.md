@@ -6,7 +6,7 @@ How a version becomes an Android APK on a GitHub Release and an iPhone build in 
 
 Topics, in `design/releases/`:
 
-- [The App Store listing](releases/app-store.md) (`store/app-store/`, `scripts/store.test.ts`): one JSON file per group of App Store Connect API resources and the texts in `.txt`, why not fastlane `deliver`, the OpenAPI version, what is left `null`, 4+ and why, the copyright, free everywhere, a machine and not a Mac, guideline 2.3.10, `whatsNew`, the screenshots from the demo on a simulator of their own (English, the Dynamic Island, no alpha, no frames), the recording as a review attachment, the test, and that nothing was applied in App Store Connect.
+- [The App Store listing](releases/app-store.md) (`store/app-store/`, `scripts/store.test.ts`): one JSON file per group of App Store Connect API resources and the texts in `.txt`, why not fastlane `deliver`, the OpenAPI version, what is left `null`, 4+ and why, the copyright, free everywhere, a machine and not a Mac, guideline 2.3.10, `whatsNew`, the screenshots from the demo on a simulator of their own (English, the Dynamic Island, no alpha, no frames), the recording as a review attachment, the test, and what was applied in App Store Connect, from 0.1.1 on through the API.
 
 ## The version
 
@@ -64,7 +64,7 @@ Topics, in `design/releases/`:
 - **The privacy policy** is `PRIVACY.md`. External TestFlight testing and the App Store need it at a public URL: `https://usecornercase.github.io/cornercase-mobile/privacy/`, the site's ([Website](website.md)).
 - **The support page** is `SUPPORT.md`, at `https://usecornercase.github.io/cornercase-mobile/support/`, the Support URL that the App Store asks for with every version.
 - **The user puts both URLs into App Store Connect by hand**: no script or workflow writes to it. They change again with the custom domain (The repository's URLs).
-- **The listing** lives in `store/app-store/`, in a form the API applies as it is, with its `README.md` saying how and what is still missing (The App Store listing).
+- **The listing** lives in `store/app-store/`, in a form the API applies as it is, with its `README.md` saying how, what was applied and the known issues (The App Store listing).
 
 ## App Review
 
