@@ -1,10 +1,12 @@
-The first release: follow, answer and start cornercase's coding agents from your iPhone. It needs cornercase 0.13.78 or later on your computer (Linux or macOS).
+The connection to your computer is now encrypted, and the app reads more from cornercase itself. It needs cornercase 0.14.13 or later on your computer.
 
-- Pair with your computer: scan the QR code of cornercase's Settings > Remote > Phone app, or paste the code. Add one machine per computer and switch between them.
-- See every agent on one board, with its status, the ones that need you first, and the agents they started folded under them. It updates live.
-- Talk to an agent: read its conversation, answer it, tap the options of its questions, send keys, and attach images from your photos.
-- Open the live terminal, fitted to your phone's width, and type into it.
-- Start new work: an agent with a prompt, in an open workspace or a new worktree, or an agent or a flow on an issue.
-- Check the changes and the files: read each diff and mark it viewed, browse the workspace's files and search them by name.
-- Close an agent: swipe a row left, or tap Close agent on its screen.
-- Try it without a machine: tap Try a demo on the first screen to open a simulated demo machine with sample agents.
+- Pair your machines again: the app now uses TLS and checks your computer by the fingerprint in its QR code. In cornercase, open Settings > Remote > Phone app and scan the new code.
+- iPad: in a wide window the board stays on the left and the agent you open shows on the right, with Split View, Stage Manager and rotation.
+- The whole conversation, from the agent's own record, with new answers as soon as they are written. After you send, the chat lands at the start of the answer.
+- An agent's questions and options come whole from its own record.
+- Watching an agent's terminal no longer resizes it on your computer, and opening a finished agent marks it seen rather than reviewed.
+- Images go with your message, and removing one takes it back out of the agent's input.
+- Closing an agent keeps it saved, and Reopen brings it back.
+- Starting on an issue: search, more pages, every project at once, and your own words added to the prompt.
+- The start form offers each agent's models.
+- If cornercase restarts while you have an agent open, the app no longer sends your message or keys to another agent.
