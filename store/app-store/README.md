@@ -1,8 +1,8 @@
 # The App Store listing
 
 What "Cornercase remote" shows on the App Store and tells App Review, in a form that can be applied as it is through
-the [App Store Connect API](https://developer.apple.com/documentation/appstoreconnectapi). Nothing here has been
-applied yet. The decisions behind it are in [design/releases/app-store.md](../../design/releases/app-store.md).
+the [App Store Connect API](https://developer.apple.com/documentation/appstoreconnectapi). Version 0.1.1 was
+applied through the API on 2026-12-06, as [Applied](#applied) says. The decisions behind it are in [design/releases/app-store.md](../../design/releases/app-store.md).
 
 ## The format
 
@@ -29,7 +29,7 @@ applied yet. The decisions behind it are in [design/releases/app-store.md](../..
 | `app-info.json` › `appInfos` | the app's info: categories | `GET /v1/apps/{id}/appInfos` (the one being edited), then `PATCH /v1/appInfos/{id}` |
 | `app-info.json` › `appInfoLocalizations` | name, subtitle, privacy policy URL | `GET /v1/appInfos/{id}/appInfoLocalizations`, then `PATCH /v1/appInfoLocalizations/{id}`, or `POST /v1/appInfoLocalizations` with the `appInfo` relationship |
 | `version.json` › `appStoreVersions` | version string, copyright, release type | `PATCH /v1/appStoreVersions/{id}` on the version being prepared, or `POST /v1/appStoreVersions` with `platform` `IOS` and the `app` relationship |
-| `version.json` › `appStoreVersionLocalizations` | description, keywords, promotional text, URLs; no what's new on the first version (What's new) | `GET /v1/appStoreVersions/{id}/appStoreVersionLocalizations`, then `PATCH /v1/appStoreVersionLocalizations/{id}`, or `POST /v1/appStoreVersionLocalizations` |
+| `version.json` › `appStoreVersionLocalizations` | description, keywords, promotional text, URLs, what's new (What's new) | `GET /v1/appStoreVersions/{id}/appStoreVersionLocalizations`, then `PATCH /v1/appStoreVersionLocalizations/{id}`, or `POST /v1/appStoreVersionLocalizations` |
 | `age-rating.json` | the age rating questionnaire | `GET /v1/appInfos/{id}/ageRatingDeclaration`, then `PATCH /v1/ageRatingDeclarations/{id}` |
 | `pricing.json` › `appPricePoints` | the price point of a price of 0 in the USA | `GET /v1/apps/{id}/appPricePoints?filter[territory]=USA`, the one whose `customerPrice` is `0.0` |
 | `pricing.json` › `appPriceSchedules` | the price: free, with the USA as base territory | `POST /v1/appPriceSchedules`, with that price point's id in `included[0]` and the `app` relationship |
@@ -47,12 +47,30 @@ applied yet. The decisions behind it are in [design/releases/app-store.md](../..
 4. `pricing.json`: the price point, the price schedule, then availability.
 5. `review.json`, with the contact filled in at upload time, then the recording.
 6. The screenshots.
-7. What has no API (below), then `Add for Review` with the build, by hand.
+7. What has no API (below), then the build: `PATCH /v1/appStoreVersions/{id}/relationships/build`.
+8. App Review: `POST /v1/reviewSubmissions` (`platform` `IOS`, the `app`), `POST /v1/reviewSubmissionItems` with the
+   version, then `PATCH /v1/reviewSubmissions/{id}` with `submitted: true`.
 
-## Still missing before submitting
+## A new version
 
-- **The reviewer's contact** (`contactFirstName`, `contactLastName`, `contactPhone`, `contactEmail`): given at upload
-  time only, never written into this repository.
+App Store Connect copies the last version's localization, screenshots and App Review details (the contact included)
+into a new version, but not the review attachment. So a new version needs: `POST /v1/appStoreVersions`, then `PATCH`
+of the en-US localization with `version.json`'s attributes, the build, the notes of `review.json`, the recording again,
+any new screenshot set, and the review submission (Order, steps 7 and 8).
+
+## Applied
+
+- **0.1.0**, released on 2026-11-25, before this list was kept. Its listing kept the home page
+  as the support URL and the notes of cornercase 0.13.78; the iPhone screenshots only, since its build (2026-11-17)
+  came before the iPad layout.
+- **0.1.1**, on 2026-12-06 through the API: the version with build 202612062031 (iPhone and iPad), `version.json`'s
+  localization with `whatsNew` and `supportUrl` at `/support/`, `review.json`'s notes, the recording, and the 13"
+  iPad set (`APP_IPAD_PRO_3GEN_129`, six screenshots); the iPhone set and the contact came from 0.1.0. Submitted to
+  App Review the same day. `app-info.json`, `age-rating.json` and `pricing.json` were not sent again, and France is
+  out of the territories (Releases › Export compliance).
+
+## Known issues
+
 - **The terminal splits words** in `03-terminal` and the recording ("but t / he receipt"): the demo's sample has lines
   longer than the phone's columns, and the demo wraps them at the last column, as a terminal does; `Fit to this screen`
   does not change it. Shorter lines in `crates/core/src/demo/data/questions.json` would fix it, out of this listing's
@@ -64,10 +82,9 @@ applied yet. The decisions behind it are in [design/releases/app-store.md](../..
 
 ## What's new
 
-`whatsNew` is not in `version.json` for the first version: App Store Connect does not take it there.
-`en-US/whats-new.txt` is the base for the next one, whose text comes from that version's section of `CHANGELOG.md`,
-leaving out what is not about the iPhone, such as Android; that version adds `"whatsNew": { "$file":
-"en-US/whats-new.txt" }` to the en-US localization and drops the test that it is absent (`scripts/store.test.ts`).
+`whatsNew` goes from 0.1.1 on: App Store Connect does not take it on a first version. Each version rewrites
+`en-US/whats-new.txt` from its section of `CHANGELOG.md`, leaving out what is not about the iPhone or iPad, such as
+Android, in plain text.
 
 ## Screenshot sizes
 
