@@ -35,6 +35,7 @@
       "icons/icon.ico"
     ],
     "android": {
+      "versionCode": 1002,
       "debugApplicationIdSuffix": ".debug",
       "minSdkVersion": 24
     },
