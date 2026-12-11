@@ -237,7 +237,7 @@ const DOCUMENTS = [
 ]
 const ENTRIES = ['index.html', 'privacy/index.html', 'support/index.html']
 const SCREENSHOTS = ['01-board', '02-chat', '03-terminal', '04-changes', '05-start', '06-files']
-const ORIGINS = /^https:\/\/(github\.com\/owner\/name(\/|$)|usecornercase\.dev$|apps\.apple\.com\/)/
+const ORIGINS = /^https:\/\/(github\.com\/owner\/name(\/|$)|usecornercase\.dev$|apps\.apple\.com\/|play\.google\.com\/store\/apps\/details\?id=dev\.usecornercase\.mobile$)/
 
 function blocks(node: { type: string; children?: unknown[] }): { type: string; children?: unknown[] }[] {
   const inside = (node.children ?? []).flatMap((child) => blocks(child as typeof node))
@@ -330,28 +330,24 @@ describe('build with the repository', () => {
     expect(page).toContain(`<title>${title}</title>`)
   })
 
-  it('links the App Store and cornercase, and names Google Play without a link', () => {
+  it('links the App Store, Google Play and cornercase, with a badge for each store in both places', () => {
     const page = site.read('index.html')
-    expect(attributes(page, 'a')).toEqual(
-      expect.arrayContaining(['https://apps.apple.com/app/id6835431973', 'https://usecornercase.dev']),
-    )
-    expect(textOf(page)).toContain('Coming soon on Google Play')
-    expect(page).not.toMatch(/<a\b[^>]*>(?:(?!<\/a>)[\s\S])*Google Play/)
+    const links = attributes(page, 'a')
+    expect(links).toEqual(expect.arrayContaining(['https://usecornercase.dev']))
+    expect(links.filter((href) => href === 'https://apps.apple.com/app/id6835431973')).toHaveLength(2)
+    expect(links.filter((href) => href === 'https://play.google.com/store/apps/details?id=dev.usecornercase.mobile')).toHaveLength(2)
+    expect(page.match(/alt="Get it on Google Play"/g)).toHaveLength(2)
+    expect(page).not.toContain('Coming soon')
   })
 
-  it('links the APK of the latest release beside each Google Play mark, saying it installs outside Google Play', () => {
+  it('links the APK of the latest release once, under the closing badges, for phones without Google Play', () => {
     const page = site.read('index.html')
     const releases = [...page.matchAll(/<a href="([^"]*releases[^"]*)">([^<]*)<\/a> <span>([^<]*)<\/span>/g)]
     expect(releases.map((match) => [match[1], match[2]])).toEqual([
-      ['https://github.com/owner/name/releases/latest', 'Android: download the APK from GitHub'],
-      ['https://github.com/owner/name/releases/latest', 'Android: download the APK from GitHub'],
+      ['https://github.com/owner/name/releases/latest', 'Android without Google Play: download the APK from GitHub'],
     ])
-    expect(releases.map((match) => match[3])).toEqual([
-      expect.stringContaining('installs outside Google Play'),
-      expect.stringContaining('installs outside the store'),
-    ])
-    expect(page.match(/Coming soon on/g)).toHaveLength(2)
-    expect(attributes(page, 'a').filter((href) => /releases|\.apk/.test(href))).toHaveLength(2)
+    expect(releases[0][3]).toContain('installs outside the store')
+    expect(attributes(page, 'a').filter((href) => /releases|\.apk/.test(href))).toHaveLength(1)
   })
 
   it('serves the six screenshots and shows each on the landing', () => {
