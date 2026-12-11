@@ -17,6 +17,11 @@ function cargoVersion(text: string) {
   return section?.match(/^version\s*=\s*"([^"]+)"/m)?.[1]
 }
 
+function playVersionCode(version: string) {
+  const [major, minor, patch] = version.split('.').map(Number)
+  return major * 1_000_000 + minor * 1_000 + patch + 1
+}
+
 function changelogVersion(text: string) {
   return text.match(/^## (\S+)/m)?.[1]
 }
@@ -33,6 +38,12 @@ describe('cargoVersion', () => {
 
   it('stops at the next section', () => {
     expect(cargoVersion('[package]\nname = "a"\n\n[dependencies]\nversion = "9.9.9"\n')).toBeUndefined()
+  })
+})
+
+describe('playVersionCode', () => {
+  it('adds one to the version code Tauri derives', () => {
+    expect(['0.1.1', '0.1.2', '0.2.0', '1.0.0'].map(playVersionCode)).toEqual([1002, 1003, 2001, 1_000_001])
   })
 })
 
@@ -59,5 +70,9 @@ describe('the versions of the release', () => {
     ['CHANGELOG.md', () => changelogVersion(read('CHANGELOG.md'))],
   ])('match package.json in %s', (_, version) => {
     expect(version()).toBe(app)
+  })
+
+  it('gives Android the version code of the version plus one', () => {
+    expect(JSON.parse(read('src-tauri/tauri.conf.json')).bundle.android.versionCode).toBe(playVersionCode(app))
   })
 })

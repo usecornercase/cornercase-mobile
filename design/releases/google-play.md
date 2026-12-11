@@ -29,8 +29,9 @@ Code: `store/google-play/` (the texts, the icon, the feature graphic and its HTM
 - **The AAB is an artifact, not a Release asset** (`cornercase-<version>-aab`, on a tag and on `workflow_dispatch`): it
   is for Play Console, and a phone cannot install it, so on the Release it would only stand in the way of the APK. It
   is uploaded to Play Console by hand, like the iPhone build to App Store Connect.
-- **The `versionCode` comes from `tauri.conf.json`** (Releases › Versions), so every release has a higher one, as Play
-  requires. The first bundle was built and signed by hand on the owner's Mac, before the workflow made it.
+- **The `versionCode` is the version's plus one**, written in `tauri.conf.json` (Releases › The version), so every
+  release has a higher one, as Play requires. The first bundle was built and signed by hand on the owner's Mac, before
+  the workflow made it, from 0.1.0 with the code 1001, which is why the codes are one above what Tauri derives.
 - **No `android.software.leanback`**: `android init` declares it, which offers the app to Android TV and makes Play
   Console ask for TV screenshots and a TV review. Cornercase remote is a phone app; tablets are 062.
 
