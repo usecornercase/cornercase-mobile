@@ -18,9 +18,10 @@ What is new in each version is in the [changelog](CHANGELOG.md).
 
 ## Install
 
-- **iPhone**: through TestFlight, by invitation for now.
-- **Android**: download the `.apk` of the [latest release](../../releases/latest) on your phone and open it. Android
-  asks you to allow installing unknown apps from your browser or file manager the first time.
+- **iPhone**: [Cornercase remote on the App Store](https://apps.apple.com/app/id6835431973).
+- **Android**: [Cornercase remote on Google Play](https://play.google.com/store/apps/details?id=dev.usecornercase.mobile).
+  On a phone without Google Play, download the `.apk` of the [latest release](../../releases/latest) on it and open
+  it. Android asks you to allow installing unknown apps from your browser or file manager the first time.
 
 ## Pair it with your computer
 

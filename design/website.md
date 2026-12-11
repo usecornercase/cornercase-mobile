@@ -110,20 +110,22 @@ the new look.
   drift; `pages.yml` rebuilds when they change. They stay PNG, 1.2 MB for the six, each fetched once. Rejected: WebP
   copies, two sets to keep or `sharp` as a dependency.
 - **The badges**: Apple's black "Download on the App Store" badge (en-US), unmodified, from
-  `tools.applemediaservices.com` on 2026-11-25, linking `https://apps.apple.com/app/id6835431973`, with a quarter of
-  its height of clear space and nothing on it but the focus ring; the footer carries the trademark line. Google Play
-  is words in a badge-shaped outline, "Coming soon on Google Play", not a link and with no Google artwork: Play is in a
-  closed test, and Google's badge is for an app that is there.
-- **The APK from GitHub, under each pair of badges** (072, at the owner's request after seeing the page): "Android:
-  download the APK from GitHub", linking the repository's `releases/latest`, where `release.yml` puts the signed
-  universal APK (`design/releases.md`), with a short note that it installs outside Google Play until the app is
-  there; the closing section adds that Android asks once to allow installing apps from the browser, as `README.md`
-  says. The plan had decided the opposite, the Play mark and no link to the APK, so that the page offered only the
-  stores; the owner reversed it because Android users can install the app now, without waiting for Play's review.
-  It is a text link, smaller than the badges and below them, so the store badges stay the first way in; the link goes
-  to the release page and not to the `.apk` file, whose name changes with each version. The Play mark stays, still
-  not a link. In the hero the note is one line, and the phone's peek sits a little lower (`dy` 0.66 wide, 0.7 narrow)
-  so that it never covers it.
+  `tools.applemediaservices.com` on 2026-11-25, linking `https://apps.apple.com/app/id6835431973`, and Google's
+  "Get it on Google Play" badge (en), from `play.google.com/intl/en_us/badges` on 2026-12-11, linking
+  `https://play.google.com/store/apps/details?id=dev.usecornercase.mobile`, once the app was in production on Play.
+  Google serves it only as a PNG of 646 × 250 with transparent padding: the padding is cut (564 × 168, nothing else
+  changed) so both badges stand on the same height, 48 px in the hero and 56 px at the close, each with a quarter of
+  its height of clear space and nothing on it but the focus ring; the footer carries both trademark lines. Before
+  Play's production, Google Play was words in a badge-shaped outline, "Coming soon on Google Play", not a link: an
+  app in a closed test cannot use Google's badge.
+- **The APK from GitHub, once, under the closing badges**: "Android without Google Play: download the APK from
+  GitHub", linking the repository's `releases/latest`, where `release.yml` puts the signed universal APK
+  (`design/releases.md`), with the note that it installs outside the store and Android asks once to allow installing
+  apps from the browser, as `README.md` says. It is for phones without Google Play. During the closed test it sat
+  under both pairs of badges (072, at the owner's request): Android users could install the app before Play's
+  review. With the app on Play the hero offers only the stores, and the link stays at the close for whoever cannot
+  use Play. It is a text link, smaller than the badges and below them, to the release page and not to the `.apk`
+  file, whose name changes with each version.
 
 ## The motion
 
