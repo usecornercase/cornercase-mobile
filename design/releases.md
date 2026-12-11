@@ -1,12 +1,13 @@
 # Releases
 
-Code: `.github/workflows/release.yml`, `scripts/ios-release.sh`, `scripts/versions.test.ts`, `CHANGELOG.md`, and `src-tauri/gen/apple/project.yml` for the device family and the encryption key; for the App Store listing, `store/app-store/` and `scripts/store.test.ts`. The site is in [Website](website.md).
+Code: `.github/workflows/release.yml`, `scripts/ios-release.sh`, `scripts/versions.test.ts`, `CHANGELOG.md`, and `src-tauri/gen/apple/project.yml` for the device family and the encryption key; for the store listings, `store/app-store/`, `store/google-play/` and `scripts/store.test.ts`. The site is in [Website](website.md).
 
 How a version becomes an Android APK on a GitHub Release and an iPhone build in TestFlight (0.1.0, 060). Android is built and signed by a workflow; iOS by a script on a Mac. Publishing stays a person's job: the workflow makes only a draft, and the script is run by hand. The privacy and support pages that the stores ask for are on the app's site, on GitHub Pages ([Website](website.md), 069, 072).
 
 Topics, in `design/releases/`:
 
 - [The App Store listing](releases/app-store.md) (`store/app-store/`, `scripts/store.test.ts`): one JSON file per group of App Store Connect API resources and the texts in `.txt`, why not fastlane `deliver`, the OpenAPI version, what is left `null`, 4+ and why, the copyright, free everywhere, a machine and not a Mac, guideline 2.3.10, `whatsNew`, the screenshots from the demo on a simulator of their own (English, the Dynamic Island, no alpha, no frames), the recording as a review attachment, the test, and what was applied in App Store Connect, from 0.1.1 on through the API.
+- [The Google Play listing](releases/google-play.md) (`store/google-play/`, `scripts/store.test.ts`): the app on Play and its closed test, Play App Signing with the APK's key, the listing by hand in Play Console, the AAB beside the APK and signed with `jarsigner`, an artifact and not a Release asset, no `leanback`, the texts from the App Store's with the same cornercase version, the screenshots from the demo on the emulator, and the test that holds them to Play's limits.
 
 ## The version
 
@@ -21,8 +22,8 @@ Topics, in `design/releases/`:
 
 ## Android
 
-- **The trigger**: pushing a `v*` tag builds, signs and attaches the APK to a **draft** GitHub Release. A person then reads the notes, tries the APK (the scanner first, `architecture/android.md` › The release build) and publishes it. A draft is safer than a release that people can download before anyone has opened it. `workflow_dispatch` builds and signs the same way but only uploads the APK as an artifact (`cornercase-<version>-apk`), without a Release: this tries the secrets and the whole pipeline before tagging.
-- **One universal APK for `aarch64` and `armv7`**, `cornercase-<version>.apk`: one file to download for every phone, which is what installing by hand from a Release needs. `x86` and `x86_64` are left out (emulators and a few Chromebooks). The `armv7-linux-androideabi` target is added by the workflow only, so `ci.yml` downloads no more targets (`architecture/android.md` › Targets). No AAB: there is no Play Store listing yet.
+- **The trigger**: pushing a `v*` tag builds, signs and attaches the APK to a **draft** GitHub Release, and uploads the signed AAB for Google Play as an artifact (The Google Play listing). A person then reads the notes, tries the APK (the scanner first, `architecture/android.md` › The release build) and publishes it. A draft is safer than a release that people can download before anyone has opened it. `workflow_dispatch` builds and signs the same way but only uploads the APK as an artifact (`cornercase-<version>-apk`), without a Release: this tries the secrets and the whole pipeline before tagging.
+- **One universal APK for `aarch64` and `armv7`**, `cornercase-<version>.apk`: one file to download for every phone, which is what installing by hand from a Release needs. `x86` and `x86_64` are left out (emulators and a few Chromebooks). The `armv7-linux-androideabi` target is added by the workflow only, so `ci.yml` downloads no more targets (`architecture/android.md` › Targets). The AAB for Google Play comes from the same build, with the same two targets (The Google Play listing).
 - **`zipalign -P 16 -f 4`, then `apksigner`**: `-P 16` aligns the native libraries to 16 KB pages, which Android 15 phones with 16 KB pages need to load them, and the alignment goes first because the v2 and v3 signatures cover the whole file. `zipalign -c -P 16 -v 4` on the signed APK still passes.
 - **`apksigner`, not a Gradle `signingConfig`**: `src-tauri/gen/android` stays as `android init` wrote it, and the keystore never goes near the Gradle project. The workflow decodes it into `$RUNNER_TEMP`, outside the checkout and never in `src-tauri/gen/android`, and removes it in a step that runs even after a failure.
 - **The secrets**: `ANDROID_KEYSTORE_BASE64` (the keystore in base64), `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS`. They reach only the signing step, through `env:`, and the password reaches `apksigner` as `--ks-pass env:ANDROID_KEYSTORE_PASSWORD`, never on a command line.

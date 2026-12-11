@@ -334,3 +334,74 @@ describe('the review notes and recording', () => {
     expect(video.toString('latin1', 4, 8)).toBe('ftyp')
   })
 })
+
+const play = join(root, 'store/google-play')
+const START_OF_FRAME = new Set([0xc0, 0xc1, 0xc2])
+
+function jpegSize(data: Buffer): Sized {
+  if (data[0] !== 0xff || data[1] !== 0xd8) throw new Error('not a jpeg')
+  for (let offset = 2; offset + 9 < data.length; offset += 2 + data.readUInt16BE(offset + 2)) {
+    if (START_OF_FRAME.has(data[offset + 1])) return [data.readUInt16BE(offset + 7), data.readUInt16BE(offset + 5)]
+  }
+  throw new Error('no frame header')
+}
+
+function playScreenshotFits([width, height]: Sized) {
+  const [short, long] = [Math.min(width, height), Math.max(width, height)]
+  return short >= 320 && long <= 3840 && long <= 2 * short
+}
+
+function cornercaseVersion(description: string) {
+  return /cornercase (\d+\.\d+\.\d+) or later/.exec(description)?.[1]
+}
+
+describe('jpegSize and playScreenshotFits', () => {
+  it('read the width and height of the frame header', () => {
+    const header = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xc0, 0, 11, 8, 0x07, 0x80, 0x04, 0x38, 3])
+    expect(jpegSize(header)).toEqual([1080, 1920])
+    expect(() => jpegSize(Buffer.from('png'))).toThrow('not a jpeg')
+  })
+
+  it('take 320 to 3840 pixels a side, the long one at most twice the short one', () => {
+    const sizes: Sized[] = [[1080, 1920], [319, 600], [1080, 2400], [3841, 3000]]
+    expect(sizes.map(playScreenshotFits)).toEqual([true, false, false, false])
+  })
+})
+
+describe('the Google Play listing', () => {
+  const read = (path: string) => readFileSync(join(play, path), 'utf8').trim()
+  const listing = { title: read('en-US/title.txt'), short: read('en-US/short-description.txt'), full: read('en-US/full-description.txt') }
+  const shots = join(play, 'screenshots/phone')
+  const names = readdirSync(shots).filter((name) => name.endsWith('.jpg'))
+
+  it.each([['title', 30], ['short', 80], ['full', 4000]] as const)('fits the %s in %i characters, in ASCII', (key, limit) => {
+    expect(characters(listing[key])).toBeLessThanOrEqual(limit)
+    expect(listing[key]).toMatch(/^[\x20-\x7e\n]*$/)
+  })
+
+  it('names the app as the App Store does, and never calls the computer a Mac', () => {
+    expect(listing.title).toBe(json('app-info.json').appInfoLocalizations['en-US'].attributes.name)
+    expect(Object.values(listing).filter(mentionsMac)).toEqual([])
+  })
+
+  it('asks for the same cornercase as the App Store description', () => {
+    const appStore = readFileSync(join(store, 'en-US/description.txt'), 'utf8')
+    expect(cornercaseVersion(listing.full)).toBe(cornercaseVersion(appStore))
+  })
+
+  it('has a 512 x 512 icon under 1 MB and a 1024 x 500 feature graphic', () => {
+    const icon = readFileSync(join(play, 'graphics/icon-512.png'))
+    expect([pngHeader(icon).width, pngHeader(icon).height]).toEqual([512, 512])
+    expect(icon.length).toBeLessThanOrEqual(1024 * 1024)
+    expect(jpegSize(readFileSync(join(play, 'graphics/feature-1024x500.jpg')))).toEqual([1024, 500])
+  })
+
+  it('has 2 to 8 phone screenshots', () => {
+    expect(names.length).toBeGreaterThanOrEqual(2)
+    expect(names.length).toBeLessThanOrEqual(8)
+  })
+
+  it.each(names)('%s is a JPEG within Play\'s sizes', (name) => {
+    expect(playScreenshotFits(jpegSize(readFileSync(join(shots, name))))).toBe(true)
+  })
+})

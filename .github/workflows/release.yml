@@ -19,7 +19,7 @@ env:
 
 jobs:
   android:
-    name: android apk
+    name: android apk and aab
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -80,7 +80,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: build
-        run: pnpm tauri android build --apk --target aarch64 armv7 --ci
+        run: pnpm tauri android build --apk --aab --target aarch64 armv7 --ci
 
       - name: align
         run: |
@@ -88,6 +88,9 @@ jobs:
             src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk \
             "$RUNNER_TEMP/cornercase-$VERSION.apk"
           echo "APK=$RUNNER_TEMP/cornercase-$VERSION.apk" >> "$GITHUB_ENV"
+          cp src-tauri/gen/android/app/build/outputs/bundle/universalRelease/app-universal-release.aab \
+            "$RUNNER_TEMP/cornercase-$VERSION.aab"
+          echo "AAB=$RUNNER_TEMP/cornercase-$VERSION.aab" >> "$GITHUB_ENV"
 
       - name: sign
         env:
@@ -101,6 +104,8 @@ jobs:
           "$apksigner" sign --ks "$keystore" --ks-key-alias "$ANDROID_KEY_ALIAS" \
             --ks-pass env:ANDROID_KEYSTORE_PASSWORD "$APK"
           "$apksigner" verify --verbose "$APK"
+          jarsigner -keystore "$keystore" -storepass:env ANDROID_KEYSTORE_PASSWORD "$AAB" "$ANDROID_KEY_ALIAS"
+          jarsigner -verify "$AAB" | grep -x 'jar verified.' > /dev/null
 
       - name: remove the keystore
         if: always()
@@ -127,4 +132,10 @@ jobs:
         with:
           name: cornercase-${{ env.VERSION }}-apk
           path: ${{ env.APK }}
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cornercase-${{ env.VERSION }}-aab
+          path: ${{ env.AAB }}
           if-no-files-found: error
