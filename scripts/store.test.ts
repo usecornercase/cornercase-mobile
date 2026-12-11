@@ -351,11 +351,16 @@ function playScreenshotFits([width, height]: Sized) {
   return short >= 320 && long <= 3840 && long <= 2 * short
 }
 
+function tabletScreenshotFits([width, height]: Sized) {
+  const [short, long] = [Math.min(width, height), Math.max(width, height)]
+  return short >= 1080 && long <= 7680 && long * 9 === short * 16
+}
+
 function cornercaseVersion(description: string) {
   return /cornercase (\d+\.\d+\.\d+) or later/.exec(description)?.[1]
 }
 
-describe('jpegSize and playScreenshotFits', () => {
+describe('jpegSize, playScreenshotFits and tabletScreenshotFits', () => {
   it('read the width and height of the frame header', () => {
     const header = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xc0, 0, 11, 8, 0x07, 0x80, 0x04, 0x38, 3])
     expect(jpegSize(header)).toEqual([1080, 1920])
@@ -366,14 +371,16 @@ describe('jpegSize and playScreenshotFits', () => {
     const sizes: Sized[] = [[1080, 1920], [319, 600], [1080, 2400], [3841, 3000]]
     expect(sizes.map(playScreenshotFits)).toEqual([true, false, false, false])
   })
+
+  it('take tablets at 16:9, 1080 to 7680 pixels a side', () => {
+    const sizes: Sized[] = [[2560, 1440], [1080, 1920], [2560, 1600], [1600, 900], [7681, 4320]]
+    expect(sizes.map(tabletScreenshotFits)).toEqual([true, true, false, false, false])
+  })
 })
 
 describe('the Google Play listing', () => {
   const read = (path: string) => readFileSync(join(play, path), 'utf8').trim()
   const listing = { title: read('en-US/title.txt'), short: read('en-US/short-description.txt'), full: read('en-US/full-description.txt') }
-  const shots = join(play, 'screenshots/phone')
-  const names = readdirSync(shots).filter((name) => name.endsWith('.jpg'))
-
   it.each([['title', 30], ['short', 80], ['full', 4000]] as const)('fits the %s in %i characters, in ASCII', (key, limit) => {
     expect(characters(listing[key])).toBeLessThanOrEqual(limit)
     expect(listing[key]).toMatch(/^[\x20-\x7e\n]*$/)
@@ -396,12 +403,21 @@ describe('the Google Play listing', () => {
     expect(jpegSize(readFileSync(join(play, 'graphics/feature-1024x500.jpg')))).toEqual([1024, 500])
   })
 
-  it('has 2 to 8 phone screenshots', () => {
+})
+
+describe.each([
+  ['phone', playScreenshotFits],
+  ['tablet', tabletScreenshotFits],
+] as const)('the Google Play %s screenshots', (folder, fits) => {
+  const shots = join(play, 'screenshots', folder)
+  const names = readdirSync(shots).filter((name) => name.endsWith('.jpg'))
+
+  it('are 2 to 8', () => {
     expect(names.length).toBeGreaterThanOrEqual(2)
     expect(names.length).toBeLessThanOrEqual(8)
   })
 
   it.each(names)('%s is a JPEG within Play\'s sizes', (name) => {
-    expect(playScreenshotFits(jpegSize(readFileSync(join(shots, name))))).toBe(true)
+    expect(fits(jpegSize(readFileSync(join(shots, name))))).toBe(true)
   })
 })
