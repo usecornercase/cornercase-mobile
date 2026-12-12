@@ -23,6 +23,7 @@ export const ROW: RowKey[] = [
   { kind: 'key', label: 'Down', icon: 'arrow-down', event: key('down') },
   { kind: 'key', label: 'Left', icon: 'arrow-left', event: key('left') },
   { kind: 'key', label: 'Right', icon: 'arrow-right', event: key('right') },
+  { kind: 'key', label: 'Enter', icon: 'corner-down-left', event: key('enter') },
   { kind: 'key', label: '|', event: text('|') },
   { kind: 'key', label: '~', event: text('~') },
   { kind: 'key', label: '/', event: text('/') },

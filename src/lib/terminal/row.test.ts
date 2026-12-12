@@ -27,6 +27,19 @@ describe('press', () => {
     expect([row.sent, row.ctrl.armed]).toEqual([[[{ key: { code: 'up', mods: ['ctrl'] } }]], false])
   })
 
+  it('sends Enter as its key', async () => {
+    const row = pressing()
+    await press(keyOf('Enter'), row.with)
+    expect(row.sent).toEqual([[{ key: { code: 'enter' } }]])
+  })
+
+  it('sends Enter with ctrl after Ctrl and lets Ctrl go', async () => {
+    const row = pressing()
+    await press(keyOf('Ctrl'), row.with)
+    await press(keyOf('Enter'), row.with)
+    expect([row.sent, row.ctrl.armed]).toEqual([[[{ key: { code: 'enter', mods: ['ctrl'] } }]], false])
+  })
+
   it('pastes the clipboard', async () => {
     const row = pressing()
     await press(keyOf('Paste'), row.with)

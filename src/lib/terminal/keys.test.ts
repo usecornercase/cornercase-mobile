@@ -26,6 +26,7 @@ describe('ROW', () => {
       'Down',
       'Left',
       'Right',
+      'Enter',
       '|',
       '~',
       '/',
@@ -41,6 +42,7 @@ describe('ROW', () => {
     ['Down', { key: { code: 'down' } }],
     ['Left', { key: { code: 'left' } }],
     ['Right', { key: { code: 'right' } }],
+    ['Enter', { key: { code: 'enter' } }],
     ['|', { text: '|' }],
     ['~', { text: '~' }],
     ['/', { text: '/' }],
@@ -49,12 +51,13 @@ describe('ROW', () => {
     expect(ROW.find((button) => button.label === label)).toMatchObject({ kind: 'key', label, event })
   })
 
-  it('draws the arrows and Paste as icons named for screen readers, so the row fits a narrow phone', () => {
+  it('draws the arrows, Enter and Paste as icons named for screen readers, so the row fits a narrow phone', () => {
     expect(ROW.filter((button) => button.icon !== undefined).map(({ label, icon }) => [label, icon])).toEqual([
       ['Up', 'arrow-up'],
       ['Down', 'arrow-down'],
       ['Left', 'arrow-left'],
       ['Right', 'arrow-right'],
+      ['Enter', 'corner-down-left'],
       ['Paste', 'clipboard-paste'],
     ])
   })
