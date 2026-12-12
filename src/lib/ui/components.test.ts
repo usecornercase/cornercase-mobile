@@ -631,6 +631,7 @@ describe('Icon', () => {
     ['git-compare', 'M13 6h3a2 2 0 0 1 2 2v7', '<circle cx="18" cy="18" r="3"></circle>'],
     ['x', 'M18 6 6 18', '<path d="m6 6 12 12"></path>'],
     ['keyboard', 'M7 16h10', '<rect x="2" y="4" width="20" height="16" rx="2"></rect>'],
+    ['corner-down-left', 'M20 4v7a4 4 0 0 1-4 4H4', '<path d="m9 10-5 5 5 5"></path>'],
   ] as const)('draws %s', (name, path, other) => {
     const body = render(Icon, { props: { name } }).body
     expect(body).toContain(`<path d="${path}"></path>`)

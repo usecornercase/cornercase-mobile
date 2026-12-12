@@ -39,6 +39,10 @@ export const icons = {
     { kind: 'path', d: 'M5 12h14' },
     { kind: 'path', d: 'm12 5 7 7-7 7' },
   ],
+  'corner-down-left': [
+    { kind: 'path', d: 'm9 10-5 5 5 5' },
+    { kind: 'path', d: 'M20 4v7a4 4 0 0 1-4 4H4' },
+  ],
   'chevron-up': [{ kind: 'path', d: 'm18 15-6-6-6 6' }],
   'chevron-down': [{ kind: 'path', d: 'm6 9 6 6 6-6' }],
   'chevron-right': [{ kind: 'path', d: 'm9 18 6-6-6-6' }],
