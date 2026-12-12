@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import html from '../index.html?raw'
+import mainActivity from '../src-tauri/gen/android/app/src/main/java/dev/usecornercase/mobile/MainActivity.kt?raw'
 import infoPlist from '../src-tauri/gen/apple/cornercase-mobile_iOS/Info.plist?raw'
 import storyboard from '../src-tauri/gen/apple/LaunchScreen.storyboard?raw'
 import projectYml from '../src-tauri/gen/apple/project.yml?raw'
@@ -61,6 +62,19 @@ describe('launch', () => {
   it('is dark in the project and in the generated Info.plist', () => {
     expect(projectYml).toContain('UIUserInterfaceStyle: Dark')
     expect(infoPlist).toMatch(/<key>UIUserInterfaceStyle<\/key>\s*<string>Dark<\/string>/)
+  })
+
+  it("keeps the icons of Android's system bars light whatever the phone's mode", () => {
+    const code = mainActivity.replace(/\s+/g, '')
+    expect(code).toMatch(
+      /enableEdgeToEdge\(statusBarStyle=SystemBarStyle\.dark\(Color\.TRANSPARENT\),navigationBarStyle=SystemBarStyle\.dark\(Color\.TRANSPARENT\),?\)/,
+    )
+    expect(code).not.toMatch(/SystemBarStyle\.(auto|light)\(/)
+  })
+
+  it('imports what that call names, since no check compiles the Kotlin', () => {
+    expect(mainActivity).toMatch(/^import android\.graphics\.Color$/m)
+    expect(mainActivity).toMatch(/^import androidx\.activity\.SystemBarStyle$/m)
   })
 
   it('covers the window with a layer of its own before the app mounts', () => {
