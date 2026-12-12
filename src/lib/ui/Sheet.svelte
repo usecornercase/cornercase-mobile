@@ -1,10 +1,12 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
+  import type { Attachment } from 'svelte/attachments'
   import { layout } from '../layout.svelte'
   import Glass from './Glass.svelte'
   import { fadeOut, riseIn, sheetIn, sheetOut, veilIn, veilOut } from './motion'
+  import { hold } from './modal'
   import { overPage } from './overPage'
-  import { cycled, placed, type Spot } from './popover'
+  import { placed, type Spot } from './popover'
 
   let {
     label,
@@ -19,40 +21,11 @@
 
   const floating = $derived(layout.wide)
 
-  const FOCUSABLE = 'button:not(:disabled), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-
-  const focused = (node: HTMLElement) => {
-    const before = document.activeElement
-    node.focus({ preventScroll: true })
-    return () => {
-      if (before instanceof HTMLElement && before.isConnected) {
-        before.focus({ preventScroll: true })
-      }
-    }
-  }
-
-  const trapped = (event: KeyboardEvent, dialog: HTMLElement) => {
-    const items = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)]
-    const now = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const next = cycled(items, now, event.shiftKey) ?? dialog
-    event.preventDefault()
-    next.focus()
-  }
+  const held: Attachment<HTMLElement> = (node) => hold(node, () => oncancel())
 
   const entering = (node: Element) => (floating ? riseIn(node) : sheetIn(node))
 
   const leaving = (node: Element) => (floating ? fadeOut(node) : sheetOut(node))
-
-  const keyed = (event: KeyboardEvent & { currentTarget: HTMLElement }) => {
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      event.stopPropagation()
-      oncancel()
-    }
-    if (event.key === 'Tab') {
-      trapped(event, event.currentTarget)
-    }
-  }
 
   $effect(() => {
     const from = floating ? anchor : null
@@ -96,8 +69,7 @@
     tabindex="-1"
     bind:clientWidth={width}
     bind:clientHeight={height}
-    onkeydown={keyed}
-    {@attach focused}
+    {@attach held}
     in:entering
     out:leaving
   >

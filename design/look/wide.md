@@ -111,6 +111,14 @@ screens, the wide terminal, a hardware keyboard and a pointer, the close confirm
   trackpad's or a wheel's scroll goes through the clear layer and moves the anchor. `Esc` cancels, in both modes, and
   goes no further; Tab stays among its own buttons (`cycled` in `popover.ts`), or on the dialog itself while it has none to take it (both rest while it checks again), and on closing the focus goes back to
   what had it before, the row or `Close agent`. Narrow, it is the bottom sheet it was.
+- **The keys are heard on the document while a sheet or the drawer is open** (#96, `src/lib/ui/modal.ts`: `hold`,
+  `watchModalKeys`, `modalKey`): one `keydown` listener on the document, in capture, reads `document.activeElement` at
+  each key, so `Esc` and Tab work wherever the focus is. Before, they were heard on the dialog only: while it checks
+  again both buttons rest, and Chromium drops the focus of a button disabled under it to `body`, outside the dialog,
+  so the keys never arrived and Tab left for the page behind. In capture, `Esc` also reaches nothing behind the
+  modal. `Sheet` and `Drawer` share it, with the focus taken on opening and given back on closing. The issue's two
+  other fixes were not needed: `aria-disabled` buttons, which stay focusable but would need every press guarded, and
+  focusing the dialog again when a button rests, which the document's listener makes moot.
 - **Only the screen that asked shows the confirmation**: in two panes the board and the chosen agent's screen are both
   mounted with the one `CloseAgent`, so each one's ask names it (`ask(row, 'board' | 'agent')`, `askedBy`,
   `confirmingFor`), kept by the ask's ticket, and each screen shows only its own. Before the review of 062 both showed
