@@ -57,6 +57,8 @@
   --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
 
   --enter: 180ms;
+  --sheet-in: 280ms;
+  --sheet-out: 200ms;
   --leave: 120ms;
   --pop: 110ms;
   --pulse: 1400ms;

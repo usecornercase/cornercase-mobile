@@ -2,8 +2,10 @@
   import type { RowStatus } from '../machineRows'
   import Button from './Button.svelte'
   import DemoTag from './DemoTag.svelte'
+  import Icon from './Icon.svelte'
   import Spinner from './Spinner.svelte'
   import ToneDot from './ToneDot.svelte'
+  import ToolButton from './ToolButton.svelte'
 
   let {
     name,
@@ -13,7 +15,6 @@
     checking,
     rejected,
     onpick,
-    oncheck,
     onrescan,
     onedit,
   }: {
@@ -24,33 +25,34 @@
     checking: boolean
     rejected: boolean
     onpick: () => void
-    oncheck: () => void
     onrescan: () => void
     onedit: () => void
   } = $props()
 </script>
 
 {#snippet about()}
-  <span class="title">
-    <span class="name">{name}</span>
-    {#if demo}
-      <DemoTag />
-    {/if}
-  </span>
-  <span class="state">
+  <span class="mark">
     {#if checking}
       <Spinner />
     {:else}
       <ToneDot tone={shown.tone} pulsing={shown.pulsing} />
     {/if}
-    <span class="text">{shown.text}</span>
   </span>
-  {#if shown.detail !== undefined}
-    <span class="detail">{shown.detail}</span>
-  {/if}
+  <span class="lines">
+    <span class="title">
+      <span class="name">{name}</span>
+      {#if demo}
+        <DemoTag />
+      {/if}
+    </span>
+    <span class="text {shown.tone}">{shown.text}</span>
+    {#if shown.detail !== undefined}
+      <span class="detail">{shown.detail}</span>
+    {/if}
+  </span>
 {/snippet}
 
-<li class="machine">
+<li class="machine" class:active>
   <div class="head">
     {#if active}
       <div class="pick" aria-current="true">{@render about()}</div>
@@ -58,11 +60,12 @@
       <button class="pick" type="button" onclick={onpick} ontouchstart={() => {}}>{@render about()}</button>
     {/if}
     {#if rejected}
-      <Button tone="plain" onclick={onrescan}>Scan again</Button>
-    {:else if !active}
-      <Button tone="plain" resting={checking} onclick={oncheck}>Check again</Button>
+      <Button tone="plain" compact onclick={onrescan}>Scan again</Button>
     {/if}
-    <Button tone="plain" onclick={onedit}>Edit</Button>
+    {#if active}
+      <span class="check"><Icon name="check" size={20} /></span>
+    {/if}
+    <ToolButton icon="info" size={22} label={`About ${name}`} onclick={onedit} />
   </div>
   {#if shown.failures.length > 0}
     <details class="failures">
@@ -83,34 +86,54 @@
   .machine {
     display: flex;
     flex-direction: column;
-    gap: var(--gap);
-    padding: var(--inset) var(--inset-wide);
-    border-top: 1px solid var(--border);
+    padding: 0 var(--inset) 0 var(--inset-wide);
   }
 
-  .machine:first-child {
-    border-top: 0;
+  .active {
+    background: var(--panel);
   }
 
   .head {
     display: flex;
     align-items: center;
     gap: var(--gap);
+    min-height: 64px;
   }
 
   .pick {
     display: flex;
     flex: 1;
-    flex-direction: column;
-    gap: 2px;
+    align-items: center;
+    gap: var(--inset);
     min-width: 0;
-    min-height: 44px;
+    min-height: 64px;
     padding: 0;
     border: 0;
     background: none;
     color: var(--text);
     font: inherit;
     text-align: left;
+  }
+
+  button.pick:active {
+    background: var(--hover);
+  }
+
+  :global(html.pointing) button.pick:hover {
+    background: var(--hover);
+  }
+
+  .mark {
+    display: flex;
+    flex: none;
+    align-items: center;
+  }
+
+  .lines {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
   }
 
   .title {
@@ -122,18 +145,10 @@
 
   .name {
     overflow: hidden;
-    font-size: 16px;
-    font-weight: 500;
+    font-size: 17px;
+    font-weight: 600;
     white-space: nowrap;
     text-overflow: ellipsis;
-  }
-
-  .state {
-    display: flex;
-    align-items: center;
-    gap: var(--gap);
-    color: var(--soft);
-    font-size: 14px;
   }
 
   .text,
@@ -143,9 +158,39 @@
     text-overflow: ellipsis;
   }
 
+  .text {
+    font-size: 14px;
+  }
+
+  .done {
+    color: var(--done);
+  }
+
+  .failed {
+    color: var(--failed);
+  }
+
+  .quiet {
+    color: var(--muted);
+  }
+
+  .working {
+    color: var(--soft);
+  }
+
   .detail {
     color: var(--muted);
     font-size: 12px;
+  }
+
+  .check {
+    display: flex;
+    flex: none;
+    color: var(--accent);
+  }
+
+  .failures {
+    padding: 0 0 var(--gap) calc(8px + var(--inset));
   }
 
   .summary {

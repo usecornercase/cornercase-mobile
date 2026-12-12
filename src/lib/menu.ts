@@ -1,0 +1,17 @@
+import type { AgentRow_Serialize as AgentRow } from './bindings'
+import { sectionOf } from './board'
+import type { Route } from './router.svelte'
+import type { IconName } from './ui/icons/shapes'
+
+export type EntryId = 'agents'
+
+export type Entry = { id: EntryId; label: string; icon: IconName }
+
+export const ENTRIES: Entry[] = [{ id: 'agents', label: 'Agents', icon: 'layout-grid' }]
+
+export const needing = (agents: AgentRow[] | null) =>
+  (agents ?? []).filter((agent) => sectionOf(agent.status) === 'Waiting').length
+
+export const needingText = (count: number) => `${count} ${count === 1 ? 'needs' : 'need'} you`
+
+export const menuable = (split: boolean, top: Route['name']) => split || top === 'home'

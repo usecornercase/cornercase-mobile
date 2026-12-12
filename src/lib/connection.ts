@@ -52,7 +52,7 @@ export const firstToConnect = ({ machines, active }: MachineList_Serialize, stat
 
 const seconds = (ms: number) => Math.ceil(ms / 1000)
 
-export type Tone = 'working' | 'done' | 'failed'
+export type Tone = 'working' | 'done' | 'failed' | 'quiet'
 
 export type Status = { text: string; detail?: string; tone: Tone; pulsing: boolean }
 
@@ -71,8 +71,6 @@ export const retryLeft = (in_ms: number, elapsed: number) => Math.max(1, seconds
 export const via = (route: string) => (route === '' ? '' : `via ${routeAddress(route)}`)
 
 export const spaced = (separator: string, ...parts: string[]) => parts.filter((part) => part !== '').join(separator)
-
-const connectedTo = (machineName: string, route: string) => spaced(' · ', machineName, via(route))
 
 type Shown = { name: string; demo: boolean }
 
@@ -142,12 +140,12 @@ const failure = (connection: Failed): Told => {
   }
 }
 
-export const status = (connection: ConnectionView_Serialize, machineName: string, elapsed = 0): Status => {
+export const status = (connection: ConnectionView_Serialize, elapsed = 0): Status => {
   switch (connection.state) {
     case 'connecting':
       return { text: 'Connecting…', tone: 'working', pulsing: true }
     case 'connected':
-      return { text: connectedTo(machineName, connection.route), tone: 'done', pulsing: false }
+      return { text: spaced(' · ', 'Connected', via(connection.route)), tone: 'done', pulsing: false }
     case 'retrying':
       return failed(`Retrying in ${retryLeft(connection.in_ms, elapsed)} s`, connection.error.message)
     default: {
@@ -155,4 +153,12 @@ export const status = (connection: ConnectionView_Serialize, machineName: string
       return failed(told.text, told.detail)
     }
   }
+}
+
+export type Heading = { title: string; text?: string; detail?: string; tone: Tone; pulsing: boolean }
+
+export const heading = (connection: ConnectionView_Serialize, machineName: string, elapsed = 0): Heading => {
+  const { text, ...rest } = status(connection, elapsed)
+  const title = machineName === '' ? 'Machines' : machineName
+  return connection.state === 'connected' && machineName !== '' ? { title, ...rest } : { title, text, ...rest }
 }

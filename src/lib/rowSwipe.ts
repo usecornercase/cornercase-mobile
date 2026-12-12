@@ -1,4 +1,4 @@
-import { CLAIM, decided, leans, listening, touched, type EdgeState, type Listened } from './backSwipe'
+import { CLAIM, decided, EDGE, leans, listening, touched, type EdgeState, type Listened } from './backSwipe'
 import { timers, type Clock } from './chat.svelte'
 import type { Platform } from './platform'
 import type { Point } from './terminal/pinch'
@@ -34,7 +34,7 @@ export class RowSwipe {
   press(id: number, point: Point, open: boolean): EdgeState {
     this.#fingers = [...this.#fingers, id]
     if (this.#fingers.length > 1) return this.#drop()
-    this.#state = 'pending'
+    this.#state = point[0] <= EDGE ? 'cancelled' : 'pending'
     this.#open = open
     this.#from = point
     this.#moved = [0, 0]

@@ -44,6 +44,7 @@ class Answers {
     pressed: () => this.press,
     onback: () => this.heard.push('back'),
     onscan: () => this.heard.push('scan'),
+    oncover: () => this.heard.push('cover'),
     failed: (error: unknown) => this.heard.push(`failed: ${String(error)}`),
   }
 }
@@ -59,14 +60,18 @@ describe('backPressed', () => {
   const below: Route = { name: 'home' }
 
   it.each([
-    ['leaves iOS alone', 'ios', below, false, 'none'],
-    ['leaves iOS alone with the scanner open', 'ios', below, true, 'none'],
-    ['cancels the scanner on Android', 'android', below, true, 'scanner'],
-    ['cancels the scanner on Android over the first screen', 'android', null, true, 'scanner'],
-    ['goes back on Android over another screen', 'android', below, false, 'back'],
-    ['leaves the first screen on Android to the system', 'android', null, false, 'system'],
-  ] as const)('%s', (_, on, under, scanning, press) => {
-    expect(backPressed(on, under, scanning)).toBe(press)
+    ['leaves iOS alone', 'ios', below, false, false, 'none'],
+    ['leaves iOS alone with the scanner open', 'ios', below, true, false, 'none'],
+    ['leaves iOS alone with a cover open', 'ios', null, false, true, 'none'],
+    ['cancels the scanner on Android', 'android', below, true, false, 'scanner'],
+    ['cancels the scanner on Android over the first screen', 'android', null, true, false, 'scanner'],
+    ['cancels the scanner before a cover under it', 'android', null, true, true, 'scanner'],
+    ['closes a cover on the first screen rather than leaving the app', 'android', null, false, true, 'cover'],
+    ['closes a cover before going back', 'android', below, false, true, 'cover'],
+    ['goes back on Android over another screen', 'android', below, false, false, 'back'],
+    ['leaves the first screen on Android to the system', 'android', null, false, false, 'system'],
+  ] as const)('%s', (_, on, under, scanning, covered, press) => {
+    expect(backPressed(on, under, scanning, covered)).toBe(press)
   })
 })
 
@@ -75,6 +80,7 @@ describe('handled', () => {
     ['none', false],
     ['system', false],
     ['scanner', true],
+    ['cover', true],
     ['back', true],
   ] as const)('takes the back button for %s: %s', (press, takes) => {
     expect(handled(press)).toBe(takes)
@@ -86,6 +92,7 @@ describe('watchBackButton', () => {
     it.each([
       ['goes back', 'back', ['back']],
       ['cancels the scanner', 'scanner', ['scan']],
+      ['closes the cover', 'cover', ['cover']],
       ['does nothing on the first screen', 'system', []],
       ['does nothing off Android', 'none', []],
     ] as const)('%s', (_, press, heard) => {

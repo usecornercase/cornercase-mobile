@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { CLAIM } from './backSwipe'
+import { CLAIM, EDGE } from './backSwipe'
 import { fakeClock } from './chatFakes'
 import {
   LONG_PRESS_MS,
@@ -187,6 +187,23 @@ describe('RowSwipe', () => {
       ])
     })
 
+    it.each([
+      ['at the left side', 0],
+      ['at the edge', EDGE],
+    ])('leaves a touch %s to the menu, never claiming it', (_, x) => {
+      const swipe = new RowSwipe()
+      expect([swipe.press(1, [x, Y], false), swipe.move(1, [x + OPEN_WIDTH, Y]), swipe.holds, swipe.lift(1)]).toEqual([
+        'cancelled',
+        { state: 'cancelled', offset: 0 },
+        false,
+        'none',
+      ])
+    })
+
+    it('takes a touch one pixel past the edge', () => {
+      expect(new RowSwipe().press(1, [EDGE + 1, Y], false)).toBe('pending')
+    })
+
     it('takes a new touch after a lift', () => {
       const swipe = pressed()
       swipe.lift(1)
@@ -349,6 +366,17 @@ describe('watchRowSwipe', () => {
     const { touch, settles, prevented } = watchedRow()
     touch('touchstart')
     touch('touchend')
+    expect([settles, prevented()]).toEqual([[], 0])
+  })
+
+  it('lets a still tap at the edge through to its button, and holds no move there', () => {
+    const { touch, drags, settles, prevented } = watchedRow()
+    touch('touchstart', EDGE)
+    touch('touchmove', EDGE + CLAIM)
+    touch('touchend', EDGE + CLAIM)
+    expect([drags, settles, prevented()]).toEqual([[null, null], [], 0])
+    touch('touchstart', 0)
+    touch('touchend', 0)
     expect([settles, prevented()]).toEqual([[], 0])
   })
 

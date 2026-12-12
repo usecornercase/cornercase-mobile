@@ -45,6 +45,26 @@ export const icons = {
   ],
   'chevron-up': [{ kind: 'path', d: 'm18 15-6-6-6 6' }],
   'chevron-down': [{ kind: 'path', d: 'm6 9 6 6 6-6' }],
+  'chevrons-up-down': [
+    { kind: 'path', d: 'm7 15 5 5 5-5' },
+    { kind: 'path', d: 'm7 9 5-5 5 5' },
+  ],
+  info: [
+    { kind: 'circle', cx: 12, cy: 12, r: 10 },
+    { kind: 'path', d: 'M12 16v-4' },
+    { kind: 'path', d: 'M12 8h.01' },
+  ],
+  'layout-grid': [
+    { kind: 'rect', x: 3, y: 3, width: 7, height: 7, rx: 1 },
+    { kind: 'rect', x: 14, y: 3, width: 7, height: 7, rx: 1 },
+    { kind: 'rect', x: 14, y: 14, width: 7, height: 7, rx: 1 },
+    { kind: 'rect', x: 3, y: 14, width: 7, height: 7, rx: 1 },
+  ],
+  menu: [
+    { kind: 'line', x1: 4, y1: 9, x2: 20, y2: 9 },
+    { kind: 'line', x1: 4, y1: 15, x2: 14, y2: 15 },
+  ],
+  play: [{ kind: 'path', d: 'M6 3 20 12 6 21 6 3' }],
   'chevron-right': [{ kind: 'path', d: 'm9 18 6-6-6-6' }],
   'clipboard-paste': [
     { kind: 'path', d: 'M15 2H9a1 1 0 0 0-1 1v2c0 .6.4 1 1 1h6c.6 0 1-.4 1-1V3c0-.6-.4-1-1-1Z' },

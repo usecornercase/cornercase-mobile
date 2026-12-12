@@ -41,8 +41,8 @@ describe('the screens of src/routes', () => {
 
   it('reach over the safe area only on the screens without the connection bar above', () => {
     expect(withBar.filter((path) => /<NavBar [^>]*\stopmost[\s/>]/.test(screens[path])).sort()).toEqual([
+      '/src/routes/AddMachine.svelte',
       '/src/routes/Machine.svelte',
-      '/src/routes/Machines.svelte',
       '/src/routes/changes/Changes.svelte',
       '/src/routes/changes/Diff.svelte',
       '/src/routes/files/File.svelte',
@@ -59,7 +59,7 @@ describe('the screens of src/routes', () => {
     ['/src/routes/issues/Issues.svelte', 'column', 'var(--gutter)'],
     ['/src/routes/issues/Issue.svelte', 'column', 'var(--gutter)'],
     ['/src/routes/start/Start.svelte', 'form', 'var(--gutter-form)'],
-    ['/src/routes/Machines.svelte', 'form', 'var(--gutter-form)'],
+    ['/src/routes/AddMachine.svelte', 'form', 'var(--gutter-form)'],
     ['/src/routes/Machine.svelte', 'form', 'var(--gutter-form)'],
   ])('%s keeps its content in a %s, with its bar across the pane', (path, measure, gutter) => {
     expect(screens[path]).toContain(`measure="${measure}"`)
@@ -76,8 +76,8 @@ describe('the screens of src/routes', () => {
 
   it('go back through the NavBar on every screen with a way back', () => {
     expect(withBar.sort()).toEqual([
+      '/src/routes/AddMachine.svelte',
       '/src/routes/Machine.svelte',
-      '/src/routes/Machines.svelte',
       '/src/routes/agent/Agent.svelte',
       '/src/routes/agent/ChatHeader.svelte',
       '/src/routes/changes/Changes.svelte',
