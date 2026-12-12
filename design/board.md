@@ -64,6 +64,9 @@ Topics, in `design/board/`:
 - **The tree is still one flat list**, each row with its depth, so a branch that changes section slides as its rows, each by itself, keyed by pane as before. They go the same distance in the same `ENTER_MS`, so the branch moves as one block (Checked live).
 - **One flat list of headers and rows**, keyed `section:<name>` and `pane:<id>`, with `animate:flip`. Svelte's `flip` moves an element only within its `{#each}`, so with one list per section a row going from Working to Waiting would vanish from one and appear in the other; in one list it slides to its new place, and the headers slide with it. Rejected: one list per section with `crossfade`, two transitions to keep in step for the same effect. The slide lasts `ENTER_MS`, 0 with Reduce Motion.
 - **Before the first snapshot** (`agents` is `null`: connecting, or after a restart) the screen shows the mark, pulsing while it connects; with no agents, `No agents running.`
+- **With no machine active** (after deleting the active one, others saved; #101) and so no list, the mark's place says `No machine chosen.` with a plain `Choose a machine` under it, centred, which opens the machine picker (Connection › Machines).
+- **The header above the board** (#101, `Main.png`): the connection bar, now `[menu] ● <machine> ▾` (Connection › The connection bar), opens the drawer and the machine picker (Look › Navigation › The menu). `Agents` and `Start` under it are unchanged, the mockup's title about 2 px larger left as it is.
+- **The menu counts the agents that need the user** (`needing` in `src/lib/menu.ts`): the badge on the drawer's `Agents` is the number of agents whose own `status` falls in Waiting (`waiting`, `failed`), at any depth, so a folded child counts and a parent counts for itself, not by its `rank_status`. Hidden at 0. The mockup's `2` fits its two waiting rows.
 
 ## A row
 

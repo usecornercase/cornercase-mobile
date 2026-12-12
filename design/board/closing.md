@@ -16,7 +16,7 @@ A topic of [Board](../board.md): closing an agent from the phone, as the machine
 - **Never "swipe all the way to close"**: the layer stops at the button's width, and only a tap on `Close` asks. Closing stops agents, so a gesture that closes without a confirmation was rejected.
 - **One row open at a time** (`Board.svelte`). A touch outside it, any scroll, a swipe right or a tap on it shuts it, and so does an `agents-changed` that moves it to another place in the list or removes it, or a connection that is no longer `connected` (the `Close` behind it would be gone). The row is shut rather than moved open, so `animate:flip` slides a shut row.
 - **A tap on an open row only shuts it**: it opens neither the chat nor the fold. The fold's button lies inside the moving layer, so the triangle and its 44 pt target (051, 054) move with the row.
-- **The edge swipe does not collide**: there is none on the board (`backSwipes` is false on `home`).
+- **The row leaves the edge to the menu** (#101): on iOS the board's edge swipe opens the drawer (`edgeSwipe`'s `menu`, Look › Navigation › The menu), so a touch that starts within 20 px of the left edge (`EDGE`, shared) is never the row's: `RowSwipe.press` starts it `cancelled`. A still tap there still opens the agent, since a shut row lets the click through; on an open row it opens the agent rather than shutting the row. Until #101 there was no edge swipe on the board, so the two could not collide.
 
 ## The long press (Android)
 
