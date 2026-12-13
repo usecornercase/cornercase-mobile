@@ -41,10 +41,8 @@
   import AddMachine from './routes/AddMachine.svelte'
   import Agent from './routes/agent/Agent.svelte'
   import Board from './routes/board/Board.svelte'
-  import Changes from './routes/changes/Changes.svelte'
   import Diff from './routes/changes/Diff.svelte'
   import File from './routes/files/File.svelte'
-  import Files from './routes/files/Files.svelte'
   import Issue from './routes/issues/Issue.svelte'
   import Issues from './routes/issues/Issues.svelte'
   import Machine from './routes/Machine.svelte'
@@ -53,6 +51,7 @@
   import NoMachines from './routes/NoMachines.svelte'
   import Start from './routes/start/Start.svelte'
   import Terminal from './routes/terminal/Terminal.svelte'
+  import Workspace from './routes/workspace/Workspace.svelte'
 
   type Listed = Awaited<ReturnType<typeof commands.machinesList>>
 
@@ -125,10 +124,10 @@
   const taken = $derived(machines.filter((machine) => machine.id !== editing?.id).map((machine) => machine.name))
   const barMachine = $derived(onTheBar(machines, current.machine))
   const starting = $derived(route.name === 'agent' && route.starting === true ? launched : null)
-  const reviewed = $derived(router.reviewed)
-  const reviewedMachine = $derived(reviewed?.machine ?? null)
-  const reviewedWorkspace = $derived(reviewed?.workspace ?? null)
-  const reviewedBoot = $derived(reviewed?.boot ?? null)
+  const entered = $derived(router.workspace)
+  const enteredMachine = $derived(entered?.machine ?? null)
+  const enteredWorkspace = $derived(entered?.workspace ?? null)
+  const enteredBoot = $derived(entered?.boot ?? null)
   const lookups: Lookups = {
     machineName: (id) => machines.find((machine) => machine.id === id)?.name,
     agentRow: (opened) =>
@@ -140,12 +139,12 @@
   const pressed = () => backPressed(platform, router.below, openScanner.scanning, covers.shown !== null)
   const backHandled = $derived(handled(pressed()))
   const changes = $derived(
-    reviewedMachine === null || reviewedWorkspace === null || reviewedBoot === null
+    enteredMachine === null || enteredWorkspace === null || enteredBoot === null
       ? null
       : new ChangesState(
-          reviewedMachine,
-          reviewedWorkspace,
-          reviewedBoot,
+          enteredMachine,
+          enteredWorkspace,
+          enteredBoot,
           {
             follow: commands.changesFollow,
             unfollow: commands.changesUnfollow,
@@ -156,17 +155,13 @@
         ),
   )
 
-  const browsed = $derived(router.browsed)
-  const browsedMachine = $derived(browsed?.machine ?? null)
-  const browsedWorkspace = $derived(browsed?.workspace ?? null)
-  const browsedBoot = $derived(browsed?.boot ?? null)
   const files = $derived(
-    browsedMachine === null || browsedWorkspace === null || browsedBoot === null
+    enteredMachine === null || enteredWorkspace === null || enteredBoot === null
       ? null
       : new FilesState(
-          browsedMachine,
-          browsedWorkspace,
-          browsedBoot,
+          enteredMachine,
+          enteredWorkspace,
+          enteredBoot,
           {
             list: commands.filesList,
             read: commands.filesRead,
@@ -262,11 +257,16 @@
     if (state === null) {
       return
     }
-    untrack(() => {
-      const top = router.current
-      void (top.name === 'file' ? state.open(top.path) : state.start())
-    })
     return () => state.stop()
+  })
+
+  const treeShown = $derived(route.name === 'workspace' && route.tab === 'files')
+
+  $effect(() => {
+    const state = files
+    if (state !== null && treeShown) {
+      untrack(() => void state.refresh())
+    }
   })
 
   const kept = (state: IssuesState | IssueState | null) => {
@@ -306,9 +306,9 @@
     }
   }
 
-  const review = (workspace: number, title: string, boot: string) => {
+  const enter = (workspace: number, title: string, boot: string) => {
     if (current.machine !== null) {
-      router.go({ name: 'changes', machine: current.machine, workspace, boot, title })
+      router.go({ name: 'workspace', machine: current.machine, workspace, boot, title, tab: 'changes' })
     }
   }
 
@@ -320,23 +320,10 @@
     }
   }
 
-  const browse = (workspace: number, title: string, boot: string) => {
-    if (current.machine !== null) {
-      router.go({ name: 'files', machine: current.machine, workspace, boot, title })
-    }
-  }
-
   const read = (path: string) => {
     if (files !== null) {
       void files.open(path)
       const { machine, workspace, boot } = files
-      router.go({ name: 'file', machine, workspace, boot, path })
-    }
-  }
-
-  const whole = (path: string) => {
-    if (changes !== null) {
-      const { machine, workspace, boot } = changes
       router.go({ name: 'file', machine, workspace, boot, path })
     }
   }
@@ -350,9 +337,6 @@
       files?.closeFile()
     }
     router.back()
-    if (top === 'file') {
-      void files?.refresh()
-    }
   }
 
   $effect(() => {
@@ -610,22 +594,27 @@
               onfailed={(message) => toasts.push({ level: 'error', message })}
               ontoast={(toast) => toasts.push(toast)}
               onterminal={terminal}
-              onchanges={review}
-              onfiles={browse}
+              onworkspace={enter}
               onstart={startIn}
             />
           {/if}
-        {:else if route.name === 'changes'}
-          {#if changes !== null}
-            <Changes title={route.title} {changes} {backTo} onback={goBack} onopen={change} />
+        {:else if route.name === 'workspace'}
+          {#if changes !== null && files !== null}
+            <Workspace
+              title={route.title}
+              tab={route.tab}
+              {changes}
+              {files}
+              {backTo}
+              onback={goBack}
+              ontab={(tab) => router.retab(tab)}
+              onchange={change}
+              onfile={read}
+            />
           {/if}
         {:else if route.name === 'change'}
           {#if changes !== null}
-            <Diff path={route.path} {changes} {backTo} onback={goBack} onfile={whole} />
-          {/if}
-        {:else if route.name === 'files'}
-          {#if files !== null}
-            <Files title={route.title} {files} {backTo} onback={goBack} onopen={read} />
+            <Diff path={route.path} {changes} {backTo} onback={goBack} onfile={read} />
           {/if}
         {:else if route.name === 'file'}
           {#if files !== null}

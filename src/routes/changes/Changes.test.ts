@@ -1,32 +1,13 @@
 import { render } from 'svelte/server'
 import { describe, expect, it } from 'vitest'
-import fixture from '../../../crates/core/tests/fixtures/control/changes/v1/summary.json'
-import type { ChangedFile_Serialize as ChangedFile, Mode, Summary_Serialize as Summary } from '../../lib/bindings'
-import { ChangesState, CLOSED } from '../../lib/changes.svelte'
+import type { ChangedFile_Serialize as ChangedFile, Summary_Serialize as Summary } from '../../lib/bindings'
+import type { ChangesState } from '../../lib/changes.svelte'
+import { FIXTURE, stateWith, WORKSPACE } from '../workspace/workspaceFakes'
 import Changes from './Changes.svelte'
 import changesSource from './Changes.svelte?raw'
 import FileRow from './FileRow.svelte'
 import rowSource from './FileRow.svelte?raw'
 import viewedSource from './Viewed.svelte?raw'
-
-const WORKSPACE = 2
-
-const never = () => new Promise<never>(() => {})
-
-const FIXTURE = {
-  ...fixture,
-  workspaces: fixture.workspaces.map((listed) => ({
-    ...listed,
-    files: listed.files.map((file) => ({ ...file, staged: null })),
-  })),
-} as Summary
-
-const stateWith = (summary: Summary | null, mode: Mode = 'commits') => {
-  const state = new ChangesState(1, WORKSPACE, 'b1', { follow: never, unfollow: never, read: never, mark: never }, () => {})
-  state.mode = mode
-  state.summary = summary
-  return state
-}
 
 const ready = (files: ChangedFile[], base: string | null = 'main', more: Partial<Summary> = {}): Summary => ({
   ...FIXTURE,
@@ -46,8 +27,7 @@ const FILE: ChangedFile = {
   digest: 'd1',
 }
 
-const draw = (changes: ChangesState, title = 'login') =>
-  render(Changes, { props: { title, changes, backTo: 'tests', onback: () => {}, onopen: () => {} } }).body
+const draw = (changes: ChangesState) => render(Changes, { props: { changes, onopen: () => {} } }).body
 
 const row = (file: ChangedFile) => render(FileRow, { props: { file, onopen: () => {}, onviewed: () => {} } }).body
 
@@ -61,14 +41,11 @@ const pressed = (body: string) =>
   [...body.matchAll(/<button class="mode svelte-[\w-]+" type="button" aria-pressed="true"[^>]*>\s*(\w+)/g)].map((m) => m[1])
 
 describe('Changes', () => {
-  it("goes back to the agent from a bar with the workspace's name and its totals at the right", () => {
+  it('starts with the modes and draws no bar nor totals of its own', () => {
     const body = draw(stateWith(FIXTURE))
-    expect(body).toMatch(/<div class="bar ios svelte-[\w-]+ fixed topmost column"[^]*?aria-label="Back to tests"/)
-    expect(body).toMatch(/<div class="center svelte-[\w-]+">(<!--[^>]*-->)*<h1 class="title svelte-[\w-]+">login<\/h1>/)
-    expect(body).toMatch(
-      /<div class="end svelte-[\w-]+">(<!--[^>]*-->)*<p class="totals svelte-[\w-]+"><span class="plus svelte-[\w-]+">\+12<\/span> <span class="minus svelte-[\w-]+">−9<\/span>/,
-    )
-    expect(body).not.toContain('class="top')
+    expect(body).toMatch(/^(<!--[^>]*-->)*<div class="modes svelte-[\w-]+" role="group" aria-label="Mode">/)
+    expect(body).not.toContain('class="bar')
+    expect(body).not.toContain('class="totals')
   })
 
   it('draws a row per file of the summary, a rename as its old and new paths', () => {
@@ -85,7 +62,6 @@ describe('Changes', () => {
   it('spins while the first summary is on its way', () => {
     const body = draw(stateWith(null))
     expect(body).toMatch(/<p class="note svelte-[\w-]+"><span class="spinner[^]*?Reading the changes…<\/p>/)
-    expect(body).not.toContain('class="plus')
   })
 
   it('keeps spinning on a loading summary with no files', () => {
@@ -104,10 +80,9 @@ describe('Changes', () => {
     expect(body).not.toContain('<ul')
   })
 
-  it("says so for a workspace the summary leaves out, with no totals", () => {
+  it("says so for a workspace the summary leaves out", () => {
     const body = draw(stateWith({ ...FIXTURE, mode: 'uncommitted', workspaces: [] }, 'uncommitted'))
     expect(note(body)).toBe('No uncommitted changes')
-    expect(body).not.toContain('class="plus')
   })
 
   it("shows cornercase's error when git fails", () => {
@@ -122,28 +97,12 @@ describe('Changes', () => {
     )
   })
 
-  it('leaves only the notice and the way back once the workspace is closed on the machine', () => {
-    const state = stateWith(FIXTURE)
-    state.gone = true
-    const body = draw(state)
-    expect(note(body)).toBe(`${CLOSED}.`)
-    expect(body).not.toContain('class="mode')
-    expect(body).not.toContain('<ul')
-    expect(body).toContain('aria-label="Back to tests"')
-  })
-
   it('changes the mode through the state, opens a file and marks it viewed through it', () => {
     const source = flat(changesSource)
     expect(source).toContain('onclick={() => void changes.show(mode)}')
     expect(source).toContain('const viewed = (path: string, seen: boolean) => void changes.mark(path, seen)')
     expect(source).toContain('<FileRow {file} {onopen} onviewed={viewed} />')
     expect(source).toContain('{#each files as file (file.path)}')
-  })
-
-  it('keeps the totals on one line and goes back through the bar', () => {
-    const source = flat(changesSource)
-    expect(source).toContain('<NavBar {backTo} {title} {onback} topmost measure="column"> {#snippet right()}')
-    expect(source).toContain('.totals { margin: 0; padding-right: var(--inset); font-variant-numeric: tabular-nums; white-space: nowrap; }')
   })
 })
 

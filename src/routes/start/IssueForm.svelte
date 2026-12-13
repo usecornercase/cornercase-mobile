@@ -12,7 +12,7 @@
   import FormFrame from './FormFrame.svelte'
   import ModelPicker from './ModelPicker.svelte'
   import Picker from './Picker.svelte'
-  import Segmented from './Segmented.svelte'
+  import Segmented from '../../lib/ui/Segmented.svelte'
 
   let {
     form,

@@ -15,6 +15,7 @@ import Glass from './Glass.svelte'
 import Icon from './Icon.svelte'
 import Labelled from './Labelled.svelte'
 import SearchField from './SearchField.svelte'
+import Segmented from './Segmented.svelte'
 import Sheet from './Sheet.svelte'
 import Spinner from './Spinner.svelte'
 import TextArea from './TextArea.svelte'
@@ -28,6 +29,7 @@ import fieldSource from './Field.svelte?raw'
 import glassSource from './Glass.svelte?raw'
 import labelledSource from './Labelled.svelte?raw'
 import searchFieldSource from './SearchField.svelte?raw'
+import segmentedSource from './Segmented.svelte?raw'
 import sheetSource from './Sheet.svelte?raw'
 import spinnerSource from './Spinner.svelte?raw'
 import textAreaSource from './TextArea.svelte?raw'
@@ -451,6 +453,48 @@ describe('SearchField', () => {
   })
 })
 
+describe('Segmented', () => {
+  const OPTIONS: ['agent' | 'flow', string][] = [
+    ['agent', 'Agent'],
+    ['flow', 'Flow'],
+  ]
+
+  const segmented = (props: { value: 'agent' | 'flow'; disabled?: boolean; counts?: { agent?: number; flow?: number } }) =>
+    render(Segmented, { props: { label: 'Who works', options: OPTIONS, ...props } }).body
+
+  const buttons = (body: string) =>
+    [...body.matchAll(/<button[^>]*aria-pressed="(\w+)"([^>]*)>\s*(\w+)\s*(?:<!--[^>]*-->)*(?:<span class="count[^"]*">(\d+)<\/span>)?/g)].map(
+      ([, pressed, rest, words, count]) => [words, pressed, rest.includes('disabled=""'), count ?? null],
+    )
+
+  it('presses the chosen option of a labelled group and turns every option off while disabled', () => {
+    const body = segmented({ value: 'flow', disabled: true })
+    expect(body).toMatch(/<div class="actions[^"]*" role="group" aria-label="Who works">/)
+    expect(buttons(body)).toEqual([
+      ['Agent', 'false', true, null],
+      ['Flow', 'true', true, null],
+    ])
+  })
+
+  it("draws a count above 0 after its option's words, leaving the pressed option as it was", () => {
+    expect(buttons(segmented({ value: 'flow', counts: { agent: 6 } }))).toEqual([
+      ['Agent', 'false', false, '6'],
+      ['Flow', 'true', false, null],
+    ])
+  })
+
+  it('draws no count for 0 nor for an option without one', () => {
+    expect(segmented({ value: 'agent', counts: { agent: 0 } })).not.toContain('class="count')
+    expect(segmented({ value: 'agent' })).not.toContain('class="count')
+  })
+
+  it('shows a press, and a hover only under a pointer, the chosen option keeping its fill', () => {
+    expect(flat(segmentedSource)).toContain(
+      ".action:active { background: var(--hover); } :global(html.pointing) .action:not([aria-pressed='true']):hover { background: var(--hover); } .action[aria-pressed='true'] { background: var(--selected);",
+    )
+  })
+})
+
 describe('Labelled', () => {
   const labelled = (control: boolean) =>
     render(Labelled, { props: { id: 'f', label: 'Agent', error: 'Choose one', control, children: html('<i>x</i>') } })
@@ -618,7 +662,6 @@ describe('Icon', () => {
     ['maximize-2', 'M15 3h6v6', '<line x1="3" y1="21" x2="10" y2="14"></line>'],
     ['square-check', 'm9 12 2 2 4-4', '<rect x="3" y="3" width="18" height="18" rx="2"></rect>'],
     ['square-terminal', 'm7 11 2-2-2-2', '<rect x="3" y="3" width="18" height="18" rx="2"></rect>'],
-    ['git-compare', 'M13 6h3a2 2 0 0 1 2 2v7', '<circle cx="18" cy="18" r="3"></circle>'],
     ['x', 'M18 6 6 18', '<path d="m6 6 12 12"></path>'],
     ['keyboard', 'M7 16h10', '<rect x="2" y="4" width="20" height="16" rx="2"></rect>'],
     ['corner-down-left', 'M20 4v7a4 4 0 0 1-4 4H4', '<path d="m9 10-5 5 5 5"></path>'],

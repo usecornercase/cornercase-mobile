@@ -1,13 +1,8 @@
 import { render } from 'svelte/server'
 import { describe, expect, it } from 'vitest'
-import listing from '../../../crates/core/tests/fixtures/control/files/v1/listing.json'
-import type {
-  Entry_Serialize as Entry,
-  Folder_Serialize as Folder,
-  Found_Serialize as Found,
-} from '../../lib/bindings'
-import { CLOSED } from '../../lib/changes.svelte'
-import { FilesState, type Calls, type Results, type Row } from '../../lib/files.svelte'
+import type { Entry_Serialize as Entry, Found_Serialize as Found } from '../../lib/bindings'
+import type { FilesState, Results, Row } from '../../lib/files.svelte'
+import { browsing, MISSING, ROOT_FOLDER, unlisted } from '../workspace/workspaceFakes'
 import EntryRow from './EntryRow.svelte'
 import rowSource from './EntryRow.svelte?raw'
 import Files from './Files.svelte'
@@ -15,23 +10,7 @@ import filesSource from './Files.svelte?raw'
 import SearchResults from './SearchResults.svelte'
 import resultsSource from './SearchResults.svelte?raw'
 
-const [ROOT_FOLDER, MISSING] = listing.folders as Folder[]
-
-const never = () => new Promise<never>(() => {})
-
-const answering =
-  (folders: Record<string, Folder>): Calls['list'] =>
-  (_workspace, _boot, paths) =>
-    Promise.resolve({ status: 'ok', data: { folders: paths.map((path) => folders[path] ?? MISSING) } })
-
-const browsing = async (folders: Record<string, Folder> = { '': ROOT_FOLDER }, list = answering(folders)) => {
-  const files = new FilesState(1, listing.workspace, 'b1', { list, read: never, search: never, stopSearch: never }, () => {})
-  await files.start()
-  return files
-}
-
-const draw = (files: FilesState, title = 'login') =>
-  render(Files, { props: { title, files, backTo: 'Fix the login', onback: () => {}, onopen: () => {} } }).body
+const draw = (files: FilesState) => render(Files, { props: { files, onopen: () => {} } }).body
 
 const entryRow = (entry: Partial<Entry>, more: Partial<Extract<Row, { kind: 'entry' }>> = {}) =>
   render(EntryRow, {
@@ -71,16 +50,14 @@ const letters = (body: string) =>
 const hits = (body: string) => [...body.matchAll(/<span class="svelte-[\w-]+ hit">([^<]*)<\/span>/g)].map((m) => m[1])
 
 describe('Files', () => {
-  it("heads the tree with the workspace's name in the shared bar, going back to the chat, and the search field", async () => {
+  it('heads the tree with the search field and draws no bar of its own', async () => {
     const body = draw(await browsing())
-    expect(body).toMatch(/<div class="bar ios svelte-[\w-]+ fixed topmost column"[^]*?aria-label="Back to Fix the login"/)
-    expect(body).toMatch(/<div class="center svelte-[\w-]+">(<!--[^>]*-->)*<h1 class="title svelte-[\w-]+">login<\/h1>/)
-    expect(body).toMatch(/<input class="query svelte-[\w-]+" type="search" aria-label="Search files"/)
+    expect(body).toMatch(/^(<!--[^>]*-->)*<div class="bar svelte-[\w-]+"><label class="search[^]*?<input class="query svelte-[\w-]+" type="search" aria-label="Search files"/)
+    expect(body).not.toContain('class="bar ios')
   })
 
   it('spins until the root is listed', () => {
-    const files = new FilesState(1, listing.workspace, 'b1', { list: never, read: never, search: never, stopSearch: never }, () => {})
-    const body = draw(files)
+    const body = draw(unlisted())
     expect(body).toMatch(/<p class="note svelte-[\w-]+"><span class="spinner[^]*?Reading the files…<\/p>/)
     expect(body).not.toContain('<ul')
   })
@@ -115,16 +92,6 @@ describe('Files', () => {
     const body = draw(files)
     expect(names(body)).toEqual([])
     expect(hits(body)).toEqual(['mai', 'é'])
-  })
-
-  it('leaves only the notice and Back once the workspace is closed on the machine', async () => {
-    const files = await browsing()
-    files.gone = true
-    const body = draw(files)
-    expect(notes(body)).toEqual([`${CLOSED}.`])
-    expect(body).not.toContain('type="search"')
-    expect(body).not.toContain('<ul')
-    expect(body).toContain('aria-label="Back to Fix the login"')
   })
 
   it('searches through the state as the user types, and toggles and opens through it', () => {

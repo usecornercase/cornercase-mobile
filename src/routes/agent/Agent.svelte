@@ -32,8 +32,7 @@
     onfailed,
     ontoast,
     onterminal,
-    onchanges,
-    onfiles,
+    onworkspace,
     onstart,
   }: {
     chat: Chat
@@ -50,8 +49,7 @@
     onfailed: (reason: string) => void
     ontoast: (toast: Toast) => void
     onterminal: (row: AgentRow) => void
-    onchanges: (workspace: number, title: string, boot: string) => void
-    onfiles: (workspace: number, title: string, boot: string) => void
+    onworkspace: (workspace: number, title: string, boot: string) => void
     onstart: (workspace: number) => void
   } = $props()
 
@@ -136,8 +134,7 @@
       progress={closer?.progress(row.pane) ?? null}
       {onback}
       {onterminal}
-      {onchanges}
-      {onfiles}
+      {onworkspace}
       {onstart}
       onclose={ask}
     />

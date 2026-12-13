@@ -4,11 +4,13 @@
     options,
     value = $bindable(),
     disabled = false,
+    counts = {},
   }: {
     label: string
     options: [V, string][]
     value: V
     disabled?: boolean
+    counts?: Partial<Record<V, number>>
   } = $props()
 </script>
 
@@ -23,6 +25,9 @@
       ontouchstart={() => {}}
     >
       {words}
+      {#if (counts[name] ?? 0) > 0}
+        <span class="count">{counts[name]}</span>
+      {/if}
     </button>
   {/each}
 </div>
@@ -38,7 +43,10 @@
   }
 
   .action {
+    display: inline-flex;
     flex: 1;
+    align-items: center;
+    justify-content: center;
     min-height: 40px;
     border: 0;
     border-radius: calc(var(--radius-control) - 2px);
@@ -48,10 +56,33 @@
     font-size: 15px;
   }
 
+  .action:active {
+    background: var(--hover);
+  }
+
+  :global(html.pointing) .action:not([aria-pressed='true']):hover {
+    background: var(--hover);
+  }
+
   .action[aria-pressed='true'] {
     background: var(--selected);
     color: var(--text);
     font-weight: 500;
+  }
+
+  .count {
+    box-sizing: border-box;
+    min-width: 20px;
+    height: 17px;
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--selected);
+    color: var(--soft);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 400;
+    line-height: 17px;
   }
 
   .action:disabled {

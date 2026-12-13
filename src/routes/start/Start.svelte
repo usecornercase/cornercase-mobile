@@ -7,7 +7,7 @@
   import NavBar from '../../lib/ui/NavBar.svelte'
   import AgentForm from './AgentForm.svelte'
   import IssueForm from './IssueForm.svelte'
-  import Segmented from './Segmented.svelte'
+  import Segmented from '../../lib/ui/Segmented.svelte'
   import ShowIssues from './ShowIssues.svelte'
 
   type Action = 'agent' | 'issue'
