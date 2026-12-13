@@ -223,6 +223,20 @@ mod the_turn_of_an_agent {
     use crate::demo::world::World;
 
     #[test]
+    fn replies_once_its_time_is_over_and_counts_the_turn() {
+        let mut world = World::default();
+        let pane = places(&world.session).find(|place| place.pane.agent.is_some()).expect("an agent").pane.id;
+        world.due.insert(pane, (Instant::now() + Duration::from_secs(60), IDLE));
+        world.settle();
+        assert!(world.due.contains_key(&pane));
+        world.due.insert(pane, (Instant::now(), IDLE));
+        world.settle();
+        assert!(!world.due.contains_key(&pane));
+        assert_eq!(world.turns.get(&pane), Some(&1));
+        assert!(world.replied.contains_key(&pane));
+    }
+
+    #[test]
     fn thinks_as_long_as_its_pane_and_turn_say() {
         let mut world = World::default();
         let pane = places(&world.session).find(|place| place.pane.agent.is_some()).expect("an agent").pane.id;

@@ -220,6 +220,22 @@ mod a_seen_mark {
     }
 }
 
+mod settling {
+    use super::*;
+
+    #[test]
+    fn answers_a_bot_whose_time_is_over_and_no_other() {
+        let mut world = World::default();
+        world.settle_bots(Instant::now());
+        assert!(kept(&world, "pr-reviewer").due.is_some());
+        world.settle_bots(Instant::now() + Duration::from_secs(120));
+        let reviewer = kept(&world, "pr-reviewer");
+        assert_eq!((reviewer.due.is_none(), reviewer.unread, reviewer.lines.len()), (true, 2, 4));
+        assert_eq!(reviewer.lines.last().map(|line| line.kind.as_str()), Some("bot"));
+        assert_eq!(kept(&world, "eng-standup").lines.len(), 4);
+    }
+}
+
 mod the_sample_times {
     use super::*;
 
