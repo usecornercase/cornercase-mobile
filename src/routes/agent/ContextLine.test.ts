@@ -76,3 +76,11 @@ describe('Composer, the context line', () => {
     expect(flat(composerSource)).toContain('brim={line === null ? undefined : brim}')
   })
 })
+
+describe('BotComposer, shares the shell without the context line', () => {
+  it('passes no brim, so the shell draws no band and keeps its paddings', async () => {
+    const bot = (await import('../bots/BotComposer.svelte?raw')).default
+    expect(bot).not.toContain('brim')
+    expect(bot).not.toContain('ContextLine')
+  })
+})
