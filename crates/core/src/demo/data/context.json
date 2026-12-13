@@ -1,0 +1,22 @@
+{
+  "title": "Claude Code",
+  "model": "Opus 5.5",
+  "max_tokens": 200000,
+  "buffer": 33000,
+  "categories": [
+    { "name": "System prompt", "tokens": 2681, "kind": "used" },
+    { "name": "System tools", "tokens": 11840, "kind": "used" },
+    { "name": "MCP tools", "tokens": 3120, "kind": "used" },
+    { "name": "MCP tools (deferred)", "tokens": 14260, "kind": "deferred" },
+    { "name": "Memory files", "tokens": 4310, "kind": "used" },
+    { "name": "Skills", "tokens": 1460, "kind": "used" }
+  ],
+  "memory_files": [
+    { "path": "/Users/demo/src/acme-store/CLAUDE.md", "tokens": 1270 },
+    { "path": "/Users/demo/src/acme-store/AGENTS.md", "tokens": 3040 }
+  ],
+  "mcp_servers": [
+    { "name": "github", "tools": 26, "loaded": 4, "tokens": 3120 },
+    { "name": "linear", "tools": 18, "loaded": 0, "tokens": 0 }
+  ]
+}

@@ -72,6 +72,13 @@ mod a_row {
     }
 
     #[test]
+    fn carries_the_context_use_of_its_pane() {
+        let snapshot = snapshot(vec![Pane { context: Some(62), compacted: true, ..agent(4, "working") }]);
+        let row = only_row(&snapshot);
+        assert_eq!((row.context, row.compacted), (Some(62), true));
+    }
+
+    #[test]
     fn carries_the_since_of_its_pane() {
         let row = only_row(&snapshot(vec![dated(agent(4, "waiting"), EARLIER)]));
         assert_eq!(row.since.as_deref(), Some(EARLIER));
@@ -107,6 +114,8 @@ mod the_agents {
             role: None,
             rank_status: Some("working".to_owned()),
             pull_request: None,
+            context: Some(23),
+            compacted: false,
         }
     }
 

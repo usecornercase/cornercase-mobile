@@ -93,6 +93,11 @@ export const icons = {
     { kind: 'path', d: 'M5 12h14' },
     { kind: 'path', d: 'M12 5v14' },
   ],
+  'circle-gauge': [
+    { kind: 'path', d: 'M15.6 2.7a10 10 0 1 0 5.7 5.7' },
+    { kind: 'circle', cx: 12, cy: 12, r: 2 },
+    { kind: 'path', d: 'M13.4 10.6 19 5' },
+  ],
   'circle-alert': [
     { kind: 'circle', cx: 12, cy: 12, r: 10 },
     { kind: 'line', x1: 12, y1: 8, x2: 12, y2: 12 },

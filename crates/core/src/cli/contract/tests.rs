@@ -279,6 +279,12 @@ mod missing {
     }
 
     #[test]
+    fn reports_a_server_that_cannot_read_the_context_of_an_agent() {
+        let descriptor = real_but(|value| without(value, "operations", "context"));
+        assert_eq!(missing(&descriptor), [one("context", Kind::Operation, None)]);
+    }
+
+    #[test]
     fn reports_a_server_that_cannot_read_the_usage() {
         let descriptor = real_but(|value| without(value, "operations", "usage"));
         assert_eq!(missing(&descriptor), [one("usage", Kind::Operation, None)]);

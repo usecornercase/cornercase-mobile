@@ -36,6 +36,8 @@ pub struct AgentRow {
     pub role: Option<String>,
     pub rank_status: Option<String>,
     pub pull_request: Option<PullRequest>,
+    pub context: Option<u16>,
+    pub compacted: bool,
 }
 
 pub(crate) fn agents(snapshot: &Snapshot) -> Vec<AgentRow> {
@@ -92,6 +94,8 @@ impl Place<'_> {
             role: self.pane.role.clone(),
             rank_status: node.rank.status.map(str::to_owned),
             pull_request: self.workspace.pull_request.clone(),
+            context: self.pane.context,
+            compacted: self.pane.compacted,
         })
     }
 }

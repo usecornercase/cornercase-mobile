@@ -2,10 +2,12 @@
   import type { AgentRow_Serialize as AgentRow } from '../../lib/bindings'
   import { label, place, statusName, where } from '../../lib/board'
   import type { Progress } from '../../lib/closeAgent.svelte'
+  import { contextChip } from '../../lib/contextUse'
   import type { WorkspaceTab } from '../../lib/router.svelte'
   import { compactHeader } from '../../lib/thread'
   import Button from '../../lib/ui/Button.svelte'
   import NavBar from '../../lib/ui/NavBar.svelte'
+  import ContextChip from './ContextChip.svelte'
   import PullChip from './PullChip.svelte'
   import StatusDot from '../../lib/ui/StatusDot.svelte'
   import ToolButton from '../../lib/ui/ToolButton.svelte'
@@ -26,6 +28,7 @@
     onworkspace,
     onstart,
     onclose,
+    oncontext,
     bar = $bindable(null),
   }: {
     row: AgentRow
@@ -43,6 +46,7 @@
     onworkspace: (workspace: number, title: string, boot: string, tab?: WorkspaceTab) => void
     onstart: (workspace: number) => void
     onclose: (from: HTMLElement | null) => void
+    oncontext: (from: HTMLElement) => void
     bar?: HTMLElement | null
   } = $props()
 
@@ -51,6 +55,7 @@
   let closing = $state<HTMLElement | null>(null)
 
   const compact = $derived(boxed || compactHeader(scrolled, tall))
+  const context = $derived(contextChip(row))
 
   $effect(() => {
     const seen = () => (scrolled = window.scrollY)
@@ -80,9 +85,14 @@
     <p class="place"><span class="status">{statusName(row.status)}</span> · {place(row)} › {row.tab_name}</p>
   </div>
 </header>
-{#if row.pull_request !== null}
+{#if row.pull_request !== null || context !== null}
   <div class="chips" class:spoken={boxed}>
-    <PullChip pull={row.pull_request} onopen={() => onworkspace(row.workspace, where(row), row.boot, 'pr')} />
+    {#if row.pull_request !== null}
+      <PullChip pull={row.pull_request} onopen={() => onworkspace(row.workspace, where(row), row.boot, 'pr')} />
+    {/if}
+    {#if context !== null}
+      <ContextChip chip={context} onopen={oncontext} />
+    {/if}
   </div>
 {/if}
 <div class="close" class:spoken={boxed} bind:this={closing}>

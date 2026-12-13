@@ -157,6 +157,12 @@ describe('App wiring', () => {
     )
   })
 
+  it('keeps one context state for each chat, asking nothing until its chip is tapped', () => {
+    expect(source).toContain(
+      'const context = $derived(chat === null ? null : new ContextState(chat.pane, { read: commands.contextUse }))',
+    )
+  })
+
   it('shows the recap of the shown machine under the bar, opening an agent or the pull request tab of a workspace over it', () => {
     expect(source).toContain(
       "{:else if route.name === 'recap'} {#if recap !== null} <Recap {recap} agents={current.agents} machineName={barMachine.name} connected={current.connection.state === 'connected'} below={split ? 0 : barHeight} onagent={open} onpull={(workspace, title, boot) => enter(workspace, title, boot, 'pr')} /> {/if} {:else if route.name === 'scheduled'}",
@@ -342,7 +348,7 @@ describe('App wiring', () => {
       'const asker: Asker = { open: commands.questionOpen, close: commands.questionClose, listen: (heard) => events.questionChanged.listen((event) => heard(event.payload)), }',
     )
     expect(source).toContain(
-      "<Agent {chat} agents={current.agents} connection={current.connection} {closer} {backTo} below={split ? 0 : barHeight} topmost={split} {rooted} {starting} onback={goBack} onopen={open} onfailed={(message) => toasts.push({ level: 'error', message })} ontoast={(toast) => toasts.push(toast)} onterminal={terminal} onworkspace={enter} onstart={startIn} />",
+      "<Agent {chat} {context} agents={current.agents} connection={current.connection} {closer} {backTo} below={split ? 0 : barHeight} topmost={split} {rooted} {starting} onback={goBack} onopen={open} onfailed={(message) => toasts.push({ level: 'error', message })} ontoast={(toast) => toasts.push(toast)} onterminal={terminal} onworkspace={enter} onstart={startIn} />",
     )
   })
 
@@ -618,7 +624,7 @@ describe('App wiring', () => {
 
   it('shows a terminal of another machine as the gone agent', () => {
     expect(source).toContain(
-      "{:else if chatty} {#if chat !== null} <Agent {chat} agents={current.agents} connection={current.connection} {closer} {backTo} below={split ? 0 : barHeight} topmost={split} {rooted} {starting} onback={goBack} onopen={open} onfailed={(message) => toasts.push({ level: 'error', message })} ontoast={(toast) => toasts.push(toast)} onterminal={terminal} onworkspace={enter} onstart={startIn} /> {/if} {:else if route.name === 'workspace'}",
+      "{:else if chatty} {#if chat !== null && context !== null} <Agent {chat} {context} agents={current.agents} connection={current.connection} {closer} {backTo} below={split ? 0 : barHeight} topmost={split} {rooted} {starting} onback={goBack} onopen={open} onfailed={(message) => toasts.push({ level: 'error', message })} ontoast={(toast) => toasts.push(toast)} onterminal={terminal} onworkspace={enter} onstart={startIn} /> {/if} {:else if route.name === 'workspace'}",
     )
   })
 })

@@ -4,6 +4,7 @@
   import { label } from '../../lib/board'
   import { whileShown, type Chat } from '../../lib/chat.svelte'
   import type { CloseAgent } from '../../lib/closeAgent.svelte'
+  import type { ContextState } from '../../lib/contextUse.svelte'
   import { dropped, followKeys, KeyboardTop } from '../../lib/keyboardTop.svelte'
   import type { WorkspaceTab } from '../../lib/router.svelte'
   import { Keyboard } from '../../lib/terminal/keyboard.svelte'
@@ -13,6 +14,7 @@
   import Spinner from '../../lib/ui/Spinner.svelte'
   import ChatHeader from './ChatHeader.svelte'
   import Composer from './Composer.svelte'
+  import ContextSheet from './ContextSheet.svelte'
   import Subagents from './Subagents.svelte'
   import Thread from './Thread.svelte'
 
@@ -20,6 +22,7 @@
 
   let {
     chat,
+    context,
     agents,
     connection,
     closer,
@@ -37,6 +40,7 @@
     onstart,
   }: {
     chat: Chat
+    context: ContextState
     agents: AgentRow[] | null
     connection: ConnectionView_Serialize
     closer: CloseAgent | null
@@ -88,6 +92,8 @@
   const closable = $derived(row !== null && connection.state === 'connected' && closer?.offered(row) === true)
 
   let anchor = $state<HTMLElement | null>(null)
+  let filling = $state<number | null>(null)
+  let gauge = $state<HTMLElement | null>(null)
   let bar = $state<HTMLElement | null>(null)
   let foot = $state<HTMLElement | null>(null)
   let thread = $state<Thread>()
@@ -96,6 +102,14 @@
     if (row !== null && closable) {
       anchor = from
       void closer?.ask(row, 'agent')
+    }
+  }
+
+  const measure = (from: HTMLElement) => {
+    if (row !== null) {
+      filling = row.pane
+      gauge = from
+      void context.ask(row.boot)
     }
   }
 </script>
@@ -138,6 +152,7 @@
       {onworkspace}
       {onstart}
       onclose={ask}
+      oncontext={measure}
     />
     {#key row.pane}
       <Subagents {row} agents={agents ?? []} {onopen} />
@@ -166,6 +181,16 @@
         {anchor}
         oncancel={() => closer?.cancel(pane)}
         onconfirm={() => void closer?.confirm(pane, named)}
+      />
+    {/if}
+    {#if filling === row.pane}
+      {@const boot = row.boot}
+      <ContextSheet
+        {context}
+        {now}
+        anchor={gauge}
+        oncancel={() => (filling = null)}
+        onagain={() => void context.ask(boot)}
       />
     {/if}
   {/if}

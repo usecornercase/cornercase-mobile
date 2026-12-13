@@ -90,6 +90,8 @@ pub struct Pane {
     pub active: bool,
     pub dialog: bool,
     pub at_prompt: Option<bool>,
+    pub context: Option<u16>,
+    pub compacted: bool,
 }
 
 #[cfg(test)]
