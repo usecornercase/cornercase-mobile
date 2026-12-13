@@ -82,6 +82,7 @@ describe('the screens of src/routes', () => {
       '/src/routes/Machine.svelte',
       '/src/routes/agent/Agent.svelte',
       '/src/routes/agent/ChatHeader.svelte',
+      '/src/routes/bots/Bot.svelte',
       '/src/routes/changes/Diff.svelte',
       '/src/routes/files/File.svelte',
       '/src/routes/issues/Issue.svelte',

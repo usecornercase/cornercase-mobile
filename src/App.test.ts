@@ -156,7 +156,7 @@ describe('App wiring', () => {
 
   it('keeps the drawer mounted while the menu may open, out of the screens that slide, with the menu of the shown machine', () => {
     expect(source).toContain(
-      '{#if steered} <Drawer open={covers.shown === \'menu\'} {pull} label="Menu" bind:width={menuWidth} onclose={() => covers.shut()}> <Menu machineName={barMachine.name} demo={barMachine.demo} connection={current.connection} agents={current.agents} todos={todo?.pending.length ?? 0} current={entry} failed={failed.length} onmachines={() => covers.picker()} onentry={pickEntry} /> {#if usage !== null} <UsageFooter {usage} onall={() => goFromCover({ name: \'usage\' })} /> {/if} </Drawer> {/if}',
+      '{#if steered} <Drawer open={covers.shown === \'menu\'} {pull} label="Menu" bind:width={menuWidth} onclose={() => covers.shut()}> <Menu machineName={barMachine.name} demo={barMachine.demo} connection={current.connection} agents={current.agents} todos={todo?.pending.length ?? 0} unread={bots?.unread ?? 0} current={entry} failed={failed.length} onmachines={() => covers.picker()} onentry={pickEntry} /> {#if usage !== null} <UsageFooter {usage} onall={() => goFromCover({ name: \'usage\' })} /> {/if} </Drawer> {/if}',
     )
     expect(source).toContain('const steered = $derived(menuable(split, route.name))')
     expect(source).toContain('const covers = new Covers()')
@@ -201,6 +201,23 @@ describe('App wiring', () => {
     )
     expect(source).toContain(
       "const startWith = (prompt: string) => { if (current.machine !== null) { router.go({ name: 'start', machine: current.machine, prompt }) } }",
+    )
+  })
+
+  it('keeps one bots state for the shown machine, loaded when it is made and fed by its two events', () => {
+    expect(source).toContain('const bots = $derived(shownMachine === null ? null : new BotsState(shownMachine, commands))')
+    expect(source).toContain('$effect(() => { const state = bots if (state !== null) { untrack(() => void state.load()) } })')
+    expect(source).toContain('events.botsChanged.listen((event) => bots?.see(event.payload)),')
+    expect(source).toContain('events.botHeard.listen((event) => bots?.hear(event.payload)),')
+    expect(source).toContain('if (event.payload.pane === null) { bots?.reopened(event.payload.machine) }')
+  })
+
+  it('shows the bots of the shown machine under the bar, and opens the chat of the one tapped over it', () => {
+    expect(source).toContain(
+      "{:else if route.name === 'bots'} {#if bots !== null} <Bots {bots} connected={current.connection.state === 'connected'} below={split ? 0 : barHeight} onopen={(bot) => router.go({ name: 'bot', bot })} /> {/if}",
+    )
+    expect(source).toContain(
+      "{:else if route.name === 'bot'} {#if bots !== null} <Bot bot={bots.find(route.bot)} listed={bots.bots !== null} chat={bots.chat(route.bot)} connected={current.connection.state === 'connected'} {backTo} below={split ? 0 : barHeight} topmost={split} onback={goBack} onfailed={(message) => toasts.push({ level: 'error', message })} /> {/if} {:else if editing !== undefined}",
     )
   })
 
@@ -484,7 +501,7 @@ describe('App wiring', () => {
 
   it('reads again on a status change of its pane on its machine, or of the whole machine', () => {
     expect(source).toContain(
-      'events.paneStatusChanged.listen((event) => { if (chat !== null && touches(event.payload, chat.machine, chat.pane)) { void chat.refresh() } }),',
+      'events.paneStatusChanged.listen((event) => { if (chat !== null && touches(event.payload, chat.machine, chat.pane)) { void chat.refresh() } if (event.payload.pane === null) { bots?.reopened(event.payload.machine) } }),',
     )
     expect(source).not.toContain('chat.lose()')
   })
@@ -537,7 +554,7 @@ describe('App wiring', () => {
     expect(source).toContain(
       "const goBack = () => { const top = router.current.name if (top === 'change') { changes?.closeDiff() } if (top === 'file') { files?.closeFile() } router.back() }",
     )
-    expect(source.match(/onback=\{goBack\}/g)).toHaveLength(12)
+    expect(source.match(/onback=\{goBack\}/g)).toHaveLength(13)
     expect(source).not.toContain('onback={() =>')
     expect(source).not.toContain('leaveDiff')
     expect(source).not.toContain('leaveFile')

@@ -52,6 +52,7 @@
   import { Toasts } from './lib/toasts.svelte'
   import { RecapState } from './lib/recap.svelte'
   import { TodoState } from './lib/todo.svelte'
+  import { BotsState } from './lib/bots.svelte'
   import { UsageState } from './lib/usage.svelte'
   import ConnectionBar from './lib/ui/ConnectionBar.svelte'
   import Drawer from './lib/ui/Drawer.svelte'
@@ -76,6 +77,8 @@
   import Terminal from './routes/terminal/Terminal.svelte'
   import Recap from './routes/recap/Recap.svelte'
   import Todo from './routes/todo/Todo.svelte'
+  import Bot from './routes/bots/Bot.svelte'
+  import Bots from './routes/bots/Bots.svelte'
   import Usage from './routes/usage/Usage.svelte'
   import Workspace from './routes/workspace/Workspace.svelte'
 
@@ -229,10 +232,18 @@
   const todo = $derived(
     shownMachine === null ? null : new TodoState(shownMachine, commands, (toast) => toasts.push(toast)),
   )
+  const bots = $derived(shownMachine === null ? null : new BotsState(shownMachine, commands))
   const metered = $derived(covers.shown === 'menu' || route.name === 'start')
 
   $effect(() => {
     const state = todo
+    if (state !== null) {
+      untrack(() => void state.load())
+    }
+  })
+
+  $effect(() => {
+    const state = bots
     if (state !== null) {
       untrack(() => void state.load())
     }
@@ -643,6 +654,9 @@
         if (chat !== null && touches(event.payload, chat.machine, chat.pane)) {
           void chat.refresh()
         }
+        if (event.payload.pane === null) {
+          bots?.reopened(event.payload.machine)
+        }
       }),
       events.lastMessageChanged.listen((event) => {
         if (chat !== null && touches(event.payload, chat.machine, chat.pane)) {
@@ -650,6 +664,8 @@
         }
       }),
       events.todosChanged.listen((event) => todo?.see(event.payload)),
+      events.botsChanged.listen((event) => bots?.see(event.payload)),
+      events.botHeard.listen((event) => bots?.hear(event.payload)),
       events.toast.listen((event) => toasts.push(event.payload)),
     ]
     Promise.all(listening).then(load).catch(toasts.failed).finally(() => (listed = true))
@@ -854,6 +870,29 @@
               void reload()
             }}
           />
+        {:else if route.name === 'bots'}
+          {#if bots !== null}
+            <Bots
+              {bots}
+              connected={current.connection.state === 'connected'}
+              below={split ? 0 : barHeight}
+              onopen={(bot) => router.go({ name: 'bot', bot })}
+            />
+          {/if}
+        {:else if route.name === 'bot'}
+          {#if bots !== null}
+            <Bot
+              bot={bots.find(route.bot)}
+              listed={bots.bots !== null}
+              chat={bots.chat(route.bot)}
+              connected={current.connection.state === 'connected'}
+              {backTo}
+              below={split ? 0 : barHeight}
+              topmost={split}
+              onback={goBack}
+              onfailed={(message) => toasts.push({ level: 'error', message })}
+            />
+          {/if}
         {:else if editing !== undefined}
           <Machine
             machine={editing}
@@ -878,6 +917,7 @@
           connection={current.connection}
           agents={current.agents}
           todos={todo?.pending.length ?? 0}
+          unread={bots?.unread ?? 0}
           current={entry}
           failed={failed.length}
           onmachines={() => covers.picker()}
