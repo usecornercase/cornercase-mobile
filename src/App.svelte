@@ -147,7 +147,7 @@
   const rooted = $derived(split && router.below?.name === 'home')
   const steered = $derived(menuable(split, route.name))
   const picking = $derived(pickable(split, route.name))
-  const barred = $derived(!split && (steered || chatty))
+  const barred = $derived(!split && (steered || chatty || route.name === 'bot'))
   const entry = $derived(entryOf(router.over?.name ?? null))
   const keyboard = new Keyboard(globalThis)
   const toastsBelow = $derived(viewed !== undefined ? terminalHead : barred ? barHeight : 0)

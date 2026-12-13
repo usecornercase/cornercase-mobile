@@ -294,9 +294,9 @@ describe('App wiring', () => {
     expect(source).not.toMatch(/session/i)
   })
 
-  it('shows the connection bar on home, the recap, an agent and a terminal of another machine in one pane, and puts the board, the agent and the toasts below it', () => {
+  it('shows the connection bar on home, the recap, an agent, a bot and a terminal of another machine in one pane, and puts the board, the agent and the toasts below it', () => {
     expect(source).toContain("const chatty = $derived(route.name === 'agent' || route.name === 'terminal')")
-    expect(source).toContain('const barred = $derived(!split && (steered || chatty))')
+    expect(source).toContain("const barred = $derived(!split && (steered || chatty || route.name === 'bot'))")
     expect(source).toContain('const picking = $derived(pickable(split, route.name))')
     expect(source).toContain(
       "{#snippet bar()} <ConnectionBar connection={current.connection} machineName={barMachine.name} demo={barMachine.demo} bind:height={barHeight} menuOpen={covers.shown === 'menu'} onmenu={steered && !split ? () => covers.menu() : undefined} onpick={picking ? (from) => covers.picker(from) : undefined} onleave={() => void demoExit.leave().catch(toasts.failed)} /> {#if tip.shown} <MenuTip text={TIP} below={barHeight} ondismiss={() => tip.dismiss()} /> {/if} {/snippet}",
