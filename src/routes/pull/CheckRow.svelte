@@ -52,7 +52,8 @@
     text-align: left;
   }
 
-  button.check:active {
+  button.check:active,
+  :global(html.pointing) button.check:hover {
     background: var(--hover);
   }
 

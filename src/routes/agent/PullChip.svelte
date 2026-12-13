@@ -44,7 +44,8 @@
     white-space: nowrap;
   }
 
-  .chip:active .pill {
+  .chip:active .pill,
+  :global(html.pointing) .chip:hover .pill {
     background: var(--hover);
   }
 
