@@ -92,7 +92,7 @@
   const closable = $derived(row !== null && connection.state === 'connected' && closer?.offered(row) === true)
 
   let anchor = $state<HTMLElement | null>(null)
-  let filling = $state<number | null>(null)
+  let filling = $state<ContextState | null>(null)
   let gauge = $state<HTMLElement | null>(null)
   let bar = $state<HTMLElement | null>(null)
   let foot = $state<HTMLElement | null>(null)
@@ -107,7 +107,7 @@
 
   const measure = (from: HTMLElement) => {
     if (row !== null) {
-      filling = row.pane
+      filling = context
       gauge = from
       void context.ask(row.boot)
     }
@@ -183,7 +183,7 @@
         onconfirm={() => void closer?.confirm(pane, named)}
       />
     {/if}
-    {#if filling === row.pane}
+    {#if filling === context}
       {@const boot = row.boot}
       <ContextSheet
         {context}

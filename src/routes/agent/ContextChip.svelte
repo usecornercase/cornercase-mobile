@@ -7,7 +7,7 @@
 </script>
 
 <HeaderChip label={chip.spoken} {onopen}>
-  <span class="gauge"><Icon name="circle-gauge" size={16} /></span>
+  <span class="gauge"><Icon name="gauge" size={16} /></span>
   <span class="name">Context</span>
   <span class="value" class:near={chip.near}>{chip.value}</span>
 </HeaderChip>

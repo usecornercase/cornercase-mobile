@@ -55,7 +55,7 @@
     <div class="parts">
       {#each categoryRows(breakdown) as part, at (at)}
         <p class="row" class:quiet={part.quiet}>
-          <span class="name">{part.name}</span><span class="count">{part.tokens}</span><span class="count">{part.share}</span>
+          <span class="name">{part.name}</span><span class="count">{part.tokens}</span><span class="count share">{part.share}</span>
         </p>
       {/each}
       {#if unloaded !== null}
@@ -64,13 +64,13 @@
       {#if breakdown.memory_files.length > 0}
         <h3 class="heading">Memory files</h3>
         {#each breakdown.memory_files as file, at (at)}
-          <p class="row"><span class="name">{fileName(file.path)}</span><span class="count">{tokens(file.tokens)}</span></p>
+          <p class="row"><span class="name">{fileName(file.path)}</span><span class="count">{tokens(file.tokens)}</span><span class="count share"></span></p>
         {/each}
       {/if}
       {#if breakdown.mcp_servers.length > 0}
         <h3 class="heading">MCP servers</h3>
         {#each breakdown.mcp_servers as server, at (at)}
-          <p class="row"><span class="name">{serverLine(server)}</span><span class="count">{tokens(server.tokens)}</span></p>
+          <p class="row"><span class="name">{serverLine(server)}</span><span class="count">{tokens(server.tokens)}</span><span class="count share"></span></p>
         {/each}
       {/if}
       {#if breakdown.conversation === null}
@@ -82,13 +82,11 @@
     <p class="small">{use.notice}</p>
   {/if}
   {#if failure !== null}
-    <p class="failed">Context unavailable: {failure}</p>
+    <p class="failed" role="alert">Context unavailable: {failure}</p>
   {/if}
-  {#if note !== ''}
-    <p class="small note">
-      {#if context.loading}<Spinner />{/if}{note}
-    </p>
-  {/if}
+  <p class="small note" aria-live="polite">
+    {#if context.loading}<Spinner />{/if}{note}
+  </p>
   <div class="actions">
     <Button tone="plain" resting={context.loading} onclick={onagain}>Ask again</Button>
     <Button tone="primary" onclick={oncancel}>Done</Button>
@@ -142,6 +140,11 @@
   .count {
     font-variant-numeric: tabular-nums;
     text-align: right;
+  }
+
+  .share {
+    flex: none;
+    min-width: 6ch;
   }
 
   .heading {

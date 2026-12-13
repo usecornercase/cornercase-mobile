@@ -93,11 +93,6 @@ export const icons = {
     { kind: 'path', d: 'M5 12h14' },
     { kind: 'path', d: 'M12 5v14' },
   ],
-  'circle-gauge': [
-    { kind: 'path', d: 'M15.6 2.7a10 10 0 1 0 5.7 5.7' },
-    { kind: 'circle', cx: 12, cy: 12, r: 2 },
-    { kind: 'path', d: 'M13.4 10.6 19 5' },
-  ],
   'circle-alert': [
     { kind: 'circle', cx: 12, cy: 12, r: 10 },
     { kind: 'line', x1: 12, y1: 8, x2: 12, y2: 12 },
@@ -134,6 +129,10 @@ export const icons = {
     { kind: 'path', d: 'M15 3h6v6' },
     { kind: 'path', d: 'M10 14 21 3' },
     { kind: 'path', d: 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6' },
+  ],
+  gauge: [
+    { kind: 'path', d: 'm12 14 4-4' },
+    { kind: 'path', d: 'M3.34 19a10 10 0 1 1 17.32 0' },
   ],
   'maximize-2': [
     { kind: 'path', d: 'M15 3h6v6' },

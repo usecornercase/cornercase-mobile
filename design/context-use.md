@@ -60,14 +60,19 @@ of 2026-11-26, mockup `Chat.png` in the `mockups` branch, `navigation/`). Code: 
 - **No `FRESH_FOR` and no toast**: the conversation may have moved since the last read, and the tap is the person
   asking; the sheet is in front and shows the reason itself.
 - **One `ContextState` per chat**, derived from `chat` in `App.svelte`: another pane or machine gets a new one, so
-  nothing of one agent shows on another. The sheet is drawn by `Agent.svelte` only while `filling` is the shown
-  row's pane, so it closes when another agent takes the screen. Closing it does not stop a read on its way.
+  nothing of one agent shows on another. The sheet is drawn by `Agent.svelte` only while `filling` is the chat's own
+  `ContextState`, so it closes when another agent takes the screen and never comes back by itself. Rejected: keying
+  it by the pane's number, which `Agent` keeps across chats (it is not keyed in `App.svelte`): the same pane id on
+  another machine showed the sheet over another agent, empty, and coming back to the pane opened it again.
+  Closing it does not stop a read on its way.
+- **Screen readers hear the read**: the footnote is a polite live region, always in the sheet (empty when nothing is
+  read or asked), so `Asking the agent…` and then `Read just now` are spoken; the error is an `alert`.
 
 ## How it shows
 
 - **The chip** (`Chat.png`): in the header's row of chips, after the pull request's chip, `--gap` apart, the same
   pill (`HeaderChip`, which both chips share: 30 px inside a 44 px button, 1 px `--border`, `--radius-control`,
-  `--panel`, 14 px, `--hover` when pressed or pointed): Lucide's `circle-gauge` in `--muted`, `Context` in `--soft`
+  `--panel`, 14 px, `--hover` when pressed or pointed): Lucide's `gauge` (the mockup's open arc and needle) in `--muted`, `Context` in `--soft`
   and `62%` in `--text` with tabular figures. The row wraps on a narrow phone and goes out of sight with the large
   header while the keyboard is open; no chip in the compact bar. VoiceOver reads `Context 62% used`.
 - **States the mockup does not show**: the number orange (`--waiting`) from 80 %, the rule Usage already has; a pane
@@ -78,7 +83,7 @@ of 2026-11-26, mockup `Chat.png` in the `mockups` branch, `navigation/`). Code: 
   `Compacted`); a `Meter`; then, scrolling inside the sheet (`max-height: 50vh`), a row per category of kind `used`,
   `buffer` or `free` in the answer's order (the last two muted) with its tokens and share of the window, `Not
   loaded: MCP tools 199.9k · System tools 19k` for the `deferred` ones, `Memory files` and `MCP servers` with
-  theirs, and `No conversation yet: this is what a new one starts with.` when there is none; the notice; the error
+  theirs (their tokens in the tokens' column, the shares in a column of their own `6ch` wide, so the figures line up), and `No conversation yet: this is what a new one starts with.` when there is none; the notice; the error
   (`Context unavailable: …`); the footnote (`Asking the agent…`, `Read 12 min ago · asking again…`, `Read 20 s ago`),
   and `Ask again` (resting while asking) and `Done`. A popover anchored to the chip in a wide window.
 - **A `Meter`, not upstream's coloured bar**: the theme has no palette for nine slices, and the rows say the same.

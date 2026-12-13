@@ -21,7 +21,7 @@ describe('ChatHeader, with the context use of its agent', () => {
   it('shows it alone without a pull request, the gauge, the word and the number', () => {
     const body = header(false, measured)
     expect(body).toMatch(/<div class="chips svelte-[\w-]+">(?:<!--[^>]*-->| )*<button class="chip svelte-[\w-]+" type="button" aria-label="Context 62% used">/)
-    expect(body).toMatch(/<span class="gauge svelte-[\w-]+"><svg [^>]*>(?:(?!<\/svg>)[^])*?<path d="M15.6 2.7a10 10 0 1 0 5.7 5.7">/)
+    expect(body).toMatch(/<span class="gauge svelte-[\w-]+"><svg [^>]*>(?:(?!<\/svg>)[^])*?<path d="m12 14 4-4">/)
     expect(body).toMatch(/<span class="name svelte-[\w-]+">Context<\/span> <span class="value svelte-[\w-]+">62%<\/span>/)
   })
 
@@ -44,12 +44,12 @@ describe('ChatHeader, with the context use of its agent', () => {
     expect(header(true, measured)).toMatch(/<div class="chips svelte-[\w-]+ spoken">/)
   })
 
-  it('opens the sheet from the chip, only over the agent it measured', () => {
+  it('opens the sheet from the chip, only over the chat whose state it measured', () => {
     expect(flat(chatHeaderSource)).toContain('{#if context !== null} <ContextChip chip={context} onopen={oncontext} /> {/if}')
     const source = flat(agentSource)
-    expect(source).toContain('filling = row.pane gauge = from void context.ask(row.boot)')
+    expect(source).toContain('filling = context gauge = from void context.ask(row.boot)')
     expect(source).toContain(
-      '{#if filling === row.pane} {@const boot = row.boot} <ContextSheet {context} {now} anchor={gauge} oncancel={() => (filling = null)} onagain={() => void context.ask(boot)} /> {/if}',
+      '{#if filling === context} {@const boot = row.boot} <ContextSheet {context} {now} anchor={gauge} oncancel={() => (filling = null)} onagain={() => void context.ask(boot)} /> {/if}',
     )
   })
 })

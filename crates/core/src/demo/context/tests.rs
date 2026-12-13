@@ -1,7 +1,10 @@
+use serde_json::Value;
+
+use super::answer;
 use crate::cli::context::{self, ContextBreakdown, ContextUse};
 use crate::demo::DemoTransport;
 use crate::demo::tests::entered;
-use crate::demo::world::BOOT;
+use crate::demo::world::{BOOT, World, tabs};
 use crate::error::Error;
 use crate::transport::json;
 
@@ -29,6 +32,27 @@ mod a_cached_read {
         let read = asked(CHECKOUT, true).await.expect("the demo reads its agents");
         assert_eq!((read.percent, read.age, read.breakdown), (Some(62), None, None));
         assert_eq!((read.title.as_deref(), read.model.as_deref()), (Some("Claude Code"), Some("Opus 5.5")));
+    }
+}
+
+mod a_compacted_pane {
+    use super::*;
+
+    fn compacted(world: &mut World) {
+        let mut panes = tabs(&mut world.session).flat_map(|tab| tab.panes.iter_mut());
+        let pane = panes.find(|pane| pane.id == CHECKOUT).expect("the checkout's pane");
+        (pane.context, pane.compacted) = (None, true);
+    }
+
+    #[test]
+    fn says_it_was_compacted_without_a_percentage() {
+        let mut world = World::default();
+        compacted(&mut world);
+        let reply: Value =
+            serde_json::from_str(&answer(&world, CHECKOUT, &context::args(CHECKOUT, BOOT, false)).reply())
+                .expect("the demo replies with JSON");
+        let read: ContextUse = serde_json::from_str(reply["text"].as_str().expect("its text")).expect("a context read");
+        assert_eq!((read.percent, read.compacted, read.breakdown), (None, true, None));
     }
 }
 
