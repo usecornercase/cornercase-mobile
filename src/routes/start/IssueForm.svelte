@@ -1,10 +1,11 @@
 <script lang="ts">
   import { untrack } from 'svelte'
-  import { commands } from '../../lib/bindings'
+  import { commands, type AccountUsage_Serialize as AccountUsage } from '../../lib/bindings'
   import { FlowStart, type StartMode } from '../../lib/flowStart.svelte'
   import { placeKey, type StartForm } from '../../lib/startForm.svelte'
   import Button from '../../lib/ui/Button.svelte'
   import Field from '../../lib/ui/Field.svelte'
+  import Segmented from '../../lib/ui/Segmented.svelte'
   import TextArea from '../../lib/ui/TextArea.svelte'
   import AccountPicker from './AccountPicker.svelte'
   import AgentPicker from './AgentPicker.svelte'
@@ -12,13 +13,14 @@
   import FormFrame from './FormFrame.svelte'
   import ModelPicker from './ModelPicker.svelte'
   import Picker from './Picker.svelte'
-  import Segmented from '../../lib/ui/Segmented.svelte'
+  import UsageNote from './UsageNote.svelte'
 
   let {
     form,
     sendable,
+    usage = [],
     flows = new FlowStart(form, commands),
-  }: { form: StartForm; sendable: boolean; flows?: FlowStart } = $props()
+  }: { form: StartForm; sendable: boolean; usage?: AccountUsage[]; flows?: FlowStart } = $props()
 
   const MODES: [StartMode, string][] = [
     ['agent', 'Agent'],
@@ -90,6 +92,12 @@
   {:else}
     <AgentPicker {form} />
     <AccountPicker label="Account" accounts={form.accounts} agent={form.agent} disabled={form.sending} />
+    <UsageNote
+      accounts={usage}
+      agent={form.agent}
+      chosen={form.accounts.chosen(form.agent)}
+      raised={form.pickersLeaveRoom}
+    />
     <ModelPicker {form} />
   {/if}
   {#if starting !== null}

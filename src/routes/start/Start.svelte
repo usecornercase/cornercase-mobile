@@ -5,9 +5,10 @@
   import { StartForm } from '../../lib/startForm.svelte'
   import Glass from '../../lib/ui/Glass.svelte'
   import NavBar from '../../lib/ui/NavBar.svelte'
+  import Segmented from '../../lib/ui/Segmented.svelte'
+  import type { UsageState } from '../../lib/usage.svelte'
   import AgentForm from './AgentForm.svelte'
   import IssueForm from './IssueForm.svelte'
-  import Segmented from '../../lib/ui/Segmented.svelte'
   import ShowIssues from './ShowIssues.svelte'
 
   type Action = 'agent' | 'issue'
@@ -20,6 +21,7 @@
     onback,
     onstarted,
     onissues,
+    usage = null,
     form = new StartForm(commands, (started, agent) => onstarted(started, agent)),
   }: {
     connection: ConnectionView_Serialize
@@ -29,6 +31,7 @@
     onback: () => void
     onstarted: (started: Started, agent: string) => void
     onissues: () => void
+    usage?: UsageState | null
     form?: StartForm
   } = $props()
 
@@ -70,9 +73,9 @@
   {/if}
   <Glass>
     {#if form.issue !== null}
-      <IssueForm {form} {sendable} />
+      <IssueForm {form} {sendable} usage={usage?.accounts ?? []} />
     {:else if action === 'agent'}
-      <AgentForm {form} {sendable} />
+      <AgentForm {form} {sendable} usage={usage?.accounts ?? []} />
     {:else}
       <ShowIssues {sendable} onshow={onissues} />
     {/if}

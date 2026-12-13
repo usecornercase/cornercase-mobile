@@ -1,0 +1,49 @@
+{
+  "agents": [
+    {
+      "active": true,
+      "age": null,
+      "agent": "claude",
+      "error": null,
+      "extra": null,
+      "identity": "0123456789abcdef0123456789abcdef",
+      "label": "work",
+      "limited": null,
+      "limits": [],
+      "loading": false,
+      "notice": null,
+      "plan": null,
+      "read_at": null,
+      "title": "Claude Code"
+    },
+    {
+      "account": "personal",
+      "age": null,
+      "agent": "claude",
+      "error": null,
+      "extra": null,
+      "identity": "fedcba9876543210fedcba9876543210",
+      "label": "personal",
+      "limited": null,
+      "limits": [],
+      "loading": false,
+      "notice": null,
+      "plan": null,
+      "read_at": null,
+      "title": "Claude Code"
+    },
+    {
+      "age": null,
+      "agent": "codex",
+      "error": null,
+      "extra": null,
+      "limited": null,
+      "limits": [],
+      "loading": false,
+      "notice": null,
+      "plan": null,
+      "read_at": null,
+      "title": "Codex"
+    }
+  ]
+}

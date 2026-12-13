@@ -786,7 +786,7 @@ describe('Start wiring', () => {
     expect(script).toContain('<NavBar {backTo} title="Start" {onback} topmost measure="form" />')
     expect(script).toContain('options={ACTIONS} bind:value={action} disabled={form.sending}')
     expect(flat(segmentedSource)).toContain('onclick={() => (value = name)}')
-    expect(script).toContain("{:else if action === 'agent'} <AgentForm {form} {sendable} />")
+    expect(script).toContain("{:else if action === 'agent'} <AgentForm {form} {sendable} usage={usage?.accounts ?? []} />")
     expect(script).toContain('{:else} <ShowIssues {sendable} onshow={onissues} />')
   })
 
@@ -796,7 +796,15 @@ describe('Start wiring', () => {
       'untrack(() => { if (issue !== undefined) { form.forIssue(issue) } if (workspace !== undefined) { form.prefer(workspace) } })',
     )
     expect(script).toContain('{#if form.issue === null} <Segmented label="What to start"')
-    expect(script).toContain('{#if form.issue !== null} <IssueForm {form} {sendable} />')
+    expect(script).toContain('{#if form.issue !== null} <IssueForm {form} {sendable} usage={usage?.accounts ?? []} />')
+  })
+
+  it('tells the usage of the chosen account under the account picker of both forms, also where the picker hides', () => {
+    const line =
+      '<AccountPicker label="Account" accounts={form.accounts} agent={form.agent} disabled={form.sending} /> <UsageNote accounts={usage} agent={form.agent} chosen={form.accounts.chosen(form.agent)} raised={form.pickersLeaveRoom} />'
+    expect(flat(agentSource)).toContain(line)
+    expect(flat(issueSource)).toContain(line)
+    expect(flat(startSource)).toContain('usage?: UsageState | null')
   })
 
   it('sends each form with its own action', () => {

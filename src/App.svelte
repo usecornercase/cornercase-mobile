@@ -44,6 +44,7 @@
   import { openScanner } from './lib/scanner.svelte'
   import { Keyboard } from './lib/terminal/keyboard.svelte'
   import { Toasts } from './lib/toasts.svelte'
+  import { UsageState } from './lib/usage.svelte'
   import ConnectionBar from './lib/ui/ConnectionBar.svelte'
   import Drawer from './lib/ui/Drawer.svelte'
   import { prefersReducedMotion } from './lib/ui/motion'
@@ -58,9 +59,11 @@
   import Machine from './routes/Machine.svelte'
   import MachinePicker from './routes/menu/MachinePicker.svelte'
   import Menu from './routes/menu/Menu.svelte'
+  import UsageFooter from './routes/menu/UsageFooter.svelte'
   import NoMachines from './routes/NoMachines.svelte'
   import Start from './routes/start/Start.svelte'
   import Terminal from './routes/terminal/Terminal.svelte'
+  import Usage from './routes/usage/Usage.svelte'
   import Workspace from './routes/workspace/Workspace.svelte'
 
   type Listed = Awaited<ReturnType<typeof commands.machinesList>>
@@ -198,6 +201,15 @@
   const issues = $derived(listing === null ? null : new IssuesState(listing.machine, commands))
   const shown = $derived(router.latest('issue'))
   const issue = $derived(shown === null ? null : new IssueState(shown.machine, shown, commands))
+  const usage = $derived(shownMachine === null ? null : new UsageState(shownMachine, commands))
+  const metered = $derived(covers.shown === 'menu' || route.name === 'start')
+
+  $effect(() => {
+    const state = usage
+    if (state !== null && metered && current.connection.state === 'connected') {
+      untrack(() => void state.load('machine'))
+    }
+  })
 
   $effect(() => {
     const leaving = exit(() => void dismiss(document.getElementById('launch'), prefersReducedMotion()))
@@ -669,6 +681,7 @@
             onback={goBack}
             onstarted={started}
             onissues={listIssues}
+            {usage}
           />
         {:else if route.name === 'issues'}
           {#if issues !== null}
@@ -677,6 +690,16 @@
         {:else if route.name === 'issue'}
           {#if issue !== null}
             <Issue {issue} where={whereOf(route)} {backTo} onback={goBack} onstart={startOn} />
+          {/if}
+        {:else if route.name === 'usage'}
+          {#if usage !== null}
+            <Usage
+              {usage}
+              machineName={barMachine.name}
+              connected={current.connection.state === 'connected'}
+              {backTo}
+              onback={goBack}
+            />
           {/if}
         {:else if route.name === 'add-machine'}
           <AddMachine
@@ -719,6 +742,9 @@
           onmachines={() => covers.picker()}
           onentry={() => covers.shut()}
         />
+        {#if usage !== null}
+          <UsageFooter {usage} onall={() => goFromCover({ name: 'usage' })} />
+        {/if}
       </Drawer>
     {/if}
     {#if covers.shown === 'picker'}

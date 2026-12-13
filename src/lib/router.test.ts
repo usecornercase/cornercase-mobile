@@ -519,6 +519,26 @@ describe('Router, starting from an agent', () => {
   })
 })
 
+describe('Router, the usage', () => {
+  const USAGE = { name: 'usage' } as const
+
+  it('stacks the usage on the board and goes back to it', () => {
+    const router = routed(USAGE)
+    expect(router.current).toEqual(USAGE)
+    expect(router.below).toEqual(HOME)
+    expect(router.opened).toBeNull()
+    router.back()
+    expect(router.current).toEqual(HOME)
+  })
+
+  it('takes the place of the detail in two panes', () => {
+    const router = routed(AGENT)
+    router.settle(USAGE)
+    expect(router.current).toEqual(USAGE)
+    expect(router.below).toEqual(HOME)
+  })
+})
+
 describe('Router.settle', () => {
   it('leaves only the started agent on the base, so going back reaches the board', () => {
     const router = routed(START, ISSUES, ISSUE, ON_ISSUE)

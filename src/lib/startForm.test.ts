@@ -699,6 +699,18 @@ describe('StartForm, with the accounts of the agent', () => {
     })
   })
 
+  it('leaves room under the pickers while the account picker ends on its empty line, or the agent has no error', async () => {
+    const { form } = await filled(ACCOUNTS)
+    form.agent = 'claude'
+    expect(form.pickersLeaveRoom).toBe(true)
+    form.accounts.choose('claude', 'home')
+    expect(form.pickersLeaveRoom).toBe(false)
+    form.agent = 'codex'
+    expect(form.pickersLeaveRoom).toBe(true)
+    form.agentError = 'Choose an agent'
+    expect(form.pickersLeaveRoom).toBe(false)
+  })
+
   it('keeps what was typed and the account chosen when cornercase refuses the account', async () => {
     const { form } = await filled({ ...ACCOUNTS, startAgent: () => failed('no account home') })
     form.accounts.choose('claude', 'home')

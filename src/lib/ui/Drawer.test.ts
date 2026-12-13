@@ -55,6 +55,7 @@ describe('Drawer', () => {
     '.layer { position: fixed; inset: 0; z-index: 7; visibility: hidden; transition: visibility 0s linear var(--sheet-out); }',
     '.layer.shown { visibility: visible; transition: none; }',
     'background: var(--veil); opacity: 0; touch-action: none;',
+    '.panel { display: flex; flex-direction: column; position: absolute;',
     'width: calc(min(320px, 82vw) + env(safe-area-inset-left));',
     'overflow-y: auto; overscroll-behavior: contain; border-right: 1px solid var(--border);',
     'background: linear-gradient(var(--panel), var(--panel)), var(--glass);',
