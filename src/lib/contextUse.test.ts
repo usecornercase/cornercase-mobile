@@ -8,6 +8,7 @@ import {
   filled,
   footnote,
   headline,
+  meterTone,
   notLoaded,
   serverLine,
   severity,
@@ -29,6 +30,12 @@ describe('the severity of context', () => {
       'critical',
       'critical',
     ])
+  })
+})
+
+describe("the sheet's meter", () => {
+  it('stays blue below 75 %, then takes the colour of the severity', () => {
+    expect([74, 75, 89, 90].map(meterTone)).toEqual(['accent', 'waiting', 'waiting', 'failed'])
   })
 })
 

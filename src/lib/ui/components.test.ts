@@ -676,7 +676,8 @@ describe('Emblem', () => {
 })
 
 describe('Meter', () => {
-  const meter = (percent: number, near = false) => render(Meter, { props: { percent, near } }).body
+  const meter = (percent: number, tone?: 'accent' | 'done' | 'waiting' | 'failed') =>
+    render(Meter, { props: { percent, tone } }).body
 
   it('fills its track as far as the percentage, hidden from readers, who hear the number beside it', () => {
     expect(meter(34)).toMatch(
@@ -688,14 +689,20 @@ describe('Meter', () => {
     expect(meter(130)).toContain('style="width: 100%;"')
   })
 
-  it('turns orange near the cap', () => {
-    expect(meter(81, true)).toMatch(/<span class="fill svelte-[\w-]+ near"/)
+  it.each(['done', 'waiting', 'failed'] as const)('takes the %s tone', (tone) => {
+    expect(meter(81, tone)).toMatch(new RegExp(`<span class="fill svelte-[\\w-]+ ${tone}"`))
+  })
+
+  it('stays blue as an accent', () => {
+    expect(meter(81, 'accent')).toMatch(/<span class="fill svelte-[\w-]+" style/)
   })
 
   it.each([
     '.meter { display: block; height: 4px; overflow: hidden; border-radius: 999px; background: var(--selected); }',
     'background: var(--accent);',
-    '.fill.near { background: var(--waiting); }',
+    '.fill.done { background: var(--done); }',
+    '.fill.waiting { background: var(--waiting); }',
+    '.fill.failed { background: var(--failed); }',
   ])('holds %s', (text) => {
     expect(flat(meterSource)).toContain(text)
   })

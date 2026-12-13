@@ -8,8 +8,8 @@ import {
   footerName,
   highest,
   machineNote,
-  near,
   resets,
+  severityTone,
   shortLabel,
   startNote,
 } from './usage'
@@ -23,11 +23,11 @@ const earlier = (minutes: number) => later(-minutes)
 
 describe('the limits', () => {
   it.each([
-    [79, false],
-    [80, true],
-    [100, true],
-  ])('call %i%% near the cap: %s', (percent, expected) => {
-    expect(near(percent)).toBe(expected)
+    ['normal', 'done'],
+    ['warning', 'waiting'],
+    ['critical', 'failed'],
+  ] as const)('colour a %s window %s', (severity, expected) => {
+    expect(severityTone(severity)).toBe(expected)
   })
 
   it('take the limit closest to its cap, the first on a tie, none without limits', () => {
@@ -53,12 +53,20 @@ describe('the names', () => {
 })
 
 describe('the lines of the menu', () => {
-  it('are the mockup: the closest limit of each account, the active one marked, orange from 80 %', () => {
+  it('are the mockup: the closest limit of each account, the active one marked, with its severity', () => {
     expect(footerLines(MOCKUP)).toEqual([
-      { key: 'claude/', name: 'Claude · work', active: true, percent: 81, label: 'week', near: true },
-      { key: 'claude/personal', name: 'Claude · personal', active: false, percent: 19, label: 'week', near: false },
-      { key: 'codex/', name: 'Codex', active: false, percent: 22, label: '5 h', near: false },
+      { key: 'claude/', name: 'Claude · work', active: true, percent: 81, label: 'week', severity: 'warning' },
+      { key: 'claude/personal', name: 'Claude · personal', active: false, percent: 19, label: 'week', severity: 'normal' },
+      { key: 'codex/', name: 'Codex', active: false, percent: 22, label: '5 h', severity: 'normal' },
     ])
+  })
+
+  it('take the severity of the window, never of its percentage', () => {
+    const severities = footerLines([
+      account({ limits: [limit('week', 50, null, 'critical')] }),
+      account({ account: 'personal', limits: [limit('week', 95)] }),
+    ]).map((line) => line.severity)
+    expect(severities).toEqual(['critical', 'normal'])
   })
 
   it('leave out the accounts without limits', () => {
@@ -152,10 +160,10 @@ describe('the line of Start', () => {
     expect(PERSONAL_CHOSEN).toEqual({
       name: 'personal',
       shares: [
-        { percent: 8, of: '5 h', near: false },
-        { percent: 19, of: 'the week', near: false },
+        { percent: 8, of: '5 h', severity: 'normal' },
+        { percent: 19, of: 'the week', severity: 'normal' },
       ],
-      others: [{ name: 'work', share: { percent: 81, of: 'week', near: true } }],
+      others: [{ name: 'work', share: { percent: 81, of: 'week', severity: 'warning' } }],
     })
   })
 
@@ -163,8 +171,8 @@ describe('the line of Start', () => {
     expect(startNote(MOCKUP, 'codex', '')).toEqual({
       name: 'Codex',
       shares: [
-        { percent: 22, of: '5 h', near: false },
-        { percent: 9, of: 'the week', near: false },
+        { percent: 22, of: '5 h', severity: 'normal' },
+        { percent: 9, of: 'the week', severity: 'normal' },
       ],
       others: [],
     })
@@ -174,19 +182,35 @@ describe('the line of Start', () => {
     expect(startNote(MOCKUP, 'claude', 'side-projects')).toEqual({
       name: '',
       shares: [],
-      others: [{ name: 'work', share: { percent: 81, of: 'week', near: true } }],
+      others: [{ name: 'work', share: { percent: 81, of: 'week', severity: 'warning' } }],
     })
   })
 
   it('marks the chosen one near its cap and no other', () => {
     const note = startNote(MOCKUP, 'claude', '')
-    expect(note?.shares.map((share) => share.near)).toEqual([false, true, false])
+    expect(note?.shares.map((share) => share.severity)).toEqual(['normal', 'warning', 'normal'])
     expect(note?.others).toEqual([])
   })
 
+  it('names the others from a warning, by their severity and not their percentage', () => {
+    const others = startNote(
+      [
+        account({ account: 'a', label: 'a', limits: [limit('week', 50, null, 'warning')] }),
+        account({ account: 'b', label: 'b', limits: [limit('week', 95)] }),
+        account({ account: 'c', label: 'c', limits: [limit('week', 60, null, 'critical')] }),
+      ],
+      'claude',
+      'personal',
+    )?.others
+    expect(others).toEqual([
+      { name: 'a', share: { percent: 50, of: 'week', severity: 'warning' } },
+      { name: 'c', share: { percent: 60, of: 'week', severity: 'critical' } },
+    ])
+  })
+
   it('ignores the accounts of another agent', () => {
-    const near = account({ agent: 'codex', title: 'Codex', limits: [limit('week', 95)] })
-    expect(startNote([PERSONAL, near], 'claude', 'personal')?.others).toEqual([])
+    const critical = account({ agent: 'codex', title: 'Codex', limits: [limit('week', 95, null, 'critical')] })
+    expect(startNote([PERSONAL, critical], 'claude', 'personal')?.others).toEqual([])
   })
 
   it('is nothing while nothing is known', () => {

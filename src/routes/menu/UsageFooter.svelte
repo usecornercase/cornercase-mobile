@@ -3,7 +3,7 @@
   import Meter from '../../lib/ui/Meter.svelte'
   import Spinner from '../../lib/ui/Spinner.svelte'
   import ToneDot from '../../lib/ui/ToneDot.svelte'
-  import { footerLines } from '../../lib/usage'
+  import { footerLines, severityTone } from '../../lib/usage'
   import type { UsageState } from '../../lib/usage.svelte'
 
   let { usage, onall }: { usage: UsageState; onall: () => void } = $props()
@@ -23,7 +23,8 @@
   {#if lines.length > 0}
     <ul class="lines">
       {#each lines as line (line.key)}
-        <li class="line" class:near={line.near}>
+        {@const tone = severityTone(line.severity)}
+        <li class="line {tone}">
           <span class="row">
             <span class="name">
               {#if line.active}<ToneDot tone="done" />{/if}
@@ -32,7 +33,7 @@
             </span>
             <span class="value">{line.percent}% {line.label}</span>
           </span>
-          <Meter percent={line.percent} near={line.near} />
+          <Meter percent={line.percent} {tone} />
         </li>
       {/each}
     </ul>
@@ -112,8 +113,12 @@
     flex: none;
   }
 
-  .near .value {
+  .waiting .value {
     color: var(--waiting);
+  }
+
+  .failed .value {
+    color: var(--failed);
   }
 
   .note {

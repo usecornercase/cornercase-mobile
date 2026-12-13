@@ -2,6 +2,7 @@ import type {
   AccountUsage_Serialize as AccountUsage,
   Limit_Serialize as Limit,
   MachineUsage_Serialize as MachineUsage,
+  Severity,
   Usage_Serialize as Usage,
 } from './bindings'
 import { UsageState, type UsageCalls } from './usage.svelte'
@@ -10,9 +11,15 @@ export const NOW = Date.parse('2026-12-13T12:00:00.000Z')
 
 export const READ_AT = '2026-12-13T12:00:00.000Z'
 
-export const limit = (label: string, percent: number, resets_at: string | null = null): Limit => ({
+export const limit = (
+  label: string,
+  percent: number,
+  resets_at: string | null = null,
+  severity: Severity = 'normal',
+): Limit => ({
   label,
   percent,
+  severity,
   resets_at,
 })
 
@@ -39,7 +46,7 @@ export const WORK = account({
   plan: 'max',
   limits: [
     limit('session (5h)', 34, '2026-12-13T14:14:00.000Z'),
-    limit('week', 81, '2026-12-16T16:00:00.000Z'),
+    limit('week', 81, '2026-12-16T16:00:00.000Z', 'warning'),
     limit('week · Opus', 12, '2026-12-16T16:00:00.000Z'),
   ],
 })

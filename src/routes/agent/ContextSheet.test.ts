@@ -46,6 +46,14 @@ describe('the context sheet', () => {
     expect(body).toMatch(/<button class="button plain svelte-[\w-]+" type="button">( )?Ask again/)
   })
 
+  it.each([
+    [75, 'waiting'],
+    [90, 'failed'],
+  ])('tints its meter at %i %% as the chip', (percent, tone) => {
+    const body = sheet({ use: contextUse({ breakdown: null, percent, age: null }) })
+    expect(body).toMatch(new RegExp(`<span class="fill svelte-[\\w-]+ ${tone}" style="width: ${percent}%;">`))
+  })
+
   it('breaks the context down into its parts, files and servers', () => {
     const body = sheet({ use: contextUse(), readAt: NOW - 20_000 })
     expect(texts(body, 'line')).toEqual(['Claude Code · Opus 5.5', '251.9k of 1M tokens · 25%'])

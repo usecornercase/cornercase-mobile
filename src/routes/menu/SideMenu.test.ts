@@ -54,7 +54,7 @@ describe('SideMenu', () => {
     const body = side('rail', true, await readOf())
     expect(body).toMatch(/^<!--\[--><!--\[0?--><div class="column svelte-[\w-]+ folded">/)
     expect(body).toMatch(RAIL)
-    expect(body).toMatch(/<button class="ring svelte-[\w-]+ near"/)
+    expect(body).toMatch(/<button class="ring waiting svelte-[\w-]+"/)
     expect(body).toMatch(DRAWER)
     expect(body).toMatch(
       /<button class="fold svelte-[\w-]+" type="button" aria-label="Menu" aria-haspopup="dialog" aria-expanded="false"><svg[^>]*width="20"[^]*?<rect x="3" y="3" width="18" height="18" rx="2"><\/rect>/,

@@ -79,10 +79,12 @@ of 2026-11-26, mockup `Chat.png` in the `mockups` branch, `navigation/`). Code: 
   cornercase-terminal's `Severity::of` (`WARNING_FROM = 75`, `CRITICAL_FROM = 90`, `src/agents/usage/mod.rs`) and
   `percent_span` (`src/ui/workspaces.rs`: dim when normal, the severity's colour otherwise), upstream `main` at
   `735b716`, decided by the user on 2026-12-13; it replaces #104's orange from 80 %. The two numbers live in
-  `contextUse.ts` (`severity`), not in Usage's `NEAR`: usage has its own task (#161) and reads each window's
-  `severity` from the answer, which `status` does not give for context. The sheet's `Meter` is still Usage's (orange
-  from 80 %, no red) and follows #161: whichever of #160 and #161 merges second gives the sheet's bar context's
-  `severity`, so until then a context of 75 to 79 % has a tinted chip and line and an untinted bar. A pane
+  `contextUse.ts` (`severity`), the WebView's only percentage-to-severity rule: usage (#161) reads each window's
+  `severity` from the answer, which `status` does not give for context, and the core works out a missing one with
+  the same 75 and 90 (`Severity::of` in `cli/usage.rs`, [Usage](usage.md) › How it shows). Both take the bindings'
+  `Severity` type. The sheet's `Meter` takes context's severity too (`meterTone`, merged with #161): `--accent` below
+  75 %, as before, then `--waiting` and `--failed`, so the bar, the chip and the line agree. #104's `NEAR` (80 %)
+  and `near` were removed from `usage.ts` with it. A pane
   just compacted (no percentage, `compacted`) shows `Context compacted`; a pane with neither shows no chip, and no
   row when there is no pull request either.
 - **The sheet has no mockup**: it follows upstream's Context dialog and the app's sheets (`CloseConfirm`'s title and

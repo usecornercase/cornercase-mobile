@@ -6,12 +6,25 @@ use crate::cli::start::words;
 pub(crate) mod fixtures;
 mod merge;
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
-#[serde(default)]
+#[serde(rename_all = "lowercase")]
+pub enum Severity {
+    #[default]
+    Normal,
+    Warning,
+    Critical,
+}
+
+const WARNING_FROM: u16 = 75;
+const CRITICAL_FROM: u16 = 90;
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Limit {
     pub label: String,
     pub percent: u16,
+    pub severity: Severity,
     pub resets_at: Option<String>,
 }
 
@@ -66,7 +79,7 @@ struct Row {
     loading: bool,
     read_at: Option<String>,
     plan: Option<String>,
-    limits: Vec<Limit>,
+    limits: Vec<Window>,
     extra: Option<String>,
     notice: Option<String>,
     error: Option<String>,
@@ -74,6 +87,15 @@ struct Row {
     label: Option<String>,
     active: bool,
     identity: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct Window {
+    label: String,
+    percent: u16,
+    severity: Option<String>,
+    resets_at: Option<String>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -105,6 +127,34 @@ impl Answer {
     }
 }
 
+impl Severity {
+    fn of(percent: u16) -> Self {
+        if percent >= CRITICAL_FROM {
+            Self::Critical
+        } else if percent >= WARNING_FROM {
+            Self::Warning
+        } else {
+            Self::Normal
+        }
+    }
+
+    fn read(named: Option<&str>, percent: u16) -> Self {
+        match named {
+            Some("normal") => Self::Normal,
+            Some("warning") => Self::Warning,
+            Some("critical") => Self::Critical,
+            _ => Self::of(percent),
+        }
+    }
+}
+
+impl From<Window> for Limit {
+    fn from(window: Window) -> Self {
+        let severity = Severity::read(window.severity.as_deref(), window.percent);
+        Self { label: window.label, percent: window.percent, severity, resets_at: window.resets_at }
+    }
+}
+
 impl From<Row> for AccountUsage {
     fn from(row: Row) -> Self {
         let account = row.account.unwrap_or_default();
@@ -116,7 +166,7 @@ impl From<Row> for AccountUsage {
             label,
             active: row.active,
             plan: row.plan,
-            limits: row.limits,
+            limits: row.limits.into_iter().map(Limit::from).collect(),
             loading: row.loading,
             read_at: row.read_at,
             extra: row.extra,

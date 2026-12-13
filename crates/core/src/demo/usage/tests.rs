@@ -2,7 +2,7 @@ use std::time::SystemTime;
 
 use rstest::rstest;
 
-use crate::cli::usage::{self, AccountUsage, Answer};
+use crate::cli::usage::{self, AccountUsage, Answer, Severity};
 use crate::demo::DemoTransport;
 use crate::demo::clock::iso;
 use crate::transport;
@@ -58,6 +58,15 @@ async fn tells_the_signed_out_account_apart() {
     assert_eq!(percents, [vec![34, 81, 12], vec![8, 19], vec![], vec![22, 9]]);
     assert_eq!(read[2].notice.as_deref(), Some("not signed in"));
     assert_eq!(read[0].plan.as_deref(), Some("max"));
+}
+
+#[tokio::test]
+async fn works_out_the_severity_it_does_not_print() {
+    let read = accounts(false, false).await;
+    let severities: Vec<Vec<Severity>> =
+        read.iter().map(|account| account.limits.iter().map(|limit| limit.severity).collect()).collect();
+    let (normal, warning) = (Severity::Normal, Severity::Warning);
+    assert_eq!(severities, [vec![normal, warning, normal], vec![normal, normal], vec![], vec![normal, normal]]);
 }
 
 fn seconds_of(stamp: &str) -> i64 {

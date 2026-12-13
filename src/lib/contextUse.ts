@@ -3,10 +3,10 @@ import type {
   ContextBreakdown_Serialize as ContextBreakdown,
   ContextServer_Serialize as ContextServer,
   ContextUse_Serialize as ContextUse,
+  Severity,
 } from './bindings'
 import { ago } from './pullRequest'
-
-export type Severity = 'normal' | 'warning' | 'critical'
+import { severityTone } from './usage'
 
 export type ContextChip = { value: string; severity: Severity; spoken: string }
 
@@ -28,6 +28,11 @@ const QUIET_BY_KIND = new Map([
 export const severity = (percent: number): Severity => {
   if (percent >= CRITICAL_FROM) return 'critical'
   return percent >= WARNING_FROM ? 'warning' : 'normal'
+}
+
+export const meterTone = (percent: number) => {
+  const level = severity(percent)
+  return level === 'normal' ? 'accent' : severityTone(level)
 }
 
 export const contextChip = (row: Pick<AgentRow, 'context' | 'compacted'>): ContextChip | null => {
