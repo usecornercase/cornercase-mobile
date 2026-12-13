@@ -2,6 +2,28 @@
 
 Every release adds a section here for its new version. The section becomes the notes of its GitHub Release, so write it for users.
 
+## 0.2.0
+
+A new way around the app, and new screens for what your agents did, what is scheduled and what they cost. It needs cornercase 0.14.13 or later on your computer.
+
+- **A side menu.** Open it from the board to switch machines and to reach Agents, Bots, Recap, Scheduled, TODO and Usage. On an iPad, a tablet or a foldable it stays open as a sidebar, and folds to a rail with the counts and the usage ring.
+- **First run.** Pair by scanning cornercase's code right away. If a machine does not answer, the app says why. An empty board shows how to start.
+- **Usage.** Each account's plan limits, for the machine you have open or for every machine. The colours match cornercase: green, orange from 75 % and red from 90 %. The menu shows the closest limit, and Start shows it under the account you pick.
+- **Context.** The chat shows how full the agent's context is. Tap it to see what fills it. From 75 %, a line by the composer keeps it in sight while you scroll.
+- **Pull requests.** A chip in the chat shows the workspace's pull request and its checks, and the board marks finished agents with it. The Workspace button keeps the pull request's state while you scroll and opens its tab, with the checks and the pull request's details.
+- **Workspace.** Changes and Files are now two tabs of one Workspace screen.
+- **Recap.** What your agents did, for now, yesterday and this week.
+- **Scheduled work.** Cornercase's queue and its routines. Start can schedule an agent for later.
+- **TODO.** A list where you can jot ideas for later.
+- **Bots.** A section of their own, with their chat.
+- **Board.** Swipe a row to send `Esc` or to close the agent.
+- **Chat.**
+  - Paste an image into the composer.
+  - When you come back to the app, the chat stays where you were and shows `+n new`.
+- **Terminal.** An `Enter` key in the row of keys.
+- **iPad.** The floating shortcut bar counts as a keyboard, so Start's top bar hides while you type.
+- **Android.** The status bar's icons are light on the dark app, even when the system is in light mode.
+
 ## 0.1.1
 
 The connection to your computer is now encrypted, and the app reads more from cornercase itself. It needs cornercase 0.14.13 or later on your computer.

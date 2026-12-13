@@ -1,12 +1,15 @@
-The connection to your computer is now encrypted, and the app reads more from cornercase itself. It needs cornercase 0.14.13 or later on your computer.
+A new way around the app, and new screens for what your agents did, what is scheduled and what they cost. It needs cornercase 0.14.13 or later on your computer.
 
-- Pair your machines again: the app now uses TLS and checks your computer by the fingerprint in its QR code. In cornercase, open Settings > Remote > Phone app and scan the new code.
-- iPad: in a wide window the board stays on the left and the agent you open shows on the right, with Split View, Stage Manager and rotation.
-- The whole conversation, from the agent's own record, with new answers as soon as they are written. After you send, the chat lands at the start of the answer.
-- An agent's questions and options come whole from its own record.
-- Watching an agent's terminal no longer resizes it on your computer, and opening a finished agent marks it seen rather than reviewed.
-- Images go with your message, and removing one takes it back out of the agent's input.
-- Closing an agent keeps it saved, and Reopen brings it back.
-- Starting on an issue: search, more pages, every project at once, and your own words added to the prompt.
-- The start form offers each agent's models.
-- If cornercase restarts while you have an agent open, the app no longer sends your message or keys to another agent.
+- A side menu to switch machines and reach Agents, Bots, Recap, Scheduled, TODO and Usage. On iPad it stays open as a sidebar and folds to a rail.
+- First run: pair by scanning right away, and the app says why a machine does not answer.
+- Usage: each account's plan limits, in green, orange from 75 % and red from 90 %, as in cornercase.
+- Context: how full the agent's context is, and what fills it. From 75 %, a line by the composer keeps it in sight.
+- Pull requests: the workspace's pull request and its checks, in the chat, on the board and in their own tab.
+- Workspace: Changes and Files as tabs of one screen.
+- Recap: what your agents did, for now, yesterday and this week.
+- Scheduled work: the queue and its routines, and Start can schedule an agent for later.
+- TODO: a list to jot ideas.
+- Bots: a section of their own, with their chat.
+- Swipe a board row to send Esc or close the agent.
+- Paste an image into the chat, and come back to where you were with +n new.
+- An Enter key in the terminal's row of keys.
