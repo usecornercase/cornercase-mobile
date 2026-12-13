@@ -14,14 +14,23 @@ See the agent's terminal as it runs, fitted to your phone's width, and type into
 START NEW WORK
 Start an agent with a prompt, in a workspace that is already open or in a new worktree, with the agent, account and model you pick. Or start an agent or a flow on an issue from any tracker cornercase is connected to.
 
-CHECK THE CHANGES AND THE FILES
-See which files a workspace changed, read each diff and mark it viewed, as cornercase's changes panel does. Browse the workspace's files, read a file or a picture, and search them by name.
+FIND YOUR WAY
+A side menu switches machines and opens Agents, Bots, Recap, Scheduled, TODO and Usage, with a count beside each. On a tablet it stays open as a sidebar, and folds to a rail.
+
+THE WORKSPACE AND ITS PULL REQUEST
+See which files a workspace changed, read each diff and mark it viewed, as cornercase's changes panel does. Browse the workspace's files, read a file or a picture, and search them by name. Follow the workspace's pull request and its checks, and open it on GitHub.
+
+CONTEXT AND USAGE
+See how full an agent's context is and what fills it. See each account's plan limits, for one machine or for all of them, in green, orange from 75 % and red from 90 %, as in cornercase.
+
+RECAP, SCHEDULED WORK, TODO AND BOTS
+Read what your agents did now, yesterday and this week. Follow cornercase's queue and its routines, and schedule an agent for later. Keep a list of ideas to start on. Talk to your bots, each with its own chat.
 
 CLOSE AN AGENT
-Swipe a row left, or tap Close agent on its screen. The app shows what will close and asks before closing it.
+Swipe a row to send Esc or close the agent, or tap Close agent on its screen. The app shows what will close and asks before closing it.
 
 PAIR WITH YOUR COMPUTER
-In cornercase on your computer, open Settings > Remote > Phone app, then scan its QR code from the app's Machines screen, or paste the code. Add one machine per computer, give it a name and switch between them; the app opens the last one you used.
+In cornercase on your computer, open Settings > Remote > Phone app, then scan its QR code from the app's first screen or its Machines screen, or paste the code. Add one machine per computer, give it a name and switch between them; the app opens the last one you used.
 
 TRY IT WITHOUT A MACHINE
 Tap Try a demo on the first screen to open a demo machine simulated on the phone, marked DEMO, with sample agents to read, message, answer, start and close. It uses no network and saves nothing. Tap Leave demo on the connection bar to go back.
