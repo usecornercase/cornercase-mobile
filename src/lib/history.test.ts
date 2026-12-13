@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { page, said } from './chatFakes'
-import { applied, arrived, type Conversation, EMPTY, followFrom, LAST, said as byYou, withEarlier } from './history'
+import { applied, arrived, continued, type Conversation, EMPTY, followFrom, LAST, said as byYou, withEarlier } from './history'
 
 const shown = (ids: number[], conversation: string | null = 'c1', moreBefore = true): Conversation => ({
   conversation,
@@ -97,6 +97,29 @@ describe('the messages that arrived', () => {
 
   it('are all of them when nothing was shown', () => {
     expect(ids({ ...EMPTY, messages: arrived(EMPTY, shown([1, 2])) })).toEqual([1, 2])
+  })
+})
+
+describe('a thread that goes on', () => {
+  it('holds the last message shown', () => {
+    expect(continued(shown([41, 42]), shown([41, 42, 43]))).toBe(true)
+  })
+
+  it('holds it grown', () => {
+    const grown = { ...shown([41]), messages: [said(41, 'assistant', 'reply 41, longer'), said(42, 'assistant', 'b')] }
+    expect(continued(shown([41]), grown)).toBe(true)
+  })
+
+  it('is no thread when nothing was shown', () => {
+    expect(continued(EMPTY, shown([1, 2]))).toBe(false)
+  })
+
+  it('is not another conversation', () => {
+    expect(continued(shown([41, 42]), shown([41, 42, 43], 'c2'))).toBe(false)
+  })
+
+  it('is not a page that replaced the thread', () => {
+    expect(continued(shown([41, 42]), shown([60, 61]))).toBe(false)
   })
 })
 

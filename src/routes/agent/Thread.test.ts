@@ -344,10 +344,10 @@ describe('Thread', () => {
   it("lands once drawn by the change: the end on opening and after a send, the place kept for earlier messages or a change of the earlier line, a new answer's start at the end, else the end, or nowhere away from it", () => {
     const source = flat(threadSource)
     expect(source).toContain(
-      '$effect.pre(() => { void chat.reading const outgoing = chat.shownSend const answer = lastAnswer(bubbles) const ends = endsOf(chat.conversation.messages) const line = chat.earlier.kind const earlier = movedAbove(shownEnds, ends, shownLine, line) const was = drawn drawn = bubbles.length > 0 const sent = sentAnew(shownSend, outgoing) const fresh = answeredAnew(shownAnswer, answer) shownSend = outgoing shownAnswer = answer shownEnds = ends shownLine = line if (drawn) { const kept = earlier ? fromEnd(scroller()) : 0 const landing = landingAfter({ opened: !was, sent, earlier, pinned: untrack(ending), fresh }) void tick().then(() => landed(landing, answer, kept)) } })',
+      '$effect.pre(() => { void chat.reading const outgoing = chat.shownSend const answer = lastAnswer(bubbles) const ends = endsOf(chat.conversation.messages) const line = chat.earlier.kind const earlier = movedAbove(shownEnds, ends, shownLine, line) const was = drawn drawn = bubbles.length > 0 const sent = sentAnew(shownSend, outgoing) const fresh = answeredAnew(shownAnswer, answer) shownSend = outgoing shownAnswer = answer shownEnds = ends shownLine = line if (drawn) { const kept = earlier ? fromEnd(scroller()) : 0 const held = untrack(() => chat.unseen !== null) const landing = landingAfter({ opened: !was, sent, earlier, pinned: untrack(ending), fresh, held }) void tick().then(() => landed(landing, answer, kept)) } })',
     )
     expect(source).toContain(
-      "const landed = (landing: Landing, answer: Message | null, kept: number) => { if (landing === 'end') { toEnd() } else if (landing === 'start' && answer !== null) { toStart(answer) } else if (landing === 'keep') { keepFromEnd(scroller(), kept) } look() }",
+      "const landed = (landing: Landing, answer: Message | null, kept: number) => { if (landing === 'end') { toEnd() } else if (landing === 'start' && answer !== null) { toStart(answer.id) } else if (landing === 'keep') { keepFromEnd(scroller(), kept) } else if (landing === 'stay') { pinned = ending() } moved() }",
     )
     expect(source).toContain('const toEnd = () => { const scrolling = scroller() scrolling.scrollTo({ top: scrolling.scrollHeight }) }')
     expect(source).toContain(
@@ -358,9 +358,9 @@ describe('Thread', () => {
   it('reads earlier messages near the top, as the box scrolls, as the page scrolls, and after each landing', () => {
     const source = flat(threadSource)
     expect(source).toContain('const look = () => { if (nearTop(scroller().scrollTop)) { void chat.readEarlier() } }')
-    expect(source).toContain('const scrolled = () => { pinned = ending() left = fromEnd(scroller()) look() }')
+    expect(source).toContain('const scrolled = () => { pinned = ending() left = fromEnd(scroller()) moved() }')
     expect(source).toContain(
-      "$effect(() => { const paged = () => { if (!boxed) look() } addEventListener('scroll', paged, { passive: true }) return () => removeEventListener('scroll', paged) })",
+      "$effect(() => { const paged = () => { if (!boxed) moved() } addEventListener('scroll', paged, { passive: true }) return () => removeEventListener('scroll', paged) })",
     )
   })
 
@@ -370,9 +370,26 @@ describe('Thread', () => {
       'const seenTop = () => { const view = boxed && box !== undefined ? box.getBoundingClientRect() : { top: 0, bottom: innerHeight } return under(view, bar?.getBoundingClientRect() ?? null).top }',
     )
     expect(source).toContain(
-      'const toStart = (answer: Message) => { const message = messages[answer.id] if (message === undefined || message === null) { toEnd() return } const scrolling = scroller() const { scrollTop, scrollHeight, clientHeight } = scrolling const start = scrollTop + message.getBoundingClientRect().top - drop - seenTop() scrolling.scrollTo({ top: startTop(scrollTop, scrollHeight - clientHeight, start) }) }',
+      'const toStart = (id: number) => { const message = messages[id] if (message === undefined || message === null) { toEnd() return } const scrolling = scroller() const { scrollTop, scrollHeight, clientHeight } = scrolling const start = scrollTop + message.getBoundingClientRect().top - drop - seenTop() scrolling.scrollTo({ top: startTop(scrollTop, scrollHeight - clientHeight, start) }) }',
     )
     expect(source).toContain('<article class="message" bind:this={messages[bubble.message.id]}>')
+  })
+
+  it('holds its place while new messages are marked, and lets the mark go once the first is in sight above the composer', () => {
+    const source = flat(threadSource)
+    expect(source).toContain('foot = null,')
+    expect(source).toContain('foot?: HTMLElement | null')
+    expect(source).toContain('const seenBottom = () => foot?.getBoundingClientRect().top ?? innerHeight')
+    expect(source).toContain(
+      'const notice = () => { const unseen = chat.unseen if (unseen !== null && reached(messages[unseen.first]?.getBoundingClientRect().top ?? null, seenBottom())) { chat.sawNew() } }',
+    )
+    expect(source).toContain('const moved = () => { look() notice() }')
+  })
+
+  it('jumps to the first new message and lets the mark go', () => {
+    expect(flat(threadSource)).toContain(
+      'export const toNew = () => { const unseen = chat.unseen if (unseen !== null) { toStart(unseen.first) chat.sawNew() } }',
+    )
   })
 
   it('starts with nothing drawn, so the first conversation, send and answer it sees are told apart', () => {

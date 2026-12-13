@@ -3,9 +3,11 @@
   import type { Chat } from '../../lib/chat.svelte'
   import { onImagePaste } from '../../lib/imagePaste'
   import { sendOnKey } from '../../lib/keys'
+  import Button from '../../lib/ui/Button.svelte'
   import Icon from '../../lib/ui/Icon.svelte'
   import Spinner from '../../lib/ui/Spinner.svelte'
   import TextArea from '../../lib/ui/TextArea.svelte'
+  import { newName } from '../../lib/unseen'
   import KeyRow from './KeyRow.svelte'
   import Question from './Question.svelte'
   import Thumbnails from './Thumbnails.svelte'
@@ -16,16 +18,20 @@
     below = 0,
     seen = null,
     drop = 0,
+    foot = $bindable(null),
     onfailed,
     ontoast,
+    onnews,
   }: {
     chat: Chat
     agent: string
     below?: number
     seen?: number | null
     drop?: number
+    foot?: HTMLElement | null
     onfailed: (reason: string) => void
     ontoast: (toast: Toast) => void
+    onnews: () => void
   } = $props()
 
   const attaching = $derived(chat.attachments.attaching)
@@ -81,7 +87,13 @@
   style:--below="{below}px"
   style:--seen={seen === null ? undefined : `${seen}px`}
   style:transform={drop > 0 ? `translateY(${drop}px)` : undefined}
+  bind:this={foot}
 >
+  {#if chat.unseen !== null}
+    <div class="news">
+      <Button tone="plain" label={newName(chat.unseen.count)} onclick={onnews}><Icon name="arrow-down" size={16} />+{chat.unseen.count} new</Button>
+    </div>
+  {/if}
   {#if chat.question !== null}
     <Question
       question={chat.question}
@@ -188,6 +200,12 @@
 
   .leaving :global(textarea) {
     caret-color: transparent;
+  }
+
+  .news {
+    display: flex;
+    flex: none;
+    justify-content: center;
   }
 
   .note {

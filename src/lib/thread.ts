@@ -73,11 +73,21 @@ export const readingNote = (reading: Reading, empty: boolean) => {
 export const atEnd = (scrollY: number, viewport: number, height: number, margin = AT_END_MARGIN) =>
   scrollY + viewport >= height - margin
 
+export const reached = (top: number | null, bottom: number, margin = AT_END_MARGIN) =>
+  top === null || top <= bottom - margin
+
 export const nearTop = (scrollTop: number, margin = EARLIER_MARGIN) => scrollTop <= margin
 
 export type Landing = 'end' | 'start' | 'stay' | 'keep'
 
-export type Change = { opened: boolean; sent: boolean; earlier: boolean; pinned: boolean; fresh: boolean }
+export type Change = {
+  opened: boolean
+  sent: boolean
+  earlier: boolean
+  pinned: boolean
+  fresh: boolean
+  held: boolean
+}
 
 type Ends = { first?: number; last?: number }
 
@@ -100,14 +110,14 @@ export const lastAnswer = (bubbles: Bubble[]): Message | null => {
   return last?.kind === 'message' && !said(last.message) ? last.message : null
 }
 
-export const landingAfter = ({ opened, sent, earlier, pinned, fresh }: Change): Landing => {
+export const landingAfter = ({ opened, sent, earlier, pinned, fresh, held }: Change): Landing => {
   if (opened || sent) {
     return 'end'
   }
   if (earlier) {
     return 'keep'
   }
-  if (!pinned) {
+  if (held || !pinned) {
     return 'stay'
   }
   return fresh ? 'start' : 'end'
