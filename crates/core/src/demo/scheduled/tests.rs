@@ -326,6 +326,16 @@ mod adding {
         near(entry.at, now() + 2 * HOUR);
     }
 
+    #[rstest::rstest]
+    #[case::days("in 3d", 3 * DAY)]
+    #[case::weeks("in 2w", 14 * DAY)]
+    #[tokio::test(start_paused = true)]
+    async fn counts_days_and_weeks(#[case] at: &str, #[case] after: i64) {
+        let (store, _) = entered().await;
+        let entry = added(&store, &[&format!("--at={at}"), "--project", "1", "--prompt=go"]).await;
+        near(entry.at, now() + after);
+    }
+
     #[tokio::test(start_paused = true)]
     async fn prints_a_new_feed_line() {
         let (store, _) = entered().await;
