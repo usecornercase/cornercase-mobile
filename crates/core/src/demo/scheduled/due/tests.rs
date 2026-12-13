@@ -79,23 +79,34 @@ mod a_run {
     use super::*;
 
     fn of(entry: &Planned, now: &Phone) -> i64 {
-        at(entry, &[routine(30, "day 03:00"), routine(35, "weekday 09:00"), entry.clone()], now)
+        let routines = [routine(30, "day 03:00"), routine(35, "weekday 09:00"), routine(36, "monday 09:00")];
+        at(entry, &[routines.as_slice(), std::slice::from_ref(entry)].concat(), now)
     }
 
     #[rstest]
-    #[case::today_after_its_hour(phone(0, 15, 0), local(0, 3, 0))]
-    #[case::yesterday_before_it(phone(0, 2, 0), local(-1, 3, 0))]
-    #[case::today_at_its_hour(phone(0, 3, 0), local(0, 3, 0))]
-    fn failed_at_the_last_time_of_its_clock(#[case] now: Phone, #[case] expected: i64) {
-        assert_eq!(of(&run(31, 30, "failed"), &now), expected);
-        assert_eq!(of(&run(31, 30, "missed"), &now), expected);
+    #[case::daily_today_after_its_hour(30, phone(0, 15, 0), local(0, 3, 0))]
+    #[case::daily_yesterday_before_it(30, phone(0, 2, 0), local(-1, 3, 0))]
+    #[case::daily_today_at_its_hour(30, phone(0, 3, 0), local(0, 3, 0))]
+    #[case::weekdays_friday_from_saturday(35, phone(-1, 12, 0), local(-2, 9, 0))]
+    #[case::weekdays_friday_from_monday_morning(35, phone(1, 8, 0), local(-2, 9, 0))]
+    #[case::weekdays_monday_from_tuesday_morning(35, phone(2, 8, 0), local(1, 9, 0))]
+    #[case::weekdays_today_after_its_hour(35, phone(3, 12, 0), local(3, 9, 0))]
+    #[case::monday_from_wednesday(36, phone(3, 12, 0), local(1, 9, 0))]
+    #[case::monday_a_week_ago_from_its_morning(36, phone(1, 8, 0), local(-6, 9, 0))]
+    #[case::monday_at_its_hour(36, phone(1, 9, 0), local(1, 9, 0))]
+    fn failed_at_the_last_time_its_routine_ran(#[case] routine: u64, #[case] now: Phone, #[case] expected: i64) {
+        assert_eq!(of(&run(31, routine, "failed"), &now), expected);
+        assert_eq!(of(&run(31, routine, "missed"), &now), expected);
     }
 
     #[rstest]
-    #[case::at_its_hour(phone(0, 15, 0), local(0, 9, 0))]
-    #[case::now_before_it(phone(0, 8, 0), local(0, 8, 0))]
-    fn started_today(#[case] now: Phone, #[case] expected: i64) {
-        assert_eq!(of(&run(37, 35, "removed"), &now), expected);
+    #[case::daily_at_its_hour(30, phone(0, 15, 0), local(0, 3, 0))]
+    #[case::weekdays_at_its_hour(35, phone(1, 15, 0), local(1, 9, 0))]
+    #[case::weekdays_now_before_it(35, phone(1, 8, 0), local(1, 8, 0))]
+    #[case::weekdays_on_a_saturday(35, phone(-1, 12, 0), local(-1, 9, 0))]
+    #[case::monday_on_a_wednesday(36, phone(3, 12, 0), local(3, 9, 0))]
+    fn started_today_at_its_clock_whatever_the_day(#[case] routine: u64, #[case] now: Phone, #[case] expected: i64) {
+        assert_eq!(of(&run(37, routine, "removed"), &now), expected);
     }
 
     #[test]

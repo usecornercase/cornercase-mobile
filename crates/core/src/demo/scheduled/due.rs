@@ -63,7 +63,8 @@ impl Repeat {
     fn next(self, phone: &Phone) -> i64 {
         let local = phone.now + phone.offset;
         let today = local.div_euclid(DAY);
-        let day = (today..=today + 7)
+        let day = (0..=7)
+            .map(|ahead| today + ahead)
             .find(|day| self.takes(*day) && day * DAY + self.clock > local)
             .expect("a week holds a day of every repeat");
         day * DAY + self.clock - phone.offset
@@ -71,9 +72,12 @@ impl Repeat {
 
     fn last(self, phone: &Phone) -> i64 {
         let local = phone.now + phone.offset;
-        let today = local.div_euclid(DAY) * DAY + self.clock;
-        let last = if today <= local { today } else { today - DAY };
-        last - phone.offset
+        let today = local.div_euclid(DAY);
+        let day = (0..=7)
+            .map(|back| today - back)
+            .find(|day| self.takes(*day) && day * DAY + self.clock <= local)
+            .expect("a week holds a day of every repeat");
+        day * DAY + self.clock - phone.offset
     }
 
     fn today(self, phone: &Phone) -> i64 {
