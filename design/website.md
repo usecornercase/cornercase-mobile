@@ -98,7 +98,7 @@ the new look.
 
 ## The landing
 
-- **Hero, six chapters, What it needs, Get the app, footer.** The copy restates `store/app-store/en-US/description.txt`,
+- **Hero, six chapters, What it needs, Get the app, footer.** Since 0.2.0 the chapters follow the store's six screenshots: the board, the chat, the side menu, the pull request, Recap and Usage. The terminal, the changes, Start and the files went with their shots, and the menu's and the pull request's copy name them. The copy restates `store/app-store/en-US/description.txt`,
   `store/app-store/review/notes.txt` and `SUPPORT.md`, and adds no claim: cornercase 0.14.13 or later on the computer
   (Linux or macOS, the version of `contract.rs`'s `SINCE`, which a test reads), the same network or Tailscale, no
   account and no sign-in, a link to `https://usecornercase.dev` to install cornercase, pairing from Settings › Remote
