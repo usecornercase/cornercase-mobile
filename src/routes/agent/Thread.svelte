@@ -115,11 +115,18 @@
 
   const typing = () => document.activeElement instanceof HTMLTextAreaElement
 
+  const lead = (message: HTMLElement | null | undefined) => {
+    if (message === null || message === undefined || typing()) return
+    message.tabIndex = -1
+    message.addEventListener('blur', () => message.removeAttribute('tabindex'), { once: true })
+    message.focus({ preventScroll: true })
+  }
+
   export const toNew = () => {
     const unseen = chat.unseen
     if (unseen !== null) {
       toStart(unseen.first)
-      if (!typing()) messages[unseen.first]?.focus({ preventScroll: true })
+      lead(messages[unseen.first])
       chat.sawNew()
     }
   }
@@ -198,7 +205,7 @@
         <Sent text={bubble.message.text} chips={[]} state={null} reason={null} chat={null} />
       {:else}
         {@const written = elapsed(bubble.message.written, now)}
-        <article class="message" tabindex="-1" bind:this={messages[bubble.message.id]}>
+        <article class="message" bind:this={messages[bubble.message.id]}>
           {#if written !== ''}
             <p class="written">{written}</p>
           {/if}

@@ -381,7 +381,7 @@ describe('Thread', () => {
     expect(source).toContain(
       'const toStart = (id: number) => { const message = messages[id] if (message === undefined || message === null) { toEnd() return } const scrolling = scroller() const { scrollTop, scrollHeight, clientHeight } = scrolling const start = scrollTop + message.getBoundingClientRect().top - drop - seenTop() scrolling.scrollTo({ top: startTop(scrollTop, scrollHeight - clientHeight, start) }) }',
     )
-    expect(source).toContain('<article class="message" tabindex="-1" bind:this={messages[bubble.message.id]}>')
+    expect(source).toContain('<article class="message" bind:this={messages[bubble.message.id]}>')
   })
 
   it('holds its place while new messages are marked, and lets the mark go once the first is in sight above the composer', () => {
@@ -397,8 +397,12 @@ describe('Thread', () => {
 
   it('jumps to the first new message and lets the mark go', () => {
     expect(flat(threadSource)).toContain(
-      'export const toNew = () => { const unseen = chat.unseen if (unseen !== null) { toStart(unseen.first) if (!typing()) messages[unseen.first]?.focus({ preventScroll: true }) chat.sawNew() } }',
+      'export const toNew = () => { const unseen = chat.unseen if (unseen !== null) { toStart(unseen.first) lead(messages[unseen.first]) chat.sawNew() } }',
     )
+    expect(flat(threadSource)).toContain(
+      "const lead = (message: HTMLElement | null | undefined) => { if (message === null || message === undefined || typing()) return message.tabIndex = -1 message.addEventListener('blur', () => message.removeAttribute('tabindex'), { once: true }) message.focus({ preventScroll: true }) }",
+    )
+    expect(flat(threadSource)).not.toContain('tabindex="-1"')
     expect(flat(threadSource)).toContain('const typing = () => document.activeElement instanceof HTMLTextAreaElement')
     expect(flat(threadSource)).toContain('.message:focus { outline: none; }')
   })
