@@ -14,4 +14,8 @@ export const unseenAfter = (unseen: Unseen | null, came: Message[], absent: bool
   return absent ? { first: written[0].id, count: written.length } : null
 }
 
-export const newName = (count: number) => `${count} new ${count === 1 ? 'message' : 'messages'}, go to the first`
+const newCount = (count: number) => `${count} new ${count === 1 ? 'message' : 'messages'}`
+
+export const newName = (count: number) => `${newCount(count)}, go to the first`
+
+export const unseenNews = (unseen: Unseen | null) => (unseen === null ? '' : newCount(unseen.count))

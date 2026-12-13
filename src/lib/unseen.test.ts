@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { said } from './chatFakes'
-import { newName, unseenAfter } from './unseen'
+import { newName, unseenAfter, unseenNews } from './unseen'
 
 const theirs = (id: number) => said(id, 'assistant', `reply ${id}`)
 
@@ -35,6 +35,19 @@ describe('unseenAfter', () => {
   it('returns the mark as it is when nothing came', () => {
     const waiting = { first: 43, count: 2 }
     expect(unseenAfter(waiting, [], true)).toBe(waiting)
+  })
+})
+
+describe('unseenNews', () => {
+  it('says nothing when none waits', () => {
+    expect(unseenNews(null)).toBe('')
+  })
+
+  it('says how many, one or several', () => {
+    expect([unseenNews({ first: 43, count: 1 }), unseenNews({ first: 43, count: 3 })]).toEqual([
+      '1 new message',
+      '3 new messages',
+    ])
   })
 })
 

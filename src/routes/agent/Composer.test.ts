@@ -259,7 +259,7 @@ describe('Composer, the new messages after the background', () => {
 
   it('hands the tap over, its element to the thread, and centres its row', () => {
     const source = flat(composerSource)
-    expect(source).toContain('onclick={onnews}')
+    expect(source).toContain('onmousedown={(event) => event.preventDefault()} onclick={onnews}')
     expect(source).toContain('bind:this={foot}')
     expect(source).toContain('foot = $bindable(null),')
     expect(source).toContain('.news { display: flex; flex: none; justify-content: center; }')

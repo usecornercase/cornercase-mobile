@@ -189,12 +189,12 @@ describe('AgentLine', () => {
     expect(body).toMatch(/<div class="line {2}svelte-[\w-]+ spoken">/)
     expect(body).not.toContain('<svg')
     expect(body).not.toContain('class="phrase"')
-    expect(region(body)).toBe('<span class="spoken"></span> <!--[-1--><!--]-->')
+    expect(region(body)).toBe('<span class="spoken"></span> <span class="spoken"></span> <!--[-1--><!--]-->')
   })
 
   it('keeps the region while the agent is not seen yet', () => {
     const chat = new Chat(1, ROW.pane, unread, unsent, unpressed, unmarked, unattached, still, timers, unasked)
-    expect(region(line(chat))).toBe('<span class="spoken"></span> <!--[-1--><!--]-->')
+    expect(region(line(chat))).toBe('<span class="spoken"></span> <span class="spoken"></span> <!--[-1--><!--]-->')
   })
 
   it.each([
@@ -204,7 +204,16 @@ describe('AgentLine', () => {
   ])('says what happened to your message in the same region', (shown, news) => {
     const chat = lineChat('working')
     chat.outgoing = shown
-    expect(region(line(chat))).toContain(`<span class="spoken">${news}</span> <!--[0-->${phrase('claude is working…')}`)
+    expect(region(line(chat))).toContain(`<span class="spoken">${news}</span> <span class="spoken"></span> <!--[0-->${phrase('claude is working…')}`)
+  })
+
+  it.each([
+    [{ first: 43, count: 3 }, '3 new messages'],
+    [{ first: 43, count: 1 }, '1 new message'],
+  ])('says the new messages marked after the background in the same region', (unseen, news) => {
+    const chat = lineChat('working')
+    chat.unseen = unseen
+    expect(region(line(chat))).toContain(`<span class="spoken"></span> <span class="spoken">${news}</span> <!--[0-->${phrase('claude is working…')}`)
   })
 })
 
@@ -372,7 +381,7 @@ describe('Thread', () => {
     expect(source).toContain(
       'const toStart = (id: number) => { const message = messages[id] if (message === undefined || message === null) { toEnd() return } const scrolling = scroller() const { scrollTop, scrollHeight, clientHeight } = scrolling const start = scrollTop + message.getBoundingClientRect().top - drop - seenTop() scrolling.scrollTo({ top: startTop(scrollTop, scrollHeight - clientHeight, start) }) }',
     )
-    expect(source).toContain('<article class="message" bind:this={messages[bubble.message.id]}>')
+    expect(source).toContain('<article class="message" tabindex="-1" bind:this={messages[bubble.message.id]}>')
   })
 
   it('holds its place while new messages are marked, and lets the mark go once the first is in sight above the composer', () => {
@@ -388,8 +397,10 @@ describe('Thread', () => {
 
   it('jumps to the first new message and lets the mark go', () => {
     expect(flat(threadSource)).toContain(
-      'export const toNew = () => { const unseen = chat.unseen if (unseen !== null) { toStart(unseen.first) chat.sawNew() } }',
+      'export const toNew = () => { const unseen = chat.unseen if (unseen !== null) { toStart(unseen.first) if (!typing()) messages[unseen.first]?.focus({ preventScroll: true }) chat.sawNew() } }',
     )
+    expect(flat(threadSource)).toContain('const typing = () => document.activeElement instanceof HTMLTextAreaElement')
+    expect(flat(threadSource)).toContain('.message:focus { outline: none; }')
   })
 
   it('starts with nothing drawn, so the first conversation, send and answer it sees are told apart', () => {

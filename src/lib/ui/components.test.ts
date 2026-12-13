@@ -287,6 +287,11 @@ describe('Button', () => {
     expect(flat(buttonSource)).toContain(text)
   })
 
+  it('hands its mousedown to whoever needs it, so a tap can leave the focus where it is', () => {
+    expect(flat(buttonSource)).toContain('onmousedown?: (event: MouseEvent) => void')
+    expect(flat(buttonSource)).toContain('{onclick} {onmousedown} ontouchstart={() => {}}')
+  })
+
   it('is big enough to touch and shows a press only when it can be pressed', () => {
     expect(buttonSource).toContain('min-height: 44px;')
     expect(flat(buttonSource)).toContain('.primary:not(.resting):active { background: var(--brand-hover); }')

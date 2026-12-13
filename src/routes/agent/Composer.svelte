@@ -91,7 +91,14 @@
 >
   {#if chat.unseen !== null}
     <div class="news">
-      <Button tone="plain" label={newName(chat.unseen.count)} onclick={onnews}><Icon name="arrow-down" size={16} />+{chat.unseen.count} new</Button>
+      <Button
+        tone="plain"
+        label={newName(chat.unseen.count)}
+        onmousedown={(event) => event.preventDefault()}
+        onclick={onnews}
+      >
+        <Icon name="arrow-down" size={16} />+{chat.unseen.count} new
+      </Button>
     </div>
   {/if}
   {#if chat.question !== null}

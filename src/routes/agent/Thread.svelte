@@ -113,10 +113,13 @@
     moved()
   }
 
+  const typing = () => document.activeElement instanceof HTMLTextAreaElement
+
   export const toNew = () => {
     const unseen = chat.unseen
     if (unseen !== null) {
       toStart(unseen.first)
+      if (!typing()) messages[unseen.first]?.focus({ preventScroll: true })
       chat.sawNew()
     }
   }
@@ -195,7 +198,7 @@
         <Sent text={bubble.message.text} chips={[]} state={null} reason={null} chat={null} />
       {:else}
         {@const written = elapsed(bubble.message.written, now)}
-        <article class="message" bind:this={messages[bubble.message.id]}>
+        <article class="message" tabindex="-1" bind:this={messages[bubble.message.id]}>
           {#if written !== ''}
             <p class="written">{written}</p>
           {/if}
@@ -246,6 +249,10 @@
 
   .message {
     min-width: 0;
+  }
+
+  .message:focus {
+    outline: none;
   }
 
   .written {
