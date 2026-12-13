@@ -76,8 +76,9 @@ failed entry run again, a routine paused or resumed, a run's result read. Code: 
 - A `Screen` field for the entries: they come from their own event, as the agents do.
 - Guessing whether an entry came from an issue from its label, and a `queue show` per row for a one-line summary
   (upstream gaps).
-- Left out: adding, editing and removing entries, `first`, `clear-started`, the run's conversation, a bot's
-  routines.
+- Adding an entry comes from Start (#107, [Starting later](starting-work/later.md)), which lands here once it is
+  scheduled.
+- Left out: editing and removing entries, `first`, `clear-started`, the run's conversation, a bot's routines.
 
 ## Not checked live
 

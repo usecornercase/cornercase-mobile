@@ -16,6 +16,18 @@ What the app cannot do because cornercase lacks it. No workarounds: each gap nam
 - **A queued entry keeps only its time, not what it waits for**: `--at "claude reset"` is resolved to an absolute second when the entry is added, so the Scheduled screen shows such an entry's time like any timed one and cannot say `When Claude resets` as the mockup draws (see Scheduled work). Proposal: a `when` text on listed entries, as the user wrote it.
 - **A queued entry does not say whether it came from an issue**: a listed entry carries `label`, `prompt` and `flow`, so only the `flow` chip is drawn and the mockup's `issue` and `prompt` chips are not; the app does not guess from the label (see Scheduled work). Proposal: an `issue` key (the tracker's key) on listed entries.
 - **No short summary of a run in the list**: `queue list` and the app feed carry only `result_at`, on purpose, so a started row shows its time and state and the result's text only after `Open` (`queue show --json`), not the mockup's `labelled 4 issues`; one `queue show` per row was rejected (see Scheduled work). Proposal: a one-line `summary` beside `result_at`.
+- **`queue add` takes no `--model`** (cornercase 0.14.31, upstream `main` at `735b7169`, 2026-12-13): clap refuses it,
+  so a scheduled agent runs with its agent's default model, and Start's `Later` hides `Model` with a note (Starting work
+  › Starting later). Proposal: `--model` on `queue add`, kept on the entry and given to `start`. No issue is open for it
+  yet.
+- **`queue add` takes no zone**: `--at 22:00` and `--every 'day 22:00'` are read on the clock of the CLI's zone, and
+  through `/cli` the CLI runs on the machine, so they are the machine's 22:00, not the phone's. A one-off time goes as a
+  delay (`--at "in <N>m"`), but a daily repeat cannot, so its hint says it runs on the machine's clock (Starting work ›
+  Starting later). Proposal: `queue add --zone`, as for `recap`. No issue is open for it yet.
+- **`--at "claude reset"` reads the own login's window**: cornercase probes Claude's own login whatever `--account` the
+  entry carries, so an entry for another account may start before or after that account's reset; Start's hint names
+  the own login's reset for that reason (Starting work › Starting later). Proposal: the reset of the entry's account.
+  No issue is open for it yet.
 - **`recap` has no cached read, takes no zone, and does not say that no agent can write it** (cornercase 0.14.31,
   upstream `main` at `735b7169`, 2026-12-13; see [Recap](recap.md)). (a) `recap` cannot print the last result without
   writing a due one, as `usage --cached` does, so the first screen of a range waits for the agent, up to a minute
