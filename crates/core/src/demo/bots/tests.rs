@@ -50,7 +50,12 @@ mod the_list {
             bots.iter().map(|bot| (bot.id.as_str(), bot.state.as_str(), bot.unread)).collect();
         assert_eq!(
             ids,
-            [("reviewer", "thinking", 1), ("standup", "idle", 0), ("librarian", "idle", 0), ("on-call", "idle", 0)]
+            [
+                ("pr-reviewer", "thinking", 1),
+                ("eng-standup", "idle", 0),
+                ("wiki-librarian", "idle", 0),
+                ("sre-on-call", "idle", 0)
+            ]
         );
     }
 
@@ -68,8 +73,8 @@ mod the_list {
     fn cuts_the_last_text_as_cornercase_does() {
         let mut world = World::default();
         let long = "a".repeat(LAST_CHARS + 10);
-        printed(asked(&mut world, &["bot", "say", "standup", "--json", "-"], Some(&long)));
-        let last = kept(&world, "standup").listed().last.expect("a last line");
+        printed(asked(&mut world, &["bot", "say", "eng-standup", "--json", "-"], Some(&long)));
+        let last = kept(&world, "eng-standup").listed().last.expect("a last line");
         assert_eq!((last.kind.as_str(), last.text.chars().count()), ("you", LAST_CHARS));
     }
 
@@ -87,16 +92,16 @@ mod the_history {
 
     #[tokio::test]
     async fn reads_every_line() {
-        let read = history(argv(&["bot", "history", "standup", "--json"])).await;
+        let read = history(argv(&["bot", "history", "eng-standup", "--json"])).await;
         let kinds: Vec<&str> = read.lines.iter().map(|line| line.kind.as_str()).collect();
         assert_eq!(kinds, ["notice", "you", "bot", "bot"]);
         assert_eq!(read.lines.iter().map(|line| line.id).collect::<Vec<_>>(), [1, 2, 3, 4]);
     }
 
     #[rstest]
-    #[case::the_last(&["bot", "history", "standup", "--json", "--last", "2"], vec![3, 4])]
-    #[case::after_one(&["bot", "history", "standup", "--json", "--after", "1"], vec![2, 3, 4])]
-    #[case::the_last_after_one(&["bot", "history", "standup", "--json", "--after", "1", "--last", "1"], vec![4])]
+    #[case::the_last(&["bot", "history", "eng-standup", "--json", "--last", "2"], vec![3, 4])]
+    #[case::after_one(&["bot", "history", "eng-standup", "--json", "--after", "1"], vec![2, 3, 4])]
+    #[case::the_last_after_one(&["bot", "history", "eng-standup", "--json", "--after", "1", "--last", "1"], vec![4])]
     #[tokio::test]
     async fn reads_a_page(#[case] words: &[&str], #[case] ids: Vec<u64>) {
         let read = history(argv(words)).await;
@@ -105,7 +110,7 @@ mod the_history {
 
     #[tokio::test]
     async fn reads_the_page_the_app_asks_for() {
-        let read = history(bots::history_args("librarian", &BotPage::After { id: 2 })).await;
+        let read = history(bots::history_args("wiki-librarian", &BotPage::After { id: 2 })).await;
         assert_eq!(read.lines.iter().map(|line| line.id).collect::<Vec<_>>(), [3]);
     }
 
@@ -120,7 +125,7 @@ mod the_history {
     fn refuses_what_it_has_no_answer_for() {
         let mut world = World::default();
         let reply: Value =
-            serde_json::from_str(&asked(&mut world, &["bot", "memory", "standup"], None).reply()).expect("a reply");
+            serde_json::from_str(&asked(&mut world, &["bot", "memory", "eng-standup"], None).reply()).expect("a reply");
         assert_eq!(reply["status"], 2);
         let reply: Value = serde_json::from_str(&asked(&mut world, &["bot", "list"], None).reply()).expect("a reply");
         assert_eq!(reply["status"], 2);
@@ -133,13 +138,13 @@ mod a_message {
     #[test]
     fn adds_your_line_and_puts_the_bot_to_work() {
         let mut world = World::default();
-        let said = printed(asked(&mut world, &["bot", "say", "standup", "--json", "-"], Some(" Skip today \n")));
-        assert_eq!(said["bot"], "standup");
+        let said = printed(asked(&mut world, &["bot", "say", "eng-standup", "--json", "-"], Some(" Skip today \n")));
+        assert_eq!(said["bot"], "eng-standup");
         assert_eq!(
             (said["line"]["id"].clone(), said["line"]["kind"].clone(), said["line"]["text"].clone()),
             (5.into(), "you".into(), "Skip today".into())
         );
-        assert_eq!(kept(&world, "standup").listed().state, THINKING);
+        assert_eq!(kept(&world, "eng-standup").listed().state, THINKING);
     }
 
     #[rstest]
@@ -148,10 +153,10 @@ mod a_message {
     fn refuses_an_empty_one(#[case] stdin: Option<&str>) {
         let mut world = World::default();
         let reply: Value =
-            serde_json::from_str(&asked(&mut world, &["bot", "say", "standup", "--json", "-"], stdin).reply())
+            serde_json::from_str(&asked(&mut world, &["bot", "say", "eng-standup", "--json", "-"], stdin).reply())
                 .expect("a reply");
         assert_eq!((reply["status"].clone(), reply["error"].clone()), (1.into(), "Error: the message is empty".into()));
-        assert_eq!(kept(&world, "standup").lines.len(), 4);
+        assert_eq!(kept(&world, "eng-standup").lines.len(), 4);
     }
 
     #[tokio::test(start_paused = true)]
@@ -159,7 +164,7 @@ mod a_message {
         let (store, _) = entered().await;
         let queue = store.queue().expect("the demo has a queue");
         queue
-            .ask(bots::say_args("standup"), Some(Stdin::Text("Skip today".to_owned())))
+            .ask(bots::say_args("eng-standup"), Some(Stdin::Text("Skip today".to_owned())))
             .await
             .expect("the demo takes it");
         time::sleep(Duration::from_secs(1)).await;
@@ -185,9 +190,9 @@ mod a_stop {
     #[test]
     fn drops_the_answer_and_says_so() {
         let mut world = World::default();
-        let stopped = printed(asked(&mut world, &["bot", "stop", "reviewer"], None));
-        assert_eq!((stopped["bot"].clone(), stopped["stopped"].clone()), ("reviewer".into(), true.into()));
-        let reviewer = kept(&world, "reviewer");
+        let stopped = printed(asked(&mut world, &["bot", "stop", "pr-reviewer"], None));
+        assert_eq!((stopped["bot"].clone(), stopped["stopped"].clone()), ("pr-reviewer".into(), true.into()));
+        let reviewer = kept(&world, "pr-reviewer");
         assert_eq!((reviewer.due, reviewer.listed().state.as_str()), (None, IDLE));
         let last = reviewer.lines.last().expect("a line");
         assert_eq!((last.kind.as_str(), last.text.as_str()), ("notice", STOPPED));
@@ -196,9 +201,9 @@ mod a_stop {
     #[test]
     fn leaves_an_idle_bot_as_it_was() {
         let mut world = World::default();
-        let stopped = printed(asked(&mut world, &["bot", "stop", "standup"], None));
+        let stopped = printed(asked(&mut world, &["bot", "stop", "eng-standup"], None));
         assert_eq!(stopped["stopped"], false);
-        assert_eq!(kept(&world, "standup").lines.len(), 4);
+        assert_eq!(kept(&world, "eng-standup").lines.len(), 4);
     }
 }
 
@@ -209,8 +214,8 @@ mod a_seen_mark {
     fn clears_what_was_unread() {
         let mut world = World::default();
         let revision = world.session.revision;
-        assert_eq!(printed(asked(&mut world, &["bot", "seen", "reviewer"], None))["bot"], "reviewer");
-        assert_eq!(kept(&world, "reviewer").unread, 0);
+        assert_eq!(printed(asked(&mut world, &["bot", "seen", "pr-reviewer"], None))["bot"], "pr-reviewer");
+        assert_eq!(kept(&world, "pr-reviewer").unread, 0);
         assert!(world.session.revision > revision);
     }
 }
@@ -239,12 +244,12 @@ mod the_events {
     fn tell_a_line_and_the_state_once() {
         let mut world = World::default();
         let (since, mut count) = (world.now() - Duration::from_secs(1), 0);
-        asked(&mut world, &["bot", "say", "standup", "--json", "-"], Some("Skip today"));
+        asked(&mut world, &["bot", "say", "eng-standup", "--json", "-"], Some("Skip today"));
         let first = told(&world, since, &mut count);
         assert_eq!(first.len(), 2);
         assert_eq!(
             (first[0]["event"].clone(), first[0]["bot"].clone(), first[0]["line"]["text"].clone()),
-            ("bot".into(), "standup".into(), "Skip today".into())
+            ("bot".into(), "eng-standup".into(), "Skip today".into())
         );
         assert_eq!(first[1]["state"], THINKING);
         assert_eq!(told(&world, since, &mut count), Vec::<Value>::new());
@@ -253,7 +258,7 @@ mod the_events {
     #[test]
     fn tell_nothing_from_the_very_moment_the_stream_opened() {
         let mut world = World::default();
-        asked(&mut world, &["bot", "stop", "reviewer"], None);
+        asked(&mut world, &["bot", "stop", "pr-reviewer"], None);
         let at = world.bots.news.last().expect("an event").0;
         assert_eq!(told(&world, at, &mut 0), Vec::<Value>::new());
     }
@@ -261,7 +266,7 @@ mod the_events {
     #[test]
     fn tell_nothing_from_before_the_stream_opened() {
         let mut world = World::default();
-        asked(&mut world, &["bot", "stop", "reviewer"], None);
+        asked(&mut world, &["bot", "stop", "pr-reviewer"], None);
         assert_eq!(told(&world, world.now() + Duration::from_secs(1), &mut 0), Vec::<Value>::new());
     }
 
@@ -269,8 +274,8 @@ mod the_events {
     fn come_with_the_events_of_the_agents() {
         let mut world = World::default();
         let mut told = crate::demo::status::Told::since(world.now() - Duration::from_secs(1));
-        asked(&mut world, &["bot", "seen", "reviewer"], None);
-        asked(&mut world, &["bot", "stop", "reviewer"], None);
+        asked(&mut world, &["bot", "seen", "pr-reviewer"], None);
+        asked(&mut world, &["bot", "stop", "pr-reviewer"], None);
         let lines = world.events(&mut told);
         assert_eq!(lines.iter().filter(|line| line.contains("\"event\":\"bot\"")).count(), 2);
     }

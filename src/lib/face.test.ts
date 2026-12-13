@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import demoBots from '../../crates/core/src/demo/data/bots.json'
 import { bodyOf, faceIndex, faceOf } from './face'
 import { rgb, tokyoNight } from './terminal/style'
 
@@ -16,6 +17,15 @@ describe('faceIndex', () => {
     ['', 6],
   ])('picks the colour gpui picks for %j', (id, index) => {
     expect(faceIndex(id)).toBe(index)
+  })
+
+  it("gives the demo's four bots the blue, green, violet and amber of the mockup", () => {
+    expect(demoBots.map((bot) => [bot.name, faceIndex(bot.id)])).toEqual([
+      ['Reviewer', 4],
+      ['Standup', 2],
+      ['Librarian', 5],
+      ['On call', 3],
+    ])
   })
 })
 

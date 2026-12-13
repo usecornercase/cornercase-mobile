@@ -1,6 +1,6 @@
 [
   {
-    "id": "reviewer",
+    "id": "pr-reviewer",
     "name": "Reviewer",
     "thinking": true,
     "unread": 1,
@@ -16,7 +16,7 @@
     ]
   },
   {
-    "id": "standup",
+    "id": "eng-standup",
     "name": "Standup",
     "answer": "Noted. I will put it at the top of tomorrow's **standup**.",
     "lines": [
@@ -31,7 +31,7 @@
     ]
   },
   {
-    "id": "librarian",
+    "id": "wiki-librarian",
     "name": "Librarian",
     "answer": "I added it to the notes, under **weather-kit**.",
     "lines": [
@@ -45,7 +45,7 @@
     ]
   },
   {
-    "id": "on-call",
+    "id": "sre-on-call",
     "name": "On call",
     "answer": "Nothing new since: the alerts of acme-store are quiet.",
     "lines": [
