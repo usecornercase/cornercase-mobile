@@ -13,6 +13,14 @@ impl<R: Runtime> Photos<R> {
     pub fn pick(&self) -> Result<Option<Picked>, Error> {
         Err(Error::Picker(UNAVAILABLE.to_owned()))
     }
+
+    pub fn pasted(&self) -> Result<Option<Picked>, Error> {
+        Ok(None)
+    }
+
+    pub fn accept(&self, _on: bool) -> Result<(), Error> {
+        Ok(())
+    }
 }
 
 pub(crate) fn managing<R: Runtime>(builder: Builder<R>) -> Builder<R> {

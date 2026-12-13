@@ -164,7 +164,7 @@ describe('Composer, its Send', () => {
 
   it('sends on Cmd+Return or Ctrl+Return from the field, Return alone adding a line', () => {
     expect(flat(composerSource)).toContain(
-      '<TextArea bare label="Answer" placeholder="Answer {agent}" bind:value={chat.draft} onkeydown={(event) => sendOnKey(event, chat)} />',
+      '<TextArea bare label="Answer" placeholder="Answer {agent}" bind:value={chat.draft} onkeydown={(event) => sendOnKey(event, chat)}',
     )
   })
 
@@ -246,6 +246,28 @@ describe('Composer, its attachments', () => {
     expect(found?.[2]).toContain('aria-busy="true"')
     expect(found?.[3]).toContain('class="spinner')
     expect(found?.[3]).not.toContain(IMAGE_PLUS)
+  })
+
+  it('shows a pasted image under way as an attaching one, Attach image busy and Send resting', () => {
+    const chat = done('look')
+    void chat.attachPasted()
+    const body = draw(chat)
+    expect(attachButton(body)?.[2]).toContain('aria-busy="true"')
+    expect(attachButton(body)?.[3]).toContain('class="spinner')
+    expect(send(body)?.[2]).toContain('disabled=""')
+  })
+
+  it('attaches the image the app says was pasted, handing the reason of a failure over', () => {
+    const source = flat(composerSource)
+    expect(source).toContain('$effect(() => onImagePaste(globalThis, () => void pasteImage()))')
+    expect(source).toContain('const failed = await chat.attachPasted() if (failed !== null) { onfailed(failed) }')
+  })
+
+  it('has the app accept pasted images only while its field has the focus, and no more once gone', () => {
+    const source = flat(composerSource)
+    expect(source).toContain('onfocus={() => void chat.attachments.accept(true)}')
+    expect(source).toContain('onblur={() => void chat.attachments.accept(false)}')
+    expect(source).toContain('const { attachments } = chat return () => void attachments.accept(false)')
   })
 
   it('takes no more images once four are kept', () => {

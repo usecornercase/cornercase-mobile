@@ -41,6 +41,23 @@ pub(crate) async fn attach<R: Runtime>(
 
 #[tauri::command(async)]
 #[specta::specta]
+pub(crate) async fn attach_pasted<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, AppState>,
+    pane: u64,
+) -> Result<Option<AttachedImage>, CommandError> {
+    attach_image(&state, pane, move || app.state::<Photos<R>>().pasted()).await
+}
+
+#[tauri::command(async)]
+#[specta::specta]
+#[expect(clippy::needless_pass_by_value, reason = "tauri hands a command its arguments by value")]
+pub(crate) fn accept_pastes<R: Runtime>(app: AppHandle<R>, on: bool) -> Result<(), CommandError> {
+    Ok(app.state::<Photos<R>>().accept(on)?)
+}
+
+#[tauri::command(async)]
+#[specta::specta]
 pub(crate) async fn paste_attached(state: State<'_, AppState>, pane: u64, id: u64) -> Result<Pasted, CommandError> {
     paste_image(&state, pane, id).await
 }

@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { AttachImage, Discard, Images, PasteAttached, Unpaste } from './attach.svelte'
+import type { AcceptPastes, AttachImage, AttachPasted, Discard, Images, PasteAttached, Unpaste } from './attach.svelte'
 import type {
   AgentRow_Serialize as AgentRow,
   CommandError,
@@ -103,6 +103,8 @@ export const image = (id: number) => ({ id, name: 'IMG_0042.jpg', bytes: 48213, 
 
 export const attachedOk: AttachImage = () => Promise.resolve(ok(image(1)))
 
+export const acceptedOk: AcceptPastes = () => Promise.resolve(ok(null))
+
 export const pasteOf = (id: number) => id + 100
 
 export const pastedOk: PasteAttached = (pane, id) =>
@@ -183,6 +185,8 @@ export type Calls = {
   pressKey?: PressKey
   markSeen?: MarkSeen
   attachImage?: AttachImage
+  attachPasted?: AttachPasted
+  acceptPastes?: AcceptPastes
   pasteAttached?: PasteAttached
   unpaste?: Unpaste
   discard?: Discard
@@ -194,11 +198,15 @@ export type Calls = {
 
 const imagesOf = ({
   attachImage = attachedOk,
+  attachPasted = attachedOk,
+  acceptPastes = acceptedOk,
   pasteAttached = pastedOk,
   unpaste = unpastedOk,
   discard = discardedOk,
 }: Calls): Images => ({
   attach: attachImage,
+  attachPasted,
+  acceptPastes,
   paste: pasteAttached,
   unpaste,
   discard,

@@ -3946,6 +3946,7 @@ name = "tauri-plugin-photos"
 version = "0.1.0"
 dependencies = [
  "cornercase-core",
+ "serde",
  "tauri",
  "tauri-plugin",
 ]

@@ -41,6 +41,8 @@ export const unmarked: MarkSeen = () => new Promise(() => {})
 
 export const unattached: Images = {
   attach: () => new Promise(() => {}),
+  attachPasted: () => new Promise(() => {}),
+  acceptPastes: () => Promise.resolve({ status: 'ok', data: null }),
   paste: () => new Promise(() => {}),
   unpaste: (pane, path) => Promise.resolve({ status: 'ok', data: { pane, path, removed: false, why: 'typed' } }),
   discard: () => Promise.resolve(),

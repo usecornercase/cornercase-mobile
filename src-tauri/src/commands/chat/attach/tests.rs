@@ -369,6 +369,18 @@ mod picking_a_photo {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn gives_the_reason_a_paste_failed_and_keeps_nothing() {
+        let ipc = connected_with(|fake| fake).await;
+        let state = ipc.state();
+        let failed = Error::Clipboard("the image cannot be decoded".to_owned());
+        let answer = attach_image(&state, 543, move || Err(failed)).await.map_err(|error| json_of(&error));
+        let refused = answer.expect_err("the paste failed");
+        assert_eq!(refused["code"], "clipboard");
+        assert_eq!(refused["message"], "cannot paste the image: the image cannot be decoded");
+        full(&state);
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn says_when_the_photo_it_wrote_cannot_be_read() {
         let gone =
             Picked { path: "/nonexistent/photo.jpg".to_owned(), name: None, kind: Kind::Png, thumbnail_path: None };
