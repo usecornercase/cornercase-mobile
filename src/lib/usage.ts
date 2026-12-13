@@ -23,16 +23,12 @@ export type Share = { percent: number; of: string; severity: Severity }
 
 export type StartNote = { name: string; shares: Share[]; others: { name: string; share: Share }[] }
 
-export const NEAR = 80
-
 const MINUTES_IN_HOUR = 60
 const MINUTES_IN_DAY = 1_440
 const MINUTE = 60_000
 const SESSION = /^session \((\d+)h\)$/
 const NOT_SEEN = 'not seen yet'
 const TONES: Record<Severity, UsageTone> = { normal: 'done', warning: 'waiting', critical: 'failed' }
-
-export const near = (percent: number) => percent >= NEAR
 
 export const severityTone = (severity: Severity) => TONES[severity]
 

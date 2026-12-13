@@ -74,7 +74,10 @@ rail's ring (#94), the `Usage` screen and a line under Start's account. Code: `c
   - **A line that shows one window** (the footer's line, the ring, Start's others) takes the window with the highest
     percentage, as before, and that window's severity.
   - The demo prints no `severity`, so its limits take the percentage's (work's week at 81 % is `warning`).
-  - `NEAR` / `near` (80 %) stay in `src/lib/usage.ts` only for the context chip and sheet (`design/context-use.md`).
+  - **One rule for 75 and 90**: upstream's `Severity::of`, in the core for a window without a `severity`, and in
+    `contextUse.ts` (`severity`, #160) for context, which `status` gives as a percentage alone. The WebView has no
+    other percentage-to-severity rule; usage keeps none in TypeScript, and `NEAR` / `near` (#85's 80 %) were removed
+    when #160 and #161 met. The two languages cannot share the function; each is tested at both edges.
 - **The footer** (`Drawer.png`): `Usage` and `All limits ›`, then one line per account with limits: the agent's id
   with a capital and its label (`Claude · work`), the limit closest to its cap (`81% week`, `22% 5 h`: `session
   (5h)` shortened to `5 h`) and a `Meter`. A green dot marks the account agents start with (`active`), read by
@@ -133,7 +136,8 @@ rail's ring (#94), the `Usage` screen and a line under Start's account. Code: `c
   (`StartForm.pickersLeaveRoom`, `margin-top: calc(-16px - var(--gap))`), and it always leaves 22 px under itself
   before the next label. Its others are keyed by their place, since two accounts may share a label. It reads the machine's scope, so the footer's read serves it too.
 - **`Meter`** (`src/lib/ui/Meter.svelte`): a 4 px track in `--selected`, its fill a `tone` (`accent`, the default,
-  `done`, `waiting` or `failed`): usage passes its severity's, the context sheet `accent` or `waiting`; capped
+  `done`, `waiting` or `failed`): usage passes its severity's, the context sheet `accent` below 75 % and its severity's from
+  there (`meterTone`, [Context use](context-use.md)); capped
   at 100 %, hidden from VoiceOver since the text beside it says the number.
 
 ## Left out

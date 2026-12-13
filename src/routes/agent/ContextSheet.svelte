@@ -5,13 +5,13 @@
     filled,
     footnote,
     headline,
+    meterTone,
     notLoaded,
     serverLine,
     tokens,
     total,
   } from '../../lib/contextUse'
   import type { ContextState } from '../../lib/contextUse.svelte'
-  import { near } from '../../lib/usage'
   import Button from '../../lib/ui/Button.svelte'
   import Meter from '../../lib/ui/Meter.svelte'
   import Sheet from '../../lib/ui/Sheet.svelte'
@@ -47,7 +47,7 @@
       <p class="line">{sum}</p>
     {/if}
     {#if percent !== null}
-      <Meter {percent} tone={near(percent) ? 'waiting' : 'accent'} />
+      <Meter {percent} tone={meterTone(percent)} />
     {/if}
   {/if}
   {#if breakdown !== null}

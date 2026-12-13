@@ -8,7 +8,6 @@ import {
   footerName,
   highest,
   machineNote,
-  near,
   resets,
   severityTone,
   shortLabel,
@@ -23,14 +22,6 @@ const later = (minutes: number) => new Date(NOW + minutes * MINUTE).toISOString(
 const earlier = (minutes: number) => later(-minutes)
 
 describe('the limits', () => {
-  it.each([
-    [79, false],
-    [80, true],
-    [100, true],
-  ])('call %i%% near the cap: %s', (percent, expected) => {
-    expect(near(percent)).toBe(expected)
-  })
-
   it.each([
     ['normal', 'done'],
     ['warning', 'waiting'],
