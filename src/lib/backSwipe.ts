@@ -111,7 +111,13 @@ export const RESTING: Shift = { x: 0, eased: false }
 
 export const translated = ({ x }: Shift) => (x > 0 ? `translateX(${x}px)` : undefined)
 
-export const backSwipes = (on: Platform, below: Route | null, split: boolean) => on === 'ios' && below !== null && !split
+export type EdgeSwipe = 'none' | 'back' | 'menu'
+
+export const edgeSwipe = (on: Platform, top: Route['name'], below: Route | null, split: boolean): EdgeSwipe => {
+  if (on !== 'ios' || split) return 'none'
+  if (below !== null) return 'back'
+  return top === 'home' ? 'menu' : 'none'
+}
 
 type Touched = Pick<Touch, 'identifier' | 'clientX' | 'clientY'>
 

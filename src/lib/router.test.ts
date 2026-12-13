@@ -5,7 +5,7 @@ import { chatOf, openedTerminal, type Route, Router, routeFor, type WorkspaceOf 
 
 const HOME = { name: 'home' } as const
 const NO_MACHINES = { name: 'no-machines' } as const
-const MACHINES = { name: 'machines' } as const
+const ADD_MACHINE = { name: 'add-machine' } as const
 const MACHINE = { name: 'machine', id: 2 } as const
 const AGENT = { name: 'agent', machine: 1, pane: 7 } as const
 const START = { name: 'start', machine: 1 } as const
@@ -76,22 +76,22 @@ describe('Router', () => {
 
   it('goes to a route on top of the current one', () => {
     const router = new Router(HOME)
-    router.go(MACHINES)
-    expect(router.current).toEqual(MACHINES)
+    router.go(ADD_MACHINE)
+    expect(router.current).toEqual(ADD_MACHINE)
   })
 
   it('goes back to the route below', () => {
     const router = new Router(HOME)
-    router.go(MACHINES)
+    router.go(ADD_MACHINE)
     router.back()
     expect(router.current).toEqual(HOME)
   })
 
   it('swaps the base and keeps the routes on top of it', () => {
     const router = new Router(NO_MACHINES)
-    router.go(MACHINES)
+    router.go(ADD_MACHINE)
     router.setBase(HOME)
-    expect(router.current).toEqual(MACHINES)
+    expect(router.current).toEqual(ADD_MACHINE)
     router.back()
     expect(router.current).toEqual(HOME)
   })
@@ -99,9 +99,9 @@ describe('Router', () => {
   it('keeps the base as it is when it is set to one of the same name', () => {
     const base = { name: 'home' } as const
     const router = new Router(base)
-    router.go(MACHINES)
+    router.go(ADD_MACHINE)
     router.setBase({ name: 'home' })
-    expect(router.current).toEqual(MACHINES)
+    expect(router.current).toEqual(ADD_MACHINE)
     router.back()
     expect(router.current).toBe(base)
   })
@@ -116,7 +116,7 @@ describe('Router', () => {
 
   it('empties the stack when the base becomes the empty screen', () => {
     const router = new Router(HOME)
-    router.go(MACHINES)
+    router.go(ADD_MACHINE)
     router.go(MACHINE)
     router.setBase(NO_MACHINES)
     expect(router.current).toEqual(NO_MACHINES)
@@ -126,7 +126,7 @@ describe('Router', () => {
 
   it('empties the stack even when the empty screen is already its base', () => {
     const router = new Router(NO_MACHINES)
-    router.go(MACHINES)
+    router.go(ADD_MACHINE)
     router.setBase(NO_MACHINES)
     expect(router.current).toEqual(NO_MACHINES)
   })
@@ -138,20 +138,20 @@ describe('Router', () => {
     expect(router.current).toBe(base)
   })
 
-  it('keeps Machines on top when the active machine is removed and others remain', () => {
+  it('keeps Add machine on top when the active machine is removed and others remain', () => {
     const router = new Router(HOME)
-    router.go(MACHINES)
+    router.go(ADD_MACHINE)
     const removed = connection.apply(connection.connecting(1), { machine: 1, connection: { state: 'none' } })
     router.setBase(routeFor(removed, 1))
-    expect(router.current).toEqual(MACHINES)
+    expect(router.current).toEqual(ADD_MACHINE)
   })
 
   it('goes back one route at a time down to the base', () => {
     const router = new Router(HOME)
-    router.go(MACHINES)
+    router.go(ADD_MACHINE)
     router.go(MACHINE)
     router.back()
-    expect(router.current).toEqual(MACHINES)
+    expect(router.current).toEqual(ADD_MACHINE)
     router.back()
     expect(router.current).toEqual(HOME)
     router.back()
@@ -324,14 +324,14 @@ describe('chatOf', () => {
     expect(chatOf({ ...TERMINAL, machine: 2, row: { ...ROW, pane: 9 } })).toEqual({ machine: 2, pane: 9 })
   })
 
-  it.each([HOME, NO_MACHINES, MACHINES, MACHINE, START, CHANGES, CHANGE, FILES, FILE, ISSUES, ISSUE])('is none elsewhere', (route) => {
+  it.each([HOME, NO_MACHINES, ADD_MACHINE, MACHINE, START, CHANGES, CHANGE, FILES, FILE, ISSUES, ISSUE])('is none elsewhere', (route) => {
     expect(chatOf(route)).toBeNull()
   })
 
-  it('keeps the machine the agent was opened on, after switching from Machines and going back', () => {
+  it('keeps the machine the agent was opened on, after switching from a machine and going back', () => {
     const router = new Router(HOME)
     router.go(AGENT)
-    router.go(MACHINES)
+    router.go(MACHINE)
     router.setBase(HOME)
     router.back()
     expect(chatOf(router.current)).toEqual({ machine: 1, pane: 7 })
@@ -357,13 +357,13 @@ describe('Router, the opened chat', () => {
     expect(opened(AGENT, { ...TERMINAL, row: { ...ROW, pane: 9 } })).toEqual({ machine: 1, pane: 9 })
   })
 
-  it("stays the agent's under Machines and a machine opened from it, so the chat lives on", () => {
-    expect(opened(AGENT, MACHINES)).toEqual({ machine: 1, pane: 7 })
-    expect(opened(AGENT, MACHINES, MACHINE)).toEqual({ machine: 1, pane: 7 })
+  it("stays the agent's under a machine opened over it, so the chat lives on", () => {
+    expect(opened(AGENT, MACHINE)).toEqual({ machine: 1, pane: 7 })
   })
 
-  it('is none under Machines opened from the board', () => {
-    expect(opened(MACHINES, MACHINE)).toBeNull()
+  it('is none under a machine opened from the board, or under Add machine', () => {
+    expect(opened(MACHINE)).toBeNull()
+    expect(opened(AGENT, ADD_MACHINE)).toBeNull()
   })
 })
 
@@ -401,7 +401,7 @@ describe('Router, the changes of a workspace', () => {
     router.go(CHANGES)
     router.back()
     expect(router.reviewed).toBeNull()
-    router.go(MACHINES)
+    router.go(ADD_MACHINE)
     expect(router.reviewed).toBeNull()
   })
 
@@ -455,7 +455,7 @@ describe('Router, the files of a workspace', () => {
     ['an agent', [AGENT]],
     ['its changes', [AGENT, CHANGES]],
     ['a diff', [AGENT, CHANGES, CHANGE]],
-    ['Machines', [AGENT, MACHINES]],
+    ['Machines', [AGENT, ADD_MACHINE]],
   ])('browses nothing on %s', (_, routes) => {
     expect(routed(...routes).browsed).toBeNull()
   })
@@ -468,7 +468,7 @@ describe('Router, the files of a workspace', () => {
   })
 
   it('reviews and browses nothing on a route above the workspace screens', () => {
-    const router = routed(AGENT, CHANGES, CHANGE, WHOLE, MACHINES)
+    const router = routed(AGENT, CHANGES, CHANGE, WHOLE, ADD_MACHINE)
     expect(router.reviewed).toBeNull()
     expect(router.browsed).toBeNull()
   })
@@ -546,7 +546,7 @@ describe('Router.settle', () => {
   })
 
   it('drops what sat between the base and the start form', () => {
-    const router = routed(MACHINES, START, ISSUES, ISSUE, ON_ISSUE)
+    const router = routed(ADD_MACHINE, START, ISSUES, ISSUE, ON_ISSUE)
     router.settle(STARTING)
     router.back()
     expect(router.current).toEqual(HOME)
@@ -607,7 +607,7 @@ describe('Router.closed', () => {
 
 describe('Router.root', () => {
   it('leaves only the base, whatever sat over it', () => {
-    const router = routed(AGENT, MACHINES)
+    const router = routed(AGENT, ADD_MACHINE)
     router.root()
     expect(router.current).toEqual(HOME)
     expect(router.below).toBeNull()

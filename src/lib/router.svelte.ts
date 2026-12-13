@@ -10,7 +10,7 @@ export type Route =
   | { name: 'home' }
   | { name: 'agent'; machine: number | null; pane: number; starting?: true }
   | { name: 'terminal'; machine: number; row: AgentRow }
-  | { name: 'machines' }
+  | { name: 'add-machine' }
   | { name: 'machine'; id: number; adding?: boolean }
   | { name: 'start'; machine: number; issue?: StartingIssue; workspace?: number }
   | { name: 'changes'; machine: number; workspace: number; boot: string; title: string }
@@ -41,14 +41,14 @@ export const chatOf = (route: Route): ChatOf | null => {
   return route.name === 'terminal' ? { machine: route.machine, pane: route.row.pane } : null
 }
 
-const overMachines = (route: Route) => route.name === 'machines' || route.name === 'machine'
+const overMachine = (route: Route) => route.name === 'machine'
 
 type InWorkspace = Extract<Route, { name: 'changes' | 'change' | 'files' | 'file' }>
 
 const inWorkspace = (route: Route): route is InWorkspace =>
   route.name === 'changes' || route.name === 'change' || route.name === 'files' || route.name === 'file'
 
-const overChat = (route: Route) => overMachines(route) || inWorkspace(route)
+const overChat = (route: Route) => overMachine(route) || inWorkspace(route)
 
 export type WorkspaceOf = { machine: number; workspace: number; boot: string }
 

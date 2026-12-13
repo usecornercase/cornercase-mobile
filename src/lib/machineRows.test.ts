@@ -1,18 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { ConnectionView_Serialize, ErrorCode, MachineView_Serialize } from './bindings'
+import type { ConnectionView_Serialize, ErrorCode } from './bindings'
 import { status } from './connection'
 import { CHECKING, rescannable, rowStatus, type Probe } from './machineRows'
 
-const MACHINE: MachineView_Serialize = {
-  id: 2,
-  name: 'Studio',
-  routes: [{ kind: 'cli', url: 'ws://studio.lan:9000/', has_token: true }],
-  last_route: null,
-  demo: false,
-}
-
 const shown = (probe: Probe) => {
-  const { text, tone, pulsing } = rowStatus(MACHINE, null, probe)
+  const { text, tone, pulsing } = rowStatus(null, probe)
   return { text, tone, pulsing }
 }
 
@@ -23,8 +15,8 @@ describe('rowStatus of the active machine', () => {
     { state: 'offline' },
     { state: 'not_paired' },
   ])('says what the bar says while $state, whatever the probe', (connection) => {
-    expect(rowStatus(MACHINE, connection, { state: 'no_token' })).toEqual({
-      ...status(connection, 'Studio'),
+    expect(rowStatus(connection, { state: 'no_token' })).toEqual({
+      ...status(connection),
       failures: [],
     })
   })
@@ -35,7 +27,7 @@ describe('rowStatus of the active machine', () => {
       in_ms: 5000,
       error: { code: 'timeout', message: 'timed out' },
     }
-    expect(rowStatus(MACHINE, retrying, CHECKING, 2500)).toMatchObject({
+    expect(rowStatus(retrying, CHECKING, 2500)).toMatchObject({
       text: 'Retrying in 3 s',
       detail: 'timed out',
       tone: 'failed',
@@ -44,11 +36,9 @@ describe('rowStatus of the active machine', () => {
 })
 
 describe('rowStatus of the demo', () => {
-  const DEMO: MachineView_Serialize = { id: 4294967295, name: 'Demo machine', routes: [], last_route: null, demo: true }
-
-  it('shows it connected by its name with no via', () => {
-    expect(rowStatus(DEMO, { state: 'connected', route: '' }, CHECKING)).toEqual({
-      text: 'Demo machine',
+  it('shows it connected with no via', () => {
+    expect(rowStatus({ state: 'connected', route: '' }, CHECKING)).toEqual({
+      text: 'Connected',
       tone: 'done',
       pulsing: false,
       failures: [],
@@ -78,7 +68,7 @@ describe('rowStatus of another machine', () => {
     [
       'not answering',
       { state: 'no_answer', failures: [] },
-      { text: 'No answer', tone: 'failed', pulsing: false },
+      { text: 'No answer', tone: 'quiet', pulsing: false },
     ],
   ])('tells it is %s', (_, probe, expected) => {
     expect(shown(probe)).toEqual(expected)
@@ -92,7 +82,7 @@ describe('rowStatus of another machine', () => {
         { route: 'ws://100.64.0.2:9000/', error: { code: 'connect', message: 'refused' } },
       ],
     }
-    expect(rowStatus(MACHINE, null, probe).failures).toEqual([
+    expect(rowStatus(null, probe).failures).toEqual([
       { address: 'studio.lan:9000', message: 'timed out' },
       { address: '100.64.0.2:9000', message: 'refused' },
     ])
@@ -104,7 +94,7 @@ describe('rowStatus of another machine', () => {
     ['timeout', 'the long reason'],
   ])('tells in a few words why it must be paired again after %s', (code, detail) => {
     const probe: Probe = { state: 'pair_again', error: { code, message: 'the long reason' } }
-    expect(rowStatus(MACHINE, null, probe)).toEqual({
+    expect(rowStatus(null, probe)).toEqual({
       text: 'Pair again',
       detail,
       tone: 'failed',
@@ -114,10 +104,10 @@ describe('rowStatus of another machine', () => {
   })
 
   it('tells why it could not be checked at all', () => {
-    expect(rowStatus(MACHINE, null, { state: 'failed', message: 'unknown machine' })).toEqual({
+    expect(rowStatus(null, { state: 'failed', message: 'unknown machine' })).toEqual({
       text: 'No answer',
       detail: 'unknown machine',
-      tone: 'failed',
+      tone: 'quiet',
       pulsing: false,
       failures: [],
     })
@@ -128,7 +118,7 @@ describe('rowStatus of another machine', () => {
   })
 
   it('carries no route errors while it answers', () => {
-    expect(rowStatus(MACHINE, null, { state: 'answers', route: 'ws://studio.lan:9000/' }).failures).toEqual([])
+    expect(rowStatus(null, { state: 'answers', route: 'ws://studio.lan:9000/' }).failures).toEqual([])
   })
 })
 

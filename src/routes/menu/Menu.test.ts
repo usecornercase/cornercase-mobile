@@ -1,0 +1,96 @@
+import { render } from 'svelte/server'
+import { describe, expect, it } from 'vitest'
+import type { AgentRow_Serialize as AgentRow, ConnectionView_Serialize } from '../../lib/bindings'
+import { row } from '../../lib/chatFakes'
+import Menu from './Menu.svelte'
+import menuSource from './Menu.svelte?raw'
+
+const CONNECTED: ConnectionView_Serialize = { state: 'connected', route: 'ws://192.168.1.20:7000/' }
+
+const menu = (
+  agents: AgentRow[] | null = [row(1, 'waiting'), row(2, 'failed'), row(3, 'working')],
+  connection: ConnectionView_Serialize = CONNECTED,
+  machineName = 'Studio',
+  demo = false,
+) =>
+  render(Menu, {
+    props: { machineName, demo, connection, agents, current: 'agents', onmachines: () => {}, onentry: () => {} },
+  }).body
+
+const flat = (text: string) => text.replace(/\s+/g, ' ')
+
+describe('Menu', () => {
+  describe('the machine card', () => {
+    it('is a button to the picker with the dot, the name, the state and the switch', () => {
+      expect(menu()).toMatch(
+        /^<!--\[--><button class="card svelte-[\w-]+" type="button" aria-haspopup="dialog"><span class="dot done svelte-[\w-]+"><\/span><!----> <span class="lines svelte-[\w-]+"><span class="title svelte-[\w-]+"><span class="name svelte-[\w-]+">Studio<\/span> <!--\[-1--><!--\]--><\/span> <span class="state svelte-[\w-]+">Connected · via 192.168.1.20:7000<\/span><\/span> <span class="switch svelte-[\w-]+"><svg[^>]*width="20"[^]*?<path d="m7 15 5 5 5-5">/,
+      )
+      expect(flat(menuSource)).toContain('onclick={onmachines}')
+    })
+
+    it.each<[ConnectionView_Serialize, string]>([
+      [{ state: 'connecting' }, 'Connecting…'],
+      [{ state: 'offline' }, 'No network'],
+      [{ state: 'retrying', in_ms: 2000, error: { code: 'timeout', message: 'timed out' } }, 'Retrying in 2 s'],
+    ])('tells the state of the machine while $state', (connection, text) => {
+      expect(menu(null, connection)).toMatch(new RegExp(`<span class="state svelte-[\\w-]+">${text}</span>`))
+    })
+
+    it('reads Machines with no machine named', () => {
+      expect(menu(null, { state: 'none' }, '')).toMatch(/<span class="name svelte-[\w-]+">Machines<\/span>/)
+    })
+
+    it('tags the demo', () => {
+      expect(menu(null, { state: 'connected', route: '' }, 'Demo machine', true)).toMatch(
+        /Demo machine<\/span> <!--\[0?--><span class="tag svelte-[\w-]+">Demo<\/span>/,
+      )
+    })
+
+    it('counts down a retry with its own clock', () => {
+      expect(flat(menuSource)).toContain(
+        'const clock = retryClock(() => connection) const shown = $derived(status(connection, clock.elapsed))',
+      )
+    })
+  })
+
+  describe('the entries', () => {
+    it('lists Agents, current, with its icon, in a navigation named Menu', () => {
+      expect(menu()).toMatch(
+        /<nav class="entries svelte-[\w-]+" aria-label="Menu"><ul class="list svelte-[\w-]+"><!--\[--><li><button class="entry svelte-[\w-]+ current" type="button" aria-current="page"><svg[^>]*width="24"[^]*?<rect x="3" y="3" width="7" height="7" rx="1"><\/rect>[^]*?<span class="label svelte-[\w-]+">Agents<\/span>/,
+      )
+    })
+
+    it('badges Agents with the count of those that need the user, and says it to readers', () => {
+      expect(menu()).toMatch(
+        /<span class="badge svelte-[\w-]+" aria-hidden="true">2<\/span> <span class="spoken">, 2 need you<\/span>/,
+      )
+      expect(menu([row(1, 'waiting')])).toContain('<span class="spoken">, 1 needs you</span>')
+    })
+
+    it.each([
+      ['none needs the user', [row(1, 'working'), row(2, 'done')]],
+      ['the agents are not back yet', null],
+    ])('shows no badge while %s', (_, agents) => {
+      expect(menu(agents)).not.toMatch(/badge|spoken/)
+    })
+
+    it('tells which entry was chosen', () => {
+      expect(flat(menuSource)).toContain('onclick={() => onentry(entry.id)}')
+    })
+  })
+
+  it.each([
+    'min-height: 64px; padding: var(--inset); border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--raised);',
+    '.name { font-size: 17px; font-weight: 600; }',
+    '.state { color: var(--muted); font-size: 14px; }',
+    '.switch { display: flex; flex: none; color: var(--soft); }',
+    '.entries { margin-top: var(--inset-wide); }',
+    'min-height: 48px; padding: 0 var(--inset);',
+    '.entry.current { background: var(--selected); color: var(--text); }',
+    ':global(html.pointing) .entry:not(.current):hover { background: var(--hover); }',
+    'min-width: 22px; height: 22px;',
+    'background: var(--waiting); color: var(--glass); font-size: 13px; font-weight: 700;',
+  ])('holds %s', (text) => {
+    expect(flat(menuSource)).toContain(text)
+  })
+})

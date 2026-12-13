@@ -12,9 +12,10 @@
   } from './lib/bindings'
   import type { Images } from './lib/attach.svelte'
   import { backPressed, handled, watchBackButton } from './lib/backButton'
-  import { backSwipes, RESTING, translated, watchBackSwipe, type Shift } from './lib/backSwipe'
+  import { edgeSwipe, RESTING, translated, watchBackSwipe, type Shift } from './lib/backSwipe'
   import { ChangesState } from './lib/changes.svelte'
   import { CloseAgent } from './lib/closeAgent.svelte'
+  import { Covers } from './lib/covers.svelte'
   import { Chat, timers, touches, whileShown } from './lib/chat.svelte'
   import { apply, connecting, firstToConnect, onTheBar, screen, type Screen } from './lib/connection'
   import { DemoExit } from './lib/demoExit'
@@ -24,6 +25,7 @@
   import { latestWins } from './lib/join'
   import { dismiss, exit, ready } from './lib/launch'
   import { layout, splits } from './lib/layout.svelte'
+  import { menuable } from './lib/menu'
   import { titleOf, type Lookups } from './lib/navigation'
   import { platform } from './lib/platform'
   import { watchPointer } from './lib/pointer'
@@ -33,8 +35,10 @@
   import { Keyboard } from './lib/terminal/keyboard.svelte'
   import { Toasts } from './lib/toasts.svelte'
   import ConnectionBar from './lib/ui/ConnectionBar.svelte'
+  import Drawer from './lib/ui/Drawer.svelte'
   import { prefersReducedMotion } from './lib/ui/motion'
   import ToastStack from './lib/ui/Toasts.svelte'
+  import AddMachine from './routes/AddMachine.svelte'
   import Agent from './routes/agent/Agent.svelte'
   import Board from './routes/board/Board.svelte'
   import Changes from './routes/changes/Changes.svelte'
@@ -44,7 +48,8 @@
   import Issue from './routes/issues/Issue.svelte'
   import Issues from './routes/issues/Issues.svelte'
   import Machine from './routes/Machine.svelte'
-  import Machines from './routes/Machines.svelte'
+  import MachinePicker from './routes/menu/MachinePicker.svelte'
+  import Menu from './routes/menu/Menu.svelte'
   import NoMachines from './routes/NoMachines.svelte'
   import Start from './routes/start/Start.svelte'
   import Terminal from './routes/terminal/Terminal.svelte'
@@ -61,6 +66,9 @@
   let terminalHead = $state(0)
   let launched = $state('')
   let shift = $state<Shift>(RESTING)
+  let pull = $state<Shift>(RESTING)
+  let menuWidth = $state(0)
+  const covers = new Covers()
   const router = new Router(routeFor(idle, 0))
   const toasts = new Toasts()
   const images: Images = {
@@ -109,6 +117,7 @@
   const barred = $derived(!split && (route.name === 'home' || chatty))
   const selected = $derived(split && pane !== null && owner === current.machine ? pane : null)
   const rooted = $derived(split && router.below?.name === 'home')
+  const steered = $derived(menuable(split, route.name))
   const keyboard = new Keyboard(globalThis)
   const toastsBelow = $derived(viewed !== undefined ? terminalHead : barred ? barHeight : 0)
   const editing = $derived(route.name === 'machine' ? machines.find((machine) => machine.id === route.id) : undefined)
@@ -127,8 +136,8 @@
     listed: () => current.agents ?? [],
   }
   const backTo = $derived(titleOf(router.below, lookups))
-  const swipeable = $derived(backSwipes(platform, router.below, split))
-  const pressed = () => backPressed(platform, router.below, openScanner.scanning)
+  const edged = $derived(edgeSwipe(platform, route.name, router.below, split))
+  const pressed = () => backPressed(platform, router.below, openScanner.scanning, covers.shown !== null)
   const backHandled = $derived(handled(pressed()))
   const changes = $derived(
     reviewedMachine === null || reviewedWorkspace === null || reviewedBoot === null
@@ -347,15 +356,22 @@
   }
 
   $effect(() => {
-    if (!swipeable) {
+    if (!steered) {
+      untrack(() => covers.shut())
+    }
+  })
+
+  $effect(() => {
+    if (edged === 'none') {
       return
     }
+    const menu = edged === 'menu'
     return watchBackSwipe(document, {
-      enabled: () => !document.documentElement.classList.contains('scanning'),
-      width: () => innerWidth,
+      enabled: () => !document.documentElement.classList.contains('scanning') && covers.shown === null,
+      width: () => (menu ? menuWidth : innerWidth),
       reduced: prefersReducedMotion,
-      onshift: (next) => (shift = next),
-      onback: goBack,
+      onshift: (next) => (menu ? (pull = next) : (shift = next)),
+      onback: menu ? () => covers.menu() : goBack,
     })
   })
 
@@ -363,7 +379,13 @@
     if (!backHandled) {
       return
     }
-    return watchBackButton({ pressed, onback: goBack, onscan: () => void openScanner.stop(), failed: toasts.failed })
+    return watchBackButton({
+      pressed,
+      onback: goBack,
+      onscan: () => void openScanner.stop(),
+      oncover: () => covers.shut(),
+      failed: toasts.failed,
+    })
   })
 
   const start = () => {
@@ -472,6 +494,21 @@
     Promise.all([commands.machinesList().then(remember), demoExit.switched(from, join(machine))]).catch(toasts.failed)
   }
 
+  const goFromCover = (next: Route) => {
+    covers.shut()
+    side(next)
+  }
+
+  const pickFromCover = (machine: number) => {
+    covers.shut()
+    void pick(machine).catch(toasts.failed)
+  }
+
+  const demoFromCover = () => {
+    covers.shut()
+    void tryDemo().catch(toasts.failed)
+  }
+
   onMount(() => {
     if (!isTauri()) {
       return
@@ -502,7 +539,9 @@
     machineName={barMachine.name}
     demo={barMachine.demo}
     bind:height={barHeight}
-    onmachines={() => side({ name: 'machines' })}
+    menuOpen={covers.shown === 'menu'}
+    onmenu={steered ? () => covers.menu() : undefined}
+    onpick={steered ? (from) => covers.picker(from) : undefined}
     onleave={() => void demoExit.leave().catch(toasts.failed)}
   />
 {/snippet}
@@ -517,6 +556,7 @@
     below={barHeight}
     onopen={choose}
     onstart={start}
+    onmachines={() => covers.picker()}
   />
 {/snippet}
 
@@ -609,19 +649,19 @@
           {#if issue !== null}
             <Issue {issue} where={whereOf(route)} {backTo} onback={goBack} onstart={startOn} />
           {/if}
-        {:else if route.name === 'machines'}
-          <Machines
-            {machines}
-            active={current.machine}
-            connection={current.connection}
+        {:else if route.name === 'add-machine'}
+          <AddMachine
+            taken={machines.map((machine) => machine.name)}
             {backTo}
             onback={goBack}
-            onpick={(machine) => void pick(machine).catch(toasts.failed)}
-            onadded={added}
-            onrouted={reload}
-            onedit={(machine) => router.go({ name: 'machine', id: machine })}
-            onrescan={(machine) => router.go({ name: 'machine', id: machine, adding: true })}
-            ondemo={() => void tryDemo().catch(toasts.failed)}
+            onadded={(machine) => {
+              router.root()
+              added(machine)
+            }}
+            onrouted={() => {
+              router.root()
+              void reload()
+            }}
           />
         {:else if editing !== undefined}
           <Machine
@@ -638,6 +678,34 @@
           <NoMachines onadded={added} ondemo={() => void tryDemo().catch(toasts.failed)} />
         {/if}
       </div>
+    {/if}
+    {#if steered}
+      <Drawer open={covers.shown === 'menu'} {pull} label="Menu" bind:width={menuWidth} onclose={() => covers.shut()}>
+        <Menu
+          machineName={barMachine.name}
+          demo={barMachine.demo}
+          connection={current.connection}
+          agents={current.agents}
+          current="agents"
+          onmachines={() => covers.picker()}
+          onentry={() => covers.shut()}
+        />
+      </Drawer>
+    {/if}
+    {#if covers.shown === 'picker'}
+      <MachinePicker
+        {machines}
+        active={current.machine}
+        connection={current.connection}
+        anchor={covers.anchor}
+        oncancel={() => covers.shut()}
+        onopened={reload}
+        onpick={pickFromCover}
+        onedit={(machine) => goFromCover({ name: 'machine', id: machine })}
+        onrescan={(machine) => goFromCover({ name: 'machine', id: machine, adding: true })}
+        onadd={() => goFromCover({ name: 'add-machine' })}
+        ondemo={demoFromCover}
+      />
     {/if}
   {/if}
   <ToastStack

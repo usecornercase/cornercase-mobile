@@ -37,17 +37,22 @@ screens, the wide terminal, a hardware keyboard and a pointer, the close confirm
   moving them into a scrolling box would rewrite them all. So `.page` only moves right by `--pane-left`. Rejected:
   two scrolling boxes, as Mail's split view.
 - **The side replaces the detail, the detail stacks**: in two panes a row of the board, the board's `Start` and the
-  bar's `Machines` `settle` their route over the base (`side` in `App`), so tapping rows swaps the agent on the right
+  picker's ⓘ, `Scan again` and `Add machine` `settle` their route over the base (`side` in `App`), so tapping rows swaps the agent on the right
   and the stack never grows behind them; what the detail opens (the terminal, changes, files, a subagent) is pushed
   as on the phone, so a subagent opened from a chat still goes back to its parent. In one pane they push as before.
-  So Machines opened from the bar in two panes no longer returns to the agent under it: its row is one tap away.
+  So a machine's screen or Add machine opened in two panes no longer returns to the agent under it: its row is one tap
+  away.
+- **The menu and the picker in two panes** (#101): the side's bar has the menu button and the machine button on every
+  route, since the board is always in sight there (`menuable`). The drawer opens over the side from the window's
+  left edge by its button only, with no edge swipe; the picker is the popover under the bar's machine button,
+  centred when opened from the drawer's card. #94 makes the menu a sidebar and its rail.
 - **The row on the right is marked**: `--selected` fill and `aria-current="true"` (`Board`'s `selected`, the open
   chat's pane on the shown machine).
 - **No back button straight over the board** (`NavBar`'s `rooted`): the board is in sight, so `‹ Agents` would only
   empty the detail. The `.start` column stays, so the title keeps its place. Every other screen keeps its back
   button and label.
 - **With nothing open**, one line in `--muted`, `Choose an agent`, 40vh down, only when the board lists an agent.
-- **No edge swipe in two panes** (`backSwipes`' third argument): the detail's left edge is not the screen's edge, and
+- **No edge swipe in two panes** (`edgeSwipe` is `none` there, the menu's included): the detail's left edge is not the screen's edge, and
   a drag there would start on the board. The back button does the same. Android's system back goes back as on the
   phone: from an agent over the board it empties the detail, and on the base it leaves the app.
 - **The agent's screen is topmost in two panes**: no connection bar above it, so its bar reaches over the safe area
@@ -59,7 +64,7 @@ screens, the wide terminal, a hardware keyboard and a pointer, the close confirm
 ## Widths
 
 - **Reading screens keep a centred column of at most 760 px** (`--column`): `Changes`, `Files`, `Issues`, `Issue` and
-  the agent's chat (header, thread, composer). **Forms keep 520 px** (`--form`): `Start`, `Machines`, `Machine`.
+  the agent's chat (header, thread, composer). **Forms keep 520 px** (`--form`): `Start`, `Add machine`, `Machine`.
   Their side padding is `--gutter` or `--gutter-form`, `max(--inset-wide, (pane − measure) / 2)`, so on a phone it is
   the 16 px it was and the screens are pixel-identical.
 - **The bar still spans the pane** (`NavBar`'s `measure`): only the sticky bar's side margins follow the screen's
@@ -111,6 +116,14 @@ screens, the wide terminal, a hardware keyboard and a pointer, the close confirm
   trackpad's or a wheel's scroll goes through the clear layer and moves the anchor. `Esc` cancels, in both modes, and
   goes no further; Tab stays among its own buttons (`cycled` in `popover.ts`), or on the dialog itself while it has none to take it (both rest while it checks again), and on closing the focus goes back to
   what had it before, the row or `Close agent`. Narrow, it is the bottom sheet it was.
+- **The keys are heard on the document while a sheet or the drawer is open** (#96, `src/lib/ui/modal.ts`: `hold`,
+  `watchModalKeys`, `modalKey`): one `keydown` listener on the document, in capture, reads `document.activeElement` at
+  each key, so `Esc` and Tab work wherever the focus is. Before, they were heard on the dialog only: while it checks
+  again both buttons rest, and Chromium drops the focus of a button disabled under it to `body`, outside the dialog,
+  so the keys never arrived and Tab left for the page behind. In capture, `Esc` also reaches nothing behind the
+  modal. `Sheet` and `Drawer` share it, with the focus taken on opening and given back on closing. The issue's two
+  other fixes were not needed: `aria-disabled` buttons, which stay focusable but would need every press guarded, and
+  focusing the dialog again when a button rests, which the document's listener makes moot.
 - **Only the screen that asked shows the confirmation**: in two panes the board and the chosen agent's screen are both
   mounted with the one `CloseAgent`, so each one's ask names it (`ask(row, 'board' | 'agent')`, `askedBy`,
   `confirmingFor`), kept by the ask's ticket, and each screen shows only its own. Before the review of 062 both showed

@@ -54,7 +54,10 @@ const draw = (
   machine: number | null = 1,
   closer: CloseAgent | null = null,
   selected: number | null = null,
-) => render(Board, { props: { machine, agents, connection, closer, selected, below, onopen: () => {}, onstart: () => {} } }).body
+) =>
+  render(Board, {
+    props: { machine, agents, connection, closer, selected, below, onopen: () => {}, onstart: () => {}, onmachines: () => {} },
+  }).body
 
 const BRANCH = [
   at(1, 'working', { title: 'Lead', rank_status: 'waiting' }),
@@ -104,6 +107,16 @@ describe('Board', () => {
 
   it('keeps the mark still without a list once it stops connecting', () => {
     expect(draw(null, { state: 'not_paired' })).not.toContain('pulsing')
+  })
+
+  it('says no machine is chosen, and offers choosing one, while none is active', () => {
+    const body = draw(null, { state: 'none' }, 0, null)
+    expect(body).toMatch(
+      /<p class="empty svelte-[\w-]+">No machine chosen\.<\/p> <div class="choose svelte-[\w-]+"><button class="button plain svelte-[\w-]+" type="button">(?:<!--[^>]*-->| )*Choose a machine/,
+    )
+    expect(body).not.toContain('class="cell')
+    expect(flat(boardSource)).toContain('<Button tone="plain" onclick={onmachines}>Choose a machine</Button>')
+    expect(flat(boardSource)).toContain('.choose { display: flex; justify-content: center; margin-top: var(--inset); }')
   })
 
   it('heads the sections in their order and leaves the empty ones out', () => {

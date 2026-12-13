@@ -28,6 +28,7 @@
     below = 0,
     onopen,
     onstart,
+    onmachines,
   }: {
     machine: number | null
     agents: Agent[] | null
@@ -37,6 +38,7 @@
     below?: number
     onopen: (pane: number) => void
     onstart: () => void
+    onmachines: () => void
   } = $props()
 
   let now = $state(Date.now())
@@ -142,7 +144,12 @@
     <h1 class="title">Agents</h1>
     <Button compact resting={connection.state !== 'connected'} onclick={onstart}>Start</Button>
   </div>
-  {#if agents === null}
+  {#if agents === null && machine === null}
+    <p class="empty">No machine chosen.</p>
+    <div class="choose">
+      <Button tone="plain" onclick={onmachines}>Choose a machine</Button>
+    </div>
+  {:else if agents === null}
     <div class="waiting">
       <Mark unit={5} pulsing={connection.state === 'connecting'} />
     </div>
@@ -236,6 +243,12 @@
     margin: 40px 0 0;
     color: var(--muted);
     text-align: center;
+  }
+
+  .choose {
+    display: flex;
+    justify-content: center;
+    margin-top: var(--inset);
   }
 
   .items {

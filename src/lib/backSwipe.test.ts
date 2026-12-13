@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   BackSwipe,
-  backSwipes,
   CLAIM,
+  edgeSwipe,
   EDGE,
   FLING,
   HOLD,
@@ -531,16 +531,19 @@ describe('watchBackSwipe', () => {
   })
 })
 
-describe('backSwipes', () => {
+describe('edgeSwipe', () => {
   const below: Route = { name: 'home' }
 
   it.each([
-    ['on iOS over another screen', 'ios', below, false, true],
-    ['on iOS on the first screen', 'ios', null, false, false],
-    ['on Android', 'android', below, false, false],
-    ['on iOS in two panes, whose detail does not start at the edge', 'ios', below, true, false],
-  ] as const)('%s', (_, on, under, split, swipes) => {
-    expect(backSwipes(on, under, split)).toBe(swipes)
+    ['goes back on iOS over another screen', 'ios', 'agent', below, false, 'back'],
+    ['opens the menu on iOS on the board', 'ios', 'home', null, false, 'menu'],
+    ['does nothing on iOS with no machine at all', 'ios', 'no-machines', null, false, 'none'],
+    ['does nothing on Android, whose edges are the system back', 'android', 'home', null, false, 'none'],
+    ['does nothing on Android over another screen', 'android', 'agent', below, false, 'none'],
+    ['does nothing in two panes, whose detail does not start at the edge', 'ios', 'agent', below, true, 'none'],
+    ['opens no menu in two panes either', 'ios', 'home', null, true, 'none'],
+  ] as const)('%s', (_, on, top, under, split, swipe) => {
+    expect(edgeSwipe(on, top, under, split)).toBe(swipe)
   })
 })
 

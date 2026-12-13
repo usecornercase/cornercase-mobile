@@ -37,7 +37,7 @@ const LOOKUPS: Lookups = {
 describe('titleOf', () => {
   it.each<[string, Route, string]>([
     ['the board', { name: 'home' }, 'Agents'],
-    ['Machines', { name: 'machines' }, 'Machines'],
+    ['Add machine', { name: 'add-machine' }, 'Add machine'],
     ['a machine by its name', { name: 'machine', id: 2 }, 'Studio'],
     ['the start screen', { name: 'start', machine: 1 }, 'Start'],
     ['an agent by its label', { name: 'agent', machine: 1, pane: 7 }, 'Fix the login'],

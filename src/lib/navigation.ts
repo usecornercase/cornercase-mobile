@@ -20,7 +20,7 @@ const agentTitle: Title<Extract<Route, { name: 'agent' }>> = (route, lookups) =>
 
 const TITLES: Titles = {
   home: () => 'Agents',
-  machines: () => 'Machines',
+  'add-machine': () => 'Add machine',
   start: () => 'Start',
   changes: (route) => route.title,
   agent: agentTitle,

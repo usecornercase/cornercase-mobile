@@ -87,25 +87,11 @@ describe('Sheet', () => {
     expect(flat(sheetSource)).toContain('aria-hidden="true" onclick={oncancel} in:veilIn out:veilOut ></button>')
   })
 
-  it('cancels on Escape, from a hardware keyboard', () => {
-    expect(flat(sheetSource)).toContain(
-      "if (event.key === 'Escape') { event.preventDefault() event.stopPropagation() oncancel() }",
-    )
-    expect(flat(sheetSource)).toContain('onkeydown={keyed}')
-  })
-
-  it('keeps Tab among its own buttons, and gives the focus back to what had it once it closes', () => {
+  it('holds the focus, Tab and Escape through the modal keys, heard on the document and not on the dialog', () => {
     const source = flat(sheetSource)
-    expect(source).toContain("if (event.key === 'Tab') { trapped(event, event.currentTarget) }")
-    expect(source).toContain(
-      'const before = document.activeElement node.focus({ preventScroll: true }) return () => { if (before instanceof HTMLElement && before.isConnected) { before.focus({ preventScroll: true }) } }',
-    )
-  })
-
-  it('keeps Tab on the dialog itself while it has no button to take it', () => {
-    expect(flat(sheetSource)).toContain(
-      'const next = cycled(items, now, event.shiftKey) ?? dialog event.preventDefault() next.focus()',
-    )
+    expect(source).toContain('const held: Attachment<HTMLElement> = (node) => hold(node, () => oncancel())')
+    expect(source).toContain('{@attach held}')
+    expect(source).not.toContain('onkeydown')
   })
 
   it('floats as a card with all its corners rounded in a wide window, over a clear layer that still cancels', () => {
@@ -129,8 +115,7 @@ describe('Sheet', () => {
 
   it('sits over the whole page, out of the screens that slide, and takes the focus', () => {
     expect(sheetSource).toContain('{@attach overPage}')
-    expect(sheetSource).toContain('{@attach focused}')
-    expect(sheetSource).toContain('node.focus({ preventScroll: true })')
+    expect(sheetSource).toContain('{@attach held}')
   })
 
   it.each([
@@ -138,7 +123,7 @@ describe('Sheet', () => {
     '.scrim { position: absolute; inset: 0; padding: 0; border: 0; background: var(--veil); touch-action: none; }',
     '.sheet { position: relative; width: 100%; max-width: 520px; margin: 0 auto;',
     'padding: var(--inset-wide) var(--inset-wide) calc(env(safe-area-inset-bottom) + var(--inset-wide));',
-    '{@attach focused} in:entering out:leaving >',
+    '{@attach held} in:entering out:leaving >',
     '.layer.floating { align-items: center; justify-content: center; }',
     '.clear { background: transparent; }',
     '.sheet.floating { width: min(360px, calc(100vw - 24px)); max-width: none; margin: 0; }',
