@@ -10,6 +10,7 @@ use crate::machines::route::{Address, Route, Token};
 use crate::machines::{Machine, MachineId};
 use crate::transport::{Exit, OutSink, Stdin, Transport};
 
+mod bots;
 mod changes;
 mod chat;
 mod clock;

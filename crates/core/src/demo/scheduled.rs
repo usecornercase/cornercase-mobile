@@ -1,7 +1,8 @@
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::SystemTime;
 
 use serde_json::{Value, json};
 
+use super::clock::seconds;
 use super::data::Planned;
 use super::dispatch::Answer;
 use super::world::{BOOT, World};
@@ -25,11 +26,6 @@ pub(super) fn entries(planned: Vec<Planned>, entered: SystemTime, offset: i64) -
     let phone = Phone { now: seconds(entered), offset };
     let times: Vec<i64> = planned.iter().map(|entry| due::at(entry, &planned, &phone)).collect();
     planned.into_iter().zip(times).map(|(entry, at)| Queued::planned(entry, at)).collect()
-}
-
-fn seconds(time: SystemTime) -> i64 {
-    let since = time.duration_since(UNIX_EPOCH).unwrap_or_default();
-    i64::try_from(since.as_secs()).unwrap_or_default()
 }
 
 pub(super) fn answer(world: &mut World, argv: &[String]) -> Answer {

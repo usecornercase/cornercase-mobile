@@ -8,7 +8,7 @@ use serde_json::json;
 use super::follow::{self, Followed};
 use super::world::World;
 use super::{
-    changes, close, context, empty, files, pull_request, queue, recap, scheduled, start, terminal, todo, usage,
+    bots, changes, close, context, empty, files, pull_request, queue, recap, scheduled, start, terminal, todo, usage,
 };
 use crate::cli::surface::Size;
 use crate::error::Error;
@@ -129,6 +129,7 @@ fn answer(world: &mut World, argv: &[String], stdin: Option<&str>) -> Answer {
         (Some("queue"), _) => scheduled::answer(world, argv),
         (Some("recap"), _) => recap::answer(world, argv),
         (Some("todo"), _) => todo::answer(world, argv),
+        (Some("bot"), _) => bots::answer(world, argv, stdin),
         (Some("read"), Some(pane)) if flagged(argv, "--json") => read(world, pane, argv),
         _ => Answer::unknown(argv),
     }
