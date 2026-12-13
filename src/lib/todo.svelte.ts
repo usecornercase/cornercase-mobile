@@ -4,14 +4,12 @@ import type {
   Toast,
   commands,
 } from './bindings'
+import { type Marks, settled, unsettled } from './marks'
 import { deliver } from './toasts'
 
 export type TodoCalls = Pick<typeof commands, 'todos' | 'todoAdd' | 'todoCheck'>
 
 type Mark = { done: boolean; id: number; settled: boolean }
-
-const unsettled = (marks: Record<number, Mark>) =>
-  Object.fromEntries(Object.entries(marks).filter(([, mark]) => !mark.settled))
 
 export class TodoState {
   readonly machine: number
@@ -20,7 +18,7 @@ export class TodoState {
   adding = $state(false)
   addError = $state<string | null>(null)
   unfolded = $state(false)
-  #marks = $state.raw<Record<number, Mark>>({})
+  #marks = $state.raw<Marks<Mark>>({})
   #calls: TodoCalls
   #tell: (toast: Toast) => void
   #nextMark = 0
@@ -44,10 +42,14 @@ export class TodoState {
     return this.#marks[item.id]?.done ?? item.done
   }
 
+  settling(item: TodoItem) {
+    return item.done && !this.ticked(item)
+  }
+
   async load() {
     let listed: TodoItem[] | null
     try {
-      listed = await this.#calls.todos()
+      listed = await this.#calls.todos(this.machine)
     } catch {
       return
     }
@@ -81,6 +83,9 @@ export class TodoState {
   }
 
   async check(item: TodoItem) {
+    if (this.settling(item)) {
+      return
+    }
     const done = !this.ticked(item)
     const id = ++this.#nextMark
     this.#marks = { ...this.#marks, [item.id]: { done, id, settled: false } }
@@ -97,14 +102,6 @@ export class TodoState {
     if (failed !== null) {
       this.#tell({ level: 'error', message: failed })
     }
-    const mark = this.#marks[item]
-    if (mark?.id !== id) {
-      return
-    }
-    if (failed === null) {
-      this.#marks = { ...this.#marks, [item]: { ...mark, settled: true } }
-    } else {
-      this.#marks = Object.fromEntries(Object.entries(this.#marks).filter(([kept]) => Number(kept) !== item))
-    }
+    this.#marks = settled(this.#marks, String(item), id, failed !== null)
   }
 }

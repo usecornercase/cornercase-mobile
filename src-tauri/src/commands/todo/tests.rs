@@ -82,15 +82,28 @@ mod reading_the_list {
     #[test]
     fn is_null_without_a_connection() {
         let ipc = Ipc::new(Studio::new().reloaded());
-        assert_eq!(ipc.invoke("todos", json!({})), Ok(Value::Null));
+        assert_eq!(ipc.invoke("todos", json!({ "machine": 1 })), Ok(Value::Null));
+    }
+
+    async fn listing(todos: &Value) -> (Ipc, u64) {
+        let line = json!({ "boot": BOOT, "revision": 2, "todos": todos }).to_string();
+        let ipc = connected_with(|fake| fake.open(APP, &[&line])).await;
+        let machine = ipc.state().active().as_ref().map(|active| active.machine().0).expect("a machine is active");
+        (ipc, machine)
     }
 
     #[tokio::test(start_paused = true)]
     async fn is_the_list_of_the_app_line_once_it_came() {
         let todos = json!([{ "id": 3, "text": "Clean the old worktrees", "done": false }]);
-        let line = json!({ "boot": BOOT, "revision": 2, "todos": todos }).to_string();
-        let ipc = connected_with(|fake| fake.open(APP, &[&line])).await;
-        assert_eq!(ipc.invoke("todos", json!({})), Ok(todos));
+        let (ipc, machine) = listing(&todos).await;
+        assert_eq!(ipc.invoke("todos", json!({ "machine": machine })), Ok(todos));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn is_null_for_a_machine_that_is_not_the_active_one() {
+        let todos = json!([{ "id": 3, "text": "Clean the old worktrees", "done": false }]);
+        let (ipc, machine) = listing(&todos).await;
+        assert_eq!(ipc.invoke("todos", json!({ "machine": machine + 1 })), Ok(Value::Null));
     }
 }
 
@@ -100,9 +113,8 @@ mod without_a_connection {
     #[rstest]
     #[case::adding("todo_add", json!({ "text": "Clean the old worktrees" }))]
     #[case::checking("todo_check", json!({ "id": 7, "done": true }))]
-    fn says_it_is_not_connected_rather_than_queueing(#[case] command: &str, #[case] args: Value) {
-        let ipc = Ipc::new(Studio::new().reloaded());
-        let refused = ipc.invoke(command, args).expect_err("nowhere to queue");
-        assert_eq!(refused, json!({ "code": "not_connected", "message": "no machine is connected" }));
+    fn queues_nothing_and_says_so(#[case] command: &str, #[case] args: Value) {
+        let refused = Ipc::new(Studio::new().reloaded()).invoke(command, args);
+        assert_eq!(refused, Err(json_of(&CommandError::not_connected())));
     }
 }

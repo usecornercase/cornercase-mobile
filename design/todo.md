@@ -36,14 +36,21 @@ checked off or put back, or started as an agent's prompt. Code: `crates/core/src
 ## In the app
 
 - **`todos-changed { machine, todos }`** goes out on a `Change::App` when the list differs from the last one sent,
-  as `agents-changed`, so the app line's other keys (`revision`, `queue`, …) cross no IPC. **`todos`** is the getter
-  read once when the state is made, for a mount or a hot reload over a running `Store`; an answer older than an event
-  already seen is dropped.
+  as `agents-changed`, so the app line's other keys (`revision`, `queue`, …) cross no IPC. **`todos(machine)`** is
+  the getter read once when the state is made, for a mount or a hot reload over a running `Store`; an answer older
+  than an event already seen is dropped. **It names its machine and answers `null` for one that is not the active
+  one** (code review of #91): on a switch the state of the new machine is made while `connect` still runs, so a
+  getter without it could hand the old machine's list to the new one, and nothing would replace it until the new
+  machine's first app line. Rejected: the machine in the answer, which would cross the old list for nothing.
 - **One `TodoState` per shown machine**, made in `App.svelte` as Recap's. Its `draft` and its fold live there, not in
   the screen, so Start and back leave them as they were; a new machine starts folded with an empty field.
 - **The box turns at once** (an optimistic mark per item, the pattern of `ChangesState.mark`): a failure takes the
   mark back and tells the reason in an error toast; a success keeps it until the next list, which drops the settled
-  marks; a second tap replaces the first. **The row moves only when the feed says so**: cornercase moves a checked
+  marks; a second tap replaces the first. The marks' bookkeeping (`unsettled`, `settled`) is shared with the viewed
+  mark in `src/lib/marks.ts`. **A checked item's box rests while it is put back** (`settling`: the feed shows it
+  checked and the mark says pending), so a second tap cannot send `done` to an item the machine still has checked,
+  which `done`'s toggle would leave pending if the `undone` failed (code review of #91); once the `undone` fails the
+  box can be tapped again, and once the feed moves the row it is a pending item. **The row moves only when the feed says so**: cornercase moves a checked
   item to the end of the list and an un-checked one to the end of the pending ones, and the next app line shows where
   it went. Rejected: moving the row on the phone, which would jump twice when the order differs.
 - **`▶` opens Start with the item's text in `Prompt`** (`start`'s `prompt`, pushed over TODO in one pane and two,
@@ -56,8 +63,9 @@ checked off or put back, or started as an agent's prompt. Code: `crates/core/src
 
 - **The screen** (`Todo.png`): the connection bar, `TODO`, the field `Add an idea…` with its `+` inside the box
   (`SearchField`'s focus ring), the pending rows (a 22 px ring, the text wrapping, `▶` as Lucide's `play`), the fold
-  `Checked off · N` and the foot at the bottom of the screen with `▶` drawn as the icon, since U+25B6 can draw as an
-  emoji. Each row has its rule across the whole width.
+  `Checked off · N` right under the last rule and the foot at the bottom of the screen with `▶` drawn as the icon, filled
+  as the mockup's, since U+25B6 can draw as an emoji. A row is 52 px with its padding (`border-box`, 4 px above and
+  below the 44 px controls) and its rule, as the mockup's (UI review of #91). Each row has its rule across the whole width.
 - **The fold hides every checked item**: the mockup draws `Checked off · 3` folded (chevron right) and still shows
   one checked row under it; the issue says the checked ones are folded under their count, so the row it draws is
   read as how a checked row looks once unfolded. The chevron turns down when unfolded (Look: what unfolds in place

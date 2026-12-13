@@ -101,7 +101,12 @@
       {#if todo.unfolded}
         <ul class="list">
           {#each checked as item (item.id)}
-            <TodoRow {item} ticked={todo.ticked(item)} resting={!connected} oncheck={check(item)} />
+            <TodoRow
+              {item}
+              ticked={todo.ticked(item)}
+              resting={!connected || todo.settling(item)}
+              oncheck={check(item)}
+            />
           {/each}
         </ul>
       {/if}
@@ -223,7 +228,6 @@
     align-items: center;
     gap: var(--gap);
     min-height: 44px;
-    margin-top: var(--inset);
     padding: 0;
     border: 0;
     border-radius: var(--radius-control);
@@ -253,5 +257,9 @@
   .play {
     display: inline-flex;
     vertical-align: -1px;
+  }
+
+  .play :global(svg) {
+    fill: currentColor;
   }
 </style>

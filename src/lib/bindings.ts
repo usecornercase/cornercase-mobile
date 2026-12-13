@@ -63,7 +63,7 @@ export const commands = {
 	startFlow: (form: StartFlow) => typedError<FlowStarted_Serialize, CommandError>(__TAURI_INVOKE("start_flow", { form })),
 	usage: (every: boolean, cached: boolean) => typedError<Usage_Serialize, CommandError>(__TAURI_INVOKE("usage", { every, cached })),
 	recap: (range: Range, fresh: boolean) => typedError<Recap_Serialize, CommandError>(__TAURI_INVOKE("recap", { range, fresh })),
-	todos: () => __TAURI_INVOKE<TodoItem_Serialize[] | null>("todos"),
+	todos: (machine: number) => __TAURI_INVOKE<TodoItem_Serialize[] | null>("todos", { machine }),
 	todoAdd: (text: string) => typedError<null, CommandError>(__TAURI_INVOKE("todo_add", { text })),
 	todoCheck: (id: number, done: boolean) => typedError<null, CommandError>(__TAURI_INVOKE("todo_check", { id, done })),
 };

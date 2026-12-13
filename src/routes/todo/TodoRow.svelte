@@ -50,12 +50,13 @@
 
 <style>
   .row {
+    box-sizing: border-box;
     display: flex;
     align-items: center;
     gap: 1px;
     min-height: 52px;
     margin: 0 calc(-1 * var(--gutter));
-    padding: 6px calc(var(--gutter) - 8px) 6px calc(var(--gutter) - 11px);
+    padding: 4px calc(var(--gutter) - 8px) 4px calc(var(--gutter) - 11px);
     border-bottom: 1px solid var(--border);
   }
 
@@ -78,8 +79,8 @@
     background: var(--hover);
   }
 
-  :global(html.pointing) .box:hover,
-  :global(html.pointing) .start:hover {
+  :global(html.pointing) .box:hover:not(:disabled),
+  :global(html.pointing) .start:hover:not(:disabled) {
     background: var(--hover);
   }
 

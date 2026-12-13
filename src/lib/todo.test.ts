@@ -18,8 +18,10 @@ describe('TodoState, the list', () => {
     expect([state.pending, state.checked]).toEqual([[], []])
   })
 
-  it('adopts the list the getter gives', async () => {
-    const state = await stateOf()
+  it('adopts the list the getter gives for its own machine', async () => {
+    const todos = vi.fn<TodoCalls['todos']>(() => Promise.resolve(LIST))
+    const state = await stateOf({ todos })
+    expect(todos.mock.calls).toEqual([[1]])
     expect(state.items).toEqual(LIST)
   })
 
@@ -150,6 +152,25 @@ describe('TodoState, checking', () => {
     void state.check(LIST[0])
     state.see({ machine: 1, todos: LIST })
     expect(state.ticked(LIST[0])).toBe(true)
+  })
+
+  it('sends no done for an item the list still shows checked while it is put back', async () => {
+    const todoCheck = vi.fn<TodoCalls['todoCheck']>(never)
+    const state = await stateOf({ todoCheck })
+    void state.check(LIST[3])
+    await state.check(LIST[3])
+    expect(todoCheck).toHaveBeenCalledOnce()
+    expect(state.settling(LIST[3])).toBe(true)
+  })
+
+  it('lets a checked item be put back again once the last try failed', async () => {
+    const todoCheck = vi.fn<TodoCalls['todoCheck']>(() => refusal('busy'))
+    const state = await stateOf({ todoCheck })
+    await state.check(LIST[3])
+    expect(state.settling(LIST[3])).toBe(false)
+    await state.check(LIST[3])
+    expect(todoCheck).toHaveBeenCalledTimes(2)
+    expect(todoCheck).toHaveBeenLastCalledWith(6, false)
   })
 
   it('lets a second tap win over the first', async () => {

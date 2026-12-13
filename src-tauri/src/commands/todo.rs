@@ -1,4 +1,5 @@
 use cornercase_core::cli::todo::{self, TodoItem};
+use cornercase_core::machines::MachineId;
 use tauri::State;
 
 use crate::commands::error::CommandError;
@@ -8,8 +9,8 @@ use crate::state::AppState;
 #[tauri::command]
 #[specta::specta]
 #[expect(clippy::needless_pass_by_value, reason = "tauri hands a command its arguments by value")]
-pub(crate) fn todos(state: State<'_, AppState>) -> Option<Vec<TodoItem>> {
-    latest_todos(&state)
+pub(crate) fn todos(state: State<'_, AppState>, machine: u64) -> Option<Vec<TodoItem>> {
+    latest_todos(&state, MachineId(machine))
 }
 
 #[tauri::command(async)]
@@ -24,8 +25,8 @@ pub(crate) async fn todo_check(state: State<'_, AppState>, id: u64, done: bool) 
     check_todo(&state, id, done).await
 }
 
-pub(crate) fn latest_todos(state: &AppState) -> Option<Vec<TodoItem>> {
-    state.active().as_ref().and_then(|active| active.store().todos())
+pub(crate) fn latest_todos(state: &AppState, machine: MachineId) -> Option<Vec<TodoItem>> {
+    state.active().as_ref().filter(|active| active.machine() == machine).and_then(|active| active.store().todos())
 }
 
 pub(crate) async fn add_todo(state: &AppState, text: &str) -> Result<(), CommandError> {

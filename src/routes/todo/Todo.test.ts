@@ -72,6 +72,13 @@ describe('Todo', () => {
     expect(body).not.toContain('Start an agent with: Move the forecast cache')
   })
 
+  it('rests the box of a checked item while it is put back', async () => {
+    const state = await stateOf({ todoCheck: never })
+    state.unfolded = true
+    void state.check(LIST[3])
+    expect(screen(state)).toMatch(/aria-checked="false" aria-label="Move the forecast cache to Swift 6" disabled=""/)
+  })
+
   it('has no fold with nothing checked', async () => {
     expect(screen(await listed([item(1, 'Ship it')]))).not.toContain('class="fold')
   })
@@ -136,6 +143,8 @@ describe('Todo', () => {
     'width: 34px; height: 34px; padding: 0; border: 0; border-radius: 6px; background: var(--brand); color: var(--on-brand);',
     'color: var(--muted); font: inherit; font-size: 14px; font-weight: 600;',
     '.foot { margin: auto 0 0; padding-top: 16px; color: var(--muted); font-size: 14px; }',
+    '.play :global(svg) { fill: currentColor; }',
+    '.fold { display: flex; align-items: center; gap: var(--gap); min-height: 44px; padding: 0;',
   ])('holds %s', (held) => {
     expect(flat(todoSource)).toContain(held)
   })
@@ -161,7 +170,9 @@ describe('TodoRow', () => {
   })
 
   it.each([
-    'min-height: 52px;',
+    '.row { box-sizing: border-box; display: flex; align-items: center; gap: 1px; min-height: 52px;',
+    'padding: 4px calc(var(--gutter) - 8px) 4px calc(var(--gutter) - 11px);',
+    ':global(html.pointing) .box:hover:not(:disabled), :global(html.pointing) .start:hover:not(:disabled) {',
     'border-bottom: 1px solid var(--border);',
     'width: 22px; height: 22px; border: 1.5px solid var(--faint); border-radius: 50%;',
     '.ticked .ring { border-color: var(--done); background: var(--done); color: var(--glass); }',
