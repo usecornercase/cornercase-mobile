@@ -29,6 +29,7 @@ const shownWith = (read: Usage_Serialize, every = false) => stateOf(() => answer
 
 const text = (body: string) =>
   body
+    .replace(/<!--.*?-->/gs, '')
     .replace(/<[^>]+>/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
