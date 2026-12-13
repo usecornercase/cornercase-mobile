@@ -4,7 +4,7 @@ The active machine's screen, under the connection bar: every agent of its projec
 
 Topics, in `design/board/`:
 
-- [Closing an agent](board/closing.md) (`crates/core/src/cli/close.rs`, `src-tauri/src/commands/close.rs`, `src/lib/closeAgent.svelte.ts`, `src/lib/rowSwipe.ts`, `src/lib/ui/Sheet.svelte`, `src/lib/ui/CloseConfirm.svelte`): where the action is, the row's swipe on iOS and long press on Android and their conflicts, the confirmation as a sheet, closing only what was confirmed, `--boot`, `Closing…` until the rows go, the Reopen toast, why nothing on disk goes and why no longer danger, the return to the board.
+- [Closing an agent](board/closing.md) (`crates/core/src/cli/close.rs`, `src-tauri/src/commands/close.rs`, `src/lib/closeAgent.svelte.ts`, `src/lib/rowSwipe.ts`, `src/lib/rowEsc.ts`, `src/lib/ui/Sheet.svelte`, `src/lib/ui/CloseConfirm.svelte`, `src/routes/board/RowMenu.svelte`): where the action is, the row's swipe on iOS (`Esc` and `Close`) and long press menu on Android and their conflicts, the confirmation as a sheet, closing only what was confirmed, `--boot`, `Closing…` until the rows go, the Reopen toast, why nothing on disk goes and why no longer danger, the return to the board.
 
 ## Rows
 
@@ -85,6 +85,13 @@ Topics, in `design/board/`:
 - **A tap opens the agent's screen** (`router.go({ name: 'agent', machine, pane })`, Look › Navigation): the chat (`design/chat.md`), whose header is read by pane from the latest rows, so while the agent works its dot keeps changing there too, the back button (`‹ Agents`), and a `Terminal` button while it has its row, which opens the agent's pane in the terminal over it, fitted to the phone (Terminal › The grid › Opening it, Terminal › Fitted by default). A pane no longer among the rows, or a route opened on another machine (Look › Navigation), says `This agent is no longer running.` under the bar and its back button (Chat › Gone). Before the first list (`agents` is `null`: connecting, a new `Store`, a restart) the screen does not know yet, so it shows the board's mark, pulsing while it connects, rather than saying the agent is gone.
 - **`Start`**, a compact primary button on the right of the board's title, opens the start screen (`design/starting-work.md`); it rests while the connection is not `connected`.
 - **The board's `h1` is `Agents`, visible, with `Start` on its row** (review of 2026-11-15): 20 px semibold, the chat's large title, on the left, and `Start` compact on the right, as iOS's large titles carry their action. Until then the `h1` was for screen readers only, since the bar names the machine, and `Start` stood alone in a row of its own: a band of 56 pt that held one button, a screen with no title for the eye, and the toasts dropping over that lone button. The bar names the machine and the route, not what the screen lists, so the title does not repeat it. Rejected: `Start` at the bottom, in the thumb's reach, where the toasts, the home indicator and the keyboard of the search field fight for the room; and the machine's name as the title, which the bar already shows.
+
+## Esc from the row
+
+- **The row's gesture sends Esc too** (#108, `Main.png` of the design of 2026-11-26): left of `Close` in the swipe on iOS, first in the long press menu on Android (Closing an agent › The swipe, The long press). A tap sends `keys --pane P --boot B esc` through the queue with the row's `pane` and `boot`, the chat's own `keys` command (`commands.keys`, Chat › Keys), from `pressEsc` in `src/lib/rowEsc.ts`, which shares `ESC` with the chat's key row (`src/lib/keys.ts`). No Rust change: the argv was already there.
+- **No confirmation** (Chat › Keys › `Esc` asks for nothing): Esc interrupts a working agent but never quits it. The row shuts after the tap, so a second Esc, which opens Claude Code's rewind, needs a second swipe.
+- **A light tap first**, as each key of the chat asks for, before the answer comes. Success shows nothing; a failure shows an error toast with cornercase's reason, a `stale_boot` included: the chat leaves silently on one because it is a screen about that agent, while the board's close check also tells it with a toast.
+- **Offered on every status**, an idle or done agent included, under the close's own condition (a closer, a row with a `boot`, `connected`, the row neither checked nor closing): one condition for the row's actions, as the chat's key row offers `Esc` whatever the agent does. Open, for the user: limiting it to agents that work or wait. What Esc does to an idle agent was not checked.
 
 ## Search
 

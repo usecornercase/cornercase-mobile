@@ -678,6 +678,8 @@
     onissues={startFromIssue}
     onmachines={() => covers.picker()}
     onscheduled={() => router.settle({ name: 'scheduled' })}
+    press={commands.keys}
+    onfailed={(message) => toasts.push({ level: 'error', message })}
   />
 {/snippet}
 

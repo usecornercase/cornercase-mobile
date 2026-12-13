@@ -3,7 +3,7 @@ import { timers, type Clock } from './chat.svelte'
 import type { Platform } from './platform'
 import type { Point } from './terminal/pinch'
 
-export const OPEN_WIDTH = 88
+export const OPEN_WIDTH = 152
 
 export const STAY = 0.5
 

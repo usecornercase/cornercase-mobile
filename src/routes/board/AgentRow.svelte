@@ -2,6 +2,7 @@
   import type { AgentRow_Serialize as Agent } from '../../lib/bindings'
   import { disclosureName, elapsed, label, place, statusName, type Row } from '../../lib/board'
   import type { Progress } from '../../lib/closeAgent.svelte'
+  import { ESC } from '../../lib/keys'
   import { OPEN_WIDTH, watchLongPress, watchRowSwipe, type RowGesture } from '../../lib/rowSwipe'
   import Hidden from '../../lib/ui/Hidden.svelte'
   import { icons } from '../../lib/ui/icons/shapes'
@@ -23,6 +24,8 @@
     onfold,
     onswipe,
     onclose,
+    onesc,
+    onhold,
   }: {
     item: Row
     agents: Agent[]
@@ -36,6 +39,8 @@
     onfold: (pane: number) => void
     onswipe: (pane: number, open: boolean) => void
     onclose: (row: Agent, from: HTMLElement | null) => void
+    onesc: (row: Agent) => void
+    onhold: (row: Agent, from: HTMLElement | null) => void
   } = $props()
 
   const row = $derived(item.row)
@@ -58,26 +63,36 @@
       })
     }
     if (gesture === 'hold') {
-      return watchLongPress(node, () => onclose(row, root))
+      return watchLongPress(node, () => onhold(row, root))
     }
   }
 </script>
 
 <div class="agent" style:--depth={item.depth} data-open={open ? '' : undefined} bind:this={root}>
   {#if gesture === 'swipe' && closable}
-    <button
-      class="close"
-      class:eased={dragged === null}
-      style:width="{OPEN_WIDTH}px"
-      style:--reveal="{-offset}px"
-      type="button"
-      tabindex={open ? undefined : -1}
-      aria-hidden={open ? undefined : 'true'}
-      onclick={() => onclose(row, root)}
-      ontouchstart={() => {}}
-    >
-      Close
-    </button>
+    <div class="actions" class:eased={dragged === null} style:width="{OPEN_WIDTH}px" style:--reveal="{-offset}px">
+      <button
+        class="act esc"
+        type="button"
+        tabindex={open ? undefined : -1}
+        aria-hidden={open ? undefined : 'true'}
+        aria-label={ESC.name}
+        onclick={() => onesc(row)}
+        ontouchstart={() => {}}
+      >
+        {ESC.label}
+      </button>
+      <button
+        class="act close"
+        type="button"
+        tabindex={open ? undefined : -1}
+        aria-hidden={open ? undefined : 'true'}
+        onclick={() => onclose(row, root)}
+        ontouchstart={() => {}}
+      >
+        Close
+      </button>
+    </div>
   {/if}
   <div
     class="layer"
@@ -166,23 +181,55 @@
     transition: transform var(--leave) ease-out;
   }
 
-  .close {
+  .actions {
     position: absolute;
     top: 0;
     right: 0;
     bottom: 0;
-    padding: 0;
-    border: none;
+    display: flex;
+    overflow: clip;
     border-radius: var(--radius-control);
-    background: var(--brand);
-    color: var(--on-brand);
-    font: inherit;
-    font-weight: 600;
     clip-path: inset(0 0 0 calc(100% - var(--reveal)));
   }
 
-  .close.eased {
+  .actions.eased {
     transition: clip-path var(--leave) ease-out;
+  }
+
+  .act {
+    flex: 1;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .act:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .esc {
+    background: linear-gradient(var(--hover), var(--hover)), var(--raised);
+    color: var(--waiting);
+  }
+
+  .esc:active {
+    background: linear-gradient(var(--selected), var(--selected)), var(--raised);
+  }
+
+  .close {
+    background: var(--brand);
+    color: var(--on-brand);
+  }
+
+  .close:active {
+    background: var(--brand-hover);
+  }
+
+  .close:focus-visible {
+    outline-color: var(--on-brand);
   }
 
   .row,
@@ -309,7 +356,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .layer.eased,
-    .close.eased {
+    .actions.eased {
       transition: none;
     }
   }
