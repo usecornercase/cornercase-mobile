@@ -146,7 +146,7 @@ describe('Attachments, attaching', () => {
   it.each<[string, Answer]>([
     ['a photo over the most cornercase pastes', refused('the image is over 32 MiB, the most cornercase pastes', 'image_too_large')],
     ['an empty photo', refused('the image is empty: there is nothing to paste', 'image_empty')],
-    ['a photo that cannot be read', refused('cannot pick a photo: the photo cannot be read: gone', 'picker')],
+    ['a photo that cannot be read', refused('cannot pick a photo: the image cannot be read: gone', 'picker')],
     ['a full pane', refused('at most 4 images can wait to be sent', 'attached_full')],
     ['images taking too much memory', refused('the images waiting to be sent take too much memory', 'attached_full')],
     ['no machine', refused('no machine is connected', 'not_connected')],

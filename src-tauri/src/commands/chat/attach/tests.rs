@@ -100,7 +100,8 @@ async fn attaching(picked: Picked, filled: impl FnOnce(&AppState)) -> Attached {
     let ipc = connected_with(|fake| answering(Out::Stdout(PASTED.to_owned()), 0)(fake, &fed)).await;
     let state = ipc.state();
     filled(&state);
-    let answer = attach_image(&state, 543, move || Ok(Some(picked))).await.map_err(|error| json_of(&error));
+    let answer =
+        attach_image(&state, 543, Error::Picker, move || Ok(Some(picked))).await.map_err(|error| json_of(&error));
     let stored = answer.as_ref().ok().and_then(Option::as_ref).and_then(|image| state.attached().get(543, image.id));
     let left = paths.iter().any(|path| Path::new(path).exists());
     Attached { answer, fed: heard.try_iter().collect(), stored, left }
@@ -114,7 +115,7 @@ async fn attached(bytes: &[u8], thumbnail: Option<&[u8]>) -> Attached {
 async fn picking(pick: Result<Option<Picked>, Error>) -> (Result<Option<AttachedImage>, Value>, Vec<Vec<Stdin>>) {
     let (fed, heard) = mpsc::channel();
     let ipc = connected_with(|fake| answering(Out::Stdout(PASTED.to_owned()), 0)(fake, &fed)).await;
-    let answer = attach_image(&ipc.state(), 543, move || pick).await.map_err(|error| json_of(&error));
+    let answer = attach_image(&ipc.state(), 543, Error::Picker, move || pick).await.map_err(|error| json_of(&error));
     (answer, heard.try_iter().collect())
 }
 
@@ -373,7 +374,8 @@ mod picking_a_photo {
         let ipc = connected_with(|fake| fake).await;
         let state = ipc.state();
         let failed = Error::Clipboard("the image cannot be decoded".to_owned());
-        let answer = attach_image(&state, 543, move || Err(failed)).await.map_err(|error| json_of(&error));
+        let answer =
+            attach_image(&state, 543, Error::Clipboard, move || Err(failed)).await.map_err(|error| json_of(&error));
         let refused = answer.expect_err("the paste failed");
         assert_eq!(refused["code"], "clipboard");
         assert_eq!(refused["message"], "cannot paste the image: the image cannot be decoded");
@@ -387,6 +389,18 @@ mod picking_a_photo {
         let (answer, fed) = picking(Ok(Some(gone))).await;
         assert_eq!(answer.expect_err("nothing to read")["code"], "picker");
         assert_eq!(fed, Vec::<Vec<Stdin>>::new());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn says_a_pasted_image_it_wrote_cannot_be_read_as_a_paste() {
+        let ipc = connected_with(|fake| fake).await;
+        let gone =
+            Picked { path: "/nonexistent/pasted.png".to_owned(), name: None, kind: Kind::Png, thumbnail_path: None };
+        let answer = attach_image(&ipc.state(), 543, Error::Clipboard, move || Ok(Some(gone))).await;
+        let refused = json_of(&answer.expect_err("nothing to read"));
+        assert_eq!(refused["code"], "clipboard");
+        let message = refused["message"].as_str().unwrap_or_default();
+        assert!(message.starts_with("cannot paste the image: the image cannot be read: "), "{message}");
     }
 
     #[tokio::test(start_paused = true)]
@@ -407,7 +421,7 @@ mod without_a_connection {
         let ipc = Ipc::new(Studio::new().reloaded());
         let shown = Arc::new(AtomicBool::new(false));
         let picker = Arc::clone(&shown);
-        let answer = attach_image(&ipc.state(), 543, move || {
+        let answer = attach_image(&ipc.state(), 543, Error::Picker, move || {
             picker.store(true, Ordering::SeqCst);
             Ok(None)
         })
