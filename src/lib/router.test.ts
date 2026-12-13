@@ -20,6 +20,7 @@ const ROW: AgentRow = {
   depth: 0,
   role: null,
   rank_status: 'working',
+  pull_request: null,
   pane: 7,
   tab: 3,
   tab_name: 'fix login',
@@ -394,6 +395,15 @@ describe('Router, a workspace', () => {
     expect(router.below).toEqual(AGENT)
     router.retab('changes')
     expect(router.current).toEqual(WORKSPACE)
+    expect(router.below).toEqual(AGENT)
+    router.back()
+    expect(router.current).toEqual(AGENT)
+  })
+
+  it('swaps the PR tab in place too, so one back leaves for the chat', () => {
+    const router = routed(AGENT, WORKSPACE)
+    router.retab('pr')
+    expect(router.current).toEqual({ ...WORKSPACE, tab: 'pr' })
     expect(router.below).toEqual(AGENT)
     router.back()
     expect(router.current).toEqual(AGENT)

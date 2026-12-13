@@ -21,6 +21,7 @@ const ROW: AgentRow = {
   depth: 0,
   role: null,
   rank_status: 'working',
+  pull_request: null,
   pane: 30,
   tab: 3,
   tab_name: 'fix login',

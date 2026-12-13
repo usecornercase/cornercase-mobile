@@ -9,6 +9,7 @@ use super::clock;
 use super::data;
 use super::files::Tree;
 use super::messages::{ASSISTANT, Said};
+use super::pull_request::{self, Pulled};
 use super::question::Question;
 use super::scheduled::{self, Queued};
 use super::surface::Row;
@@ -34,6 +35,7 @@ pub(crate) struct World {
     pub(super) seen: HashSet<(u64, String)>,
     pub(super) kept: HashMap<u64, Vec<Tab>>,
     pub(super) queued: Vec<Queued>,
+    pub(super) pulls: Vec<Pulled>,
     pub(super) told: watch::Sender<u64>,
     issued: u64,
     pastes: u64,
@@ -58,6 +60,7 @@ impl Default for World {
         let issued = issued.max().unwrap_or_default();
         let changed: HashMap<u64, SystemTime> =
             data::ages().map(|(pane, ago)| (pane, entered.checked_sub(ago).unwrap_or(entered))).collect();
+        let pulls = pull_request::listed(&mut session, data::pulls());
         dated(&mut session, &changed);
         let replies = data::replies();
         let said = seeded(&session, &changed, &replies);
@@ -77,6 +80,7 @@ impl Default for World {
             seen: HashSet::new(),
             kept: HashMap::new(),
             queued: scheduled::entries(data::scheduled(), entered),
+            pulls,
             issued,
             pastes: 0,
             entered,

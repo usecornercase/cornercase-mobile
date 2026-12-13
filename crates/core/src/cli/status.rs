@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use crate::cli::pull_request::PullRequest;
+
 #[cfg(test)]
 pub(crate) mod fixtures;
 
@@ -53,6 +55,7 @@ pub struct Workspace {
     pub branch: Option<String>,
     pub worktree: bool,
     pub tabs: Vec<Tab>,
+    pub pull_request: Option<PullRequest>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]

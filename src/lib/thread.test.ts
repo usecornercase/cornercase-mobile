@@ -48,6 +48,7 @@ const agentIn = (status: string | null, since: string | null = null): AgentRow =
   depth: 0,
   role: null,
   rank_status: status,
+  pull_request: null,
 })
 
 const ago = (millis: number) => new Date(NOW - millis).toISOString()

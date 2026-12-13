@@ -441,15 +441,15 @@ describe('App wiring', () => {
     )
   })
 
-  it("opens the workspace of an agent on top of it, on the active machine, on its Changes tab", () => {
+  it("opens the workspace of an agent on top of it, on the active machine, on its Changes tab unless told another", () => {
     expect(source).toContain(
-      "const enter = (workspace: number, title: string, boot: string) => { if (current.machine !== null) { router.go({ name: 'workspace', machine: current.machine, workspace, boot, title, tab: 'changes' }) } }",
+      "const enter = (workspace: number, title: string, boot: string, tab: WorkspaceTab = 'changes') => { if (current.machine !== null) { router.go({ name: 'workspace', machine: current.machine, workspace, boot, title, tab }) } }",
     )
   })
 
   it('draws the workspace with its tab, swapping tabs in place, a diff and a file above it, and the whole file of a diff above the diff', () => {
     expect(source).toContain(
-      "{:else if route.name === 'workspace'} {#if changes !== null && files !== null} <Workspace title={route.title} tab={route.tab} {changes} {files} {backTo} onback={goBack} ontab={(tab) => router.retab(tab)} onchange={change} onfile={read} /> {/if} {:else if route.name === 'change'} {#if changes !== null} <Diff path={route.path} {changes} {backTo} onback={goBack} onfile={read} /> {/if} {:else if route.name === 'file'} {#if files !== null} <File path={route.path} {files} {backTo} onback={goBack} /> {/if} {:else if route.name === 'start'}",
+      "{:else if route.name === 'workspace'} {#if changes !== null && files !== null && pullRequest !== null} <Workspace title={route.title} tab={route.tab} {changes} {files} pull={pullRequest} {backTo} onback={goBack} ontab={(tab) => router.retab(tab)} onchange={change} onfile={read} /> {/if} {:else if route.name === 'change'} {#if changes !== null} <Diff path={route.path} {changes} {backTo} onback={goBack} onfile={read} /> {/if} {:else if route.name === 'file'} {#if files !== null} <File path={route.path} {files} {backTo} onback={goBack} /> {/if} {:else if route.name === 'start'}",
     )
     expect(source).not.toContain('const whole')
   })
@@ -518,16 +518,16 @@ describe('App wiring', () => {
     )
   })
 
-  it('makes both states of the entered workspace together, under either tab, a diff and a file', () => {
+  it('makes the three states of the entered workspace together, under any tab, a diff and a file', () => {
     expect(source).toContain('const entered = $derived(router.workspace)')
     expect(source).toContain('const enteredMachine = $derived(entered?.machine ?? null)')
     expect(source).toContain('const enteredWorkspace = $derived(entered?.workspace ?? null)')
     expect(source).toContain('const enteredBoot = $derived(entered?.boot ?? null)')
     expect(
       source.match(
-        /enteredMachine === null \|\| enteredWorkspace === null \|\| enteredBoot === null \? null : new (ChangesState|FilesState)\( enteredMachine, enteredWorkspace, enteredBoot,/g,
+        /enteredMachine === null \|\| enteredWorkspace === null \|\| enteredBoot === null \? null : new (ChangesState|FilesState|PullRequestState)\( enteredMachine, enteredWorkspace, enteredBoot,/g,
       ),
-    ).toHaveLength(2)
+    ).toHaveLength(3)
   })
 
   it('follows the changes from the moment the workspace opens, once it listens, and leaves them after', () => {
@@ -547,6 +547,15 @@ describe('App wiring', () => {
     expect(source).toContain("const treeShown = $derived(route.name === 'workspace' && route.tab === 'files')")
     expect(source).toContain(
       '$effect(() => { const state = files if (state !== null && treeShown) { untrack(() => void state.refresh()) } })',
+    )
+  })
+
+  it('asks for the pull request each time its tab shows, untracked, and leaves it after', () => {
+    expect(source).toContain('{ read: commands.pullRequest }, (toast) => toasts.push(toast),')
+    expect(source).toContain('$effect(() => { const state = pullRequest if (state === null) { return } return () => state.stop() })')
+    expect(source).toContain("const pullShown = $derived(route.name === 'workspace' && route.tab === 'pr')")
+    expect(source).toContain(
+      '$effect(() => { const state = pullRequest if (state !== null && pullShown) { untrack(() => void state.refresh()) } })',
     )
   })
 

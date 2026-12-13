@@ -104,6 +104,7 @@ mod the_agents {
             depth: 0,
             role: None,
             rank_status: Some("working".to_owned()),
+            pull_request: None,
         }
     }
 
@@ -266,5 +267,37 @@ mod the_tree {
         let rows = agents(&snapshot);
         let times: Vec<Option<&str>> = rows.iter().map(|row| row.since.as_deref()).collect();
         assert_eq!(times, vec![None, Some(EARLIER)]);
+    }
+}
+
+mod a_pull_request {
+    use super::*;
+    use crate::cli::pull_request::PullRequest;
+
+    fn opened(number: u64) -> PullRequest {
+        PullRequest { number, title: format!("pull request {number}"), ..PullRequest::default() }
+    }
+
+    fn pulls(snapshot: &Snapshot) -> Vec<(u64, Option<u64>)> {
+        agents(snapshot).iter().map(|row| (row.pane, row.pull_request.as_ref().map(|pull| pull.number))).collect()
+    }
+
+    #[test]
+    fn rides_on_each_row_of_its_workspace() {
+        let opened_one = Workspace {
+            pull_request: Some(opened(41)),
+            ..workspace(2, vec![tab(3, vec![agent(4, "done"), agent(5, "working")])])
+        };
+        let snapshot = session(vec![project(1, vec![opened_one])]);
+        assert_eq!(pulls(&snapshot), vec![(4, Some(41)), (5, Some(41))]);
+    }
+
+    #[test]
+    fn is_none_on_a_row_of_a_workspace_without_one() {
+        let opened_one =
+            Workspace { pull_request: Some(opened(38)), ..workspace(2, vec![tab(3, vec![agent(4, "done")])]) };
+        let without = workspace(5, vec![tab(6, vec![agent(7, "done")])]);
+        let snapshot = session(vec![project(1, vec![opened_one, without])]);
+        assert_eq!(pulls(&snapshot), vec![(4, Some(38)), (7, None)]);
     }
 }

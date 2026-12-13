@@ -8,6 +8,7 @@
   import { ENTER_MS, prefersReducedMotion } from '../../lib/ui/motion'
   import Spinner from '../../lib/ui/Spinner.svelte'
   import StatusDot from '../../lib/ui/StatusDot.svelte'
+  import PullMark from './PullMark.svelte'
 
   let {
     item,
@@ -129,7 +130,12 @@
       </span>
       <span class="lines">
         <span class="title">{label(row, agents)}</span>
-        <span class="place">{place(row, agents)}</span>
+        <span class="place">
+          <span class="where">{place(row, agents)}</span>
+          {#if row.status === 'done' && row.pull_request !== null}
+            <PullMark pull={row.pull_request} />
+          {/if}
+        </span>
       </span>
       <Hidden hidden={item.hidden} attention={item.attention} />
       {#if progress === 'checking'}
@@ -265,15 +271,23 @@
   }
 
   .title,
-  .place {
+  .where {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   .place {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    min-width: 0;
     color: var(--muted);
     font-size: 13px;
+  }
+
+  .where {
+    min-width: 0;
   }
 
   .closing {
