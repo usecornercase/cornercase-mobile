@@ -215,6 +215,19 @@ mod a_seen_mark {
     }
 }
 
+mod the_sample_times {
+    use super::*;
+
+    #[test]
+    fn put_each_line_its_minutes_before_the_moment_of_entering() {
+        let entered = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000);
+        let bots = sampled(crate::demo::data::bots(), entered);
+        let reviewer = &bots.kept[0];
+        let ats: Vec<i64> = reviewer.lines.iter().map(|line| line.at).collect();
+        assert_eq!(ats, [1_000_000 - 52 * 60, 1_000_000 - 50 * 60, 1_000_000 - 5 * 60]);
+    }
+}
+
 mod the_events {
     use super::*;
 
@@ -235,6 +248,14 @@ mod the_events {
         );
         assert_eq!(first[1]["state"], THINKING);
         assert_eq!(told(&world, since, &mut count), Vec::<Value>::new());
+    }
+
+    #[test]
+    fn tell_nothing_from_the_very_moment_the_stream_opened() {
+        let mut world = World::default();
+        asked(&mut world, &["bot", "stop", "reviewer"], None);
+        let at = world.bots.news.last().expect("an event").0;
+        assert_eq!(told(&world, at, &mut 0), Vec::<Value>::new());
     }
 
     #[test]
