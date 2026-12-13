@@ -134,6 +134,9 @@ describe('Workspace', () => {
     expect(source).toContain('<Changes {changes} onopen={onchange} />')
     expect(source).toContain('{:else if tab === \'files\'} <Files {files} onopen={onfile} /> {:else} <PullRequest {pull} area={screen} /> {/if}')
     expect(source).toContain('<section class="screen" bind:this={screen}>')
+    expect(source).toContain(
+      '.screen { box-sizing: border-box; display: flex; flex-direction: column; gap: var(--inset-wide); min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); padding: var(--gap) var(--gutter) 40px; }',
+    )
     expect(source).toContain('const gone = $derived(changes.gone || files.gone || pull.gone)')
     expect(source).toContain('onclick={() => void pull.refresh()}')
     expect(source).toContain('.totals { margin: 0; padding-right: var(--inset); font-variant-numeric: tabular-nums; white-space: nowrap; }')

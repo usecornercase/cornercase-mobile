@@ -73,9 +73,11 @@
 
 <style>
   .screen {
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
     gap: var(--inset-wide);
+    min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     padding: var(--gap) var(--gutter) 40px;
   }
 
