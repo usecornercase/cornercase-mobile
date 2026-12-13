@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { AgentAccounts_Serialize as AgentAccounts, CommandError, QueueAdd } from './bindings'
 import { FlowStart } from './flowStart.svelte'
 import { AGENT_EMPTY, BRANCH_EMPTY, PLACE_EMPTY, PROMPT_EMPTY, StartForm, WORKSPACE_EMPTY } from './startForm.svelte'
-import { CLOCK_EMPTY, DATE_EMPTY } from './startLater'
+import { CLOCK_EMPTY, DATE_EMPTY, TIME_PAST } from './startLater'
 import { SCHEDULE_UNANSWERED, StartLater, type LaterCalls } from './startLater.svelte'
 
 type Added = Awaited<ReturnType<LaterCalls['queueAdd']>>
@@ -293,6 +293,26 @@ describe('StartLater, what it shows', () => {
     expect([later.repeats('agent'), later.repeats('issue'), later.repeats('flow')]).toEqual([true, false, false])
     expect(later.chips('agent', NOW)[0].label).toBe('Every 2 h')
     expect(later.chips('issue', NOW)[0].label).toBe('In 2 h')
+  })
+
+  it('gives no hint that repeats the time s error, until the time is fixed', async () => {
+    const { later } = await filled()
+    later.choose('pick')
+    later.at = '2026-12-13T09:00'
+    await later.schedule()
+    expect([later.error, later.hint('agent', [], NOW)]).toEqual([TIME_PAST, ''])
+    later.at = '2026-12-13T16:00'
+    expect(later.hint('agent', [], NOW)).toBe('Starts in 1 h 20 min.')
+  })
+
+  it('gives no hint that repeats a missing time of day', async () => {
+    const { later } = await filled()
+    later.repeat = true
+    later.choose('pick')
+    await later.schedule()
+    expect([later.error, later.hint('agent', [], NOW)]).toEqual([CLOCK_EMPTY, ''])
+    later.clock = '09:00'
+    expect(later.hint('agent', [], NOW)).toBe("Every day at 09:00, on the machine's clock.")
   })
 
   it('hints at the chosen moment', async () => {

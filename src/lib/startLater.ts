@@ -137,7 +137,8 @@ const RULES: Record<Moment, Rule> = {
       if (picked.repeat) {
         return clock === null ? 'Choose a time.' : onTheMachine(clock)
       }
-      return startsIn(inMinutes(pickedAt(picked), now), 'Choose a date and a time.')
+      const target = pickedAt(picked)
+      return Number.isNaN(target) ? 'Choose a date and a time.' : startsIn(inMinutes(target, now), 'That time has passed.')
     },
   },
 }

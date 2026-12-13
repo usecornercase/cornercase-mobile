@@ -26,10 +26,21 @@ or the CLI's refusal), so nothing was added to any queue. The mockup is `navigat
 - **A chip that cannot apply rests** (`disabled`, 40 % opacity) in its place, so nothing moves under the finger; if the
   chosen one stops applying, the first usable one is taken (`chosen`). Rejected: hiding them, which moved `Repeat` and
   the button as the switch flipped.
+- **What gives way moves the control up**: turning `Later` on swaps `Model` (and the issue's `Your words`) for a
+  one-line note, and `Repeat` swaps `Own worktree` and `Branch` for one; all sit above the control just tapped, which
+  moves up by 40 to 150 px (WKWebView has no scroll anchoring). Kept as planned for #107, against the chips' own rule
+  of resting rather than hiding, since a field that cannot be sent should not stay to be filled; noted by the UI
+  review, a choice for later (the notes could take the fields' height, or the fields could rest with a note).
 - **Chips are 44 px tall**, not the mockup's 33 pt (Look: every control at least 44 px), with `--edge`, the control's
   radius and 15 px `--soft` text; chosen, `--accent` edge on `--accent-soft` in `--text`, as the question's open tab.
 - **`Pick a time…`** opens a `Time` field under the chips, `datetime-local` (with `Repeat`, `time`), whose error line
-  carries `Choose a date and a time`, `Choose a time` or `Choose a time in the future`.
+  carries `Choose a date and a time`, `Choose a time` or `Choose a time in the future`. Before a `Schedule`, the hint
+  asks for the value (`Choose a date and a time.`, `Choose a time.`) or says `That time has passed.`; once the field
+  shows its error, the hint is empty until the time is fixed, so the same words never show twice, one under the other
+  (UI review of #107).
+- **The section's rhythm**: 4 px more between `Now · Later` and the chips (about 16 px, the mockup's 17 pt), and 16 px
+  under the section, so with the form's 8 px gap the button sits about 24 px under it, as under the prompt's error
+  line before and as in the mockup, also on `Now`.
 
 ## The argv
 

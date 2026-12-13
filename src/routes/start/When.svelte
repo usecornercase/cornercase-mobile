@@ -89,6 +89,7 @@
     flex-direction: column;
     gap: 12px;
     padding-top: 20px;
+    padding-bottom: 16px;
     border-top: 1px solid var(--border);
   }
 
@@ -109,6 +110,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--gap);
+    margin-top: 4px;
   }
 
   .chip {

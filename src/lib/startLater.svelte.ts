@@ -50,7 +50,8 @@ export class StartLater {
 
   hint(kind: Kind, usage: AccountUsage[], now: number) {
     const picked = this.#picked(kind, now)
-    return picked === null ? '' : hint(picked, kind, usage, now)
+    const refused = picked !== null && this.error !== null && whenError(picked, now) !== null
+    return picked === null || refused ? '' : hint(picked, kind, usage, now)
   }
 
   choose(moment: Moment) {

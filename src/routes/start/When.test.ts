@@ -103,11 +103,16 @@ describe('When', () => {
     )
   })
 
-  it('asks for a date and a time with Pick a time…, with its error', () => {
-    const body = drawn(made({ moment: 'pick', error: 'Choose a date and a time' }))
+  it('asks for a date and a time with Pick a time…', () => {
+    const body = drawn(made({ moment: 'pick' }))
     expect(body).toMatch(/>Time<\/label><!--]--> <input[^>]* type="datetime-local"/)
-    expect(body).toMatch(/<p class="error[^"]*" id="[^"]+">Choose a date and a time<\/p>/)
     expect(hintOf(body)?.[2]).toBe('Choose a date and a time.')
+  })
+
+  it('leaves the asking to the field s error once it is refused', () => {
+    const body = drawn(made({ moment: 'pick', error: 'Choose a date and a time' }))
+    expect(body).toMatch(/<p class="error[^"]*" id="[^"]+">Choose a date and a time<\/p>/)
+    expect(hintOf(body)?.[2]).toBe('')
   })
 
   it('asks for a time of day with Repeat', () => {
@@ -132,8 +137,8 @@ describe('When', () => {
   })
 
   it.each([
-    '.when { display: flex; flex-direction: column; gap: 12px; padding-top: 20px; border-top: 1px solid var(--border); }',
-    '.chips { display: flex; flex-wrap: wrap; gap: var(--gap); }',
+    '.when { display: flex; flex-direction: column; gap: 12px; padding-top: 20px; padding-bottom: 16px; border-top: 1px solid var(--border); }',
+    '.chips { display: flex; flex-wrap: wrap; gap: var(--gap); margin-top: 4px; }',
     'min-height: 44px; padding: 0 12px; border: 1px solid var(--edge); border-radius: var(--radius-control);',
     ".chip[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); color: var(--text); font-weight: 500; }",
     '.chip:active { background: var(--selected); }',
