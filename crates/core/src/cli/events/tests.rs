@@ -2,9 +2,11 @@ use rstest::rstest;
 use serde_json::{Value, json};
 
 use super::*;
+use crate::cli::bots::BotLine;
 use crate::cli::events::fixtures::{
-    BELL, CLIPBOARD, CLOSED, DROPPED, EXITED, LAST_MESSAGE, NOTICE, NOTICE_MACHINE, NOTICE_SOUND, OPENED,
-    OPENED_ACCOUNTS, OPENED_PARENT, RECAP_FAILED, RECAP_FINISHED, RECAP_STARTED, STATUS,
+    BELL, BOT_ANSWER, BOT_CREATED, BOT_STARTED, BOT_STATE, BOT_STEP, BOT_YOU, CLIPBOARD, CLOSED, DROPPED, EXITED,
+    LAST_MESSAGE, NOTICE, NOTICE_MACHINE, NOTICE_SOUND, OPENED, OPENED_ACCOUNTS, OPENED_PARENT, RECAP_FAILED,
+    RECAP_FINISHED, RECAP_STARTED, STATUS,
 };
 
 fn parsed(text: &str) -> Event {
@@ -31,6 +33,11 @@ fn opened(kind: Kind, parent: Option<u64>) -> What {
     What::Opened { kind, parent }
 }
 
+fn bot_line(id: u64, at: i64, kind: &str, text: &str) -> What {
+    let line = BotLine { id, at, kind: kind.to_owned(), text: text.to_owned() };
+    What::Bot { bot: "prs".to_owned(), line: Some(line), state: None }
+}
+
 mod known_events {
     use super::*;
 
@@ -52,6 +59,12 @@ mod known_events {
     )]
     #[case::dropped(DROPPED, What::Dropped { count: 12 })]
     #[case::last_message(LAST_MESSAGE, What::LastMessage { agent: "claude".into() })]
+    #[case::bot_you(BOT_YOU, bot_line(3, 1_794_560_100, "you", "review my open PRs"))]
+    #[case::bot_answer(BOT_ANSWER, bot_line(5, 1_794_560_130, "bot", "Two are blocked."))]
+    #[case::bot_step(BOT_STEP, bot_line(4, 1_794_560_101, "step", "cornercase status --json"))]
+    #[case::bot_started(BOT_STARTED, bot_line(7, 1_794_560_140, "started", "▶ started claude in shop › fix/ci"))]
+    #[case::bot_state(BOT_STATE, What::Bot { bot: "prs".into(), line: None, state: Some("thinking".into()) })]
+    #[case::bot_change(BOT_CREATED, What::Bot { bot: "prs".into(), line: None, state: None })]
     fn reads_its_variant_and_fields(#[case] text: &str, #[case] what: What) {
         assert_eq!(parsed(text).what, what);
     }
@@ -95,6 +108,8 @@ mod other_events {
     #[case::opened_a_new_kind(json!({"event": "opened", "kind": "window", "project": 1}))]
     #[case::dropped_without_a_count(json!({"event": "dropped"}))]
     #[case::last_message_without_an_agent(json!({"event": "last-message", "pane": 4}))]
+    #[case::bot_without_a_bot(json!({"event": "bot", "state": "idle"}))]
+    #[case::bot_line_without_an_id(json!({"event": "bot", "bot": "prs", "line": {"at": 1, "kind": "you"}}))]
     #[case::no_event_name(json!({"time": "t", "pane": 4}))]
     #[case::not_an_object(json!([1, 2]))]
     fn keep_an_unexpected_shape_whole(#[case] line: Value) {

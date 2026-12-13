@@ -323,7 +323,12 @@ fn pane_changed(machine: MachineId, event: &CliEvent) -> Option<Emitted> {
         What::LastMessage { .. } => {
             return Some(Emitted::LastMessage(LastMessageChanged { machine: machine.0, pane: event.pane? }));
         }
-        What::Opened { .. } | What::Closed { .. } | What::Exited { .. } | What::Notice { .. } | What::Other(_) => {
+        What::Opened { .. }
+        | What::Closed { .. }
+        | What::Exited { .. }
+        | What::Notice { .. }
+        | What::Bot { .. }
+        | What::Other(_) => {
             return None;
         }
     };
