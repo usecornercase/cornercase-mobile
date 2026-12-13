@@ -5,6 +5,7 @@ import { subagents } from '../../lib/board'
 import type { Chat } from '../../lib/chat.svelte'
 import type { Asker, CloseAgent, Closing } from '../../lib/closeAgent.svelte'
 import { closerAt } from '../../lib/closeFakes'
+import { pullRequest } from '../../lib/pullFakes'
 import Agent from './Agent.svelte'
 import agentSource from './Agent.svelte?raw'
 import { CHIPS, ROW, SINCE, chatWith, clockAt, flat, lineChat } from './agentFakes'
@@ -350,10 +351,10 @@ describe('Agent, its composer', () => {
   })
 })
 
-const header = (boxed: boolean) =>
+const header = (boxed: boolean, row: AgentRow = ROW) =>
   render(ChatHeader, {
     props: {
-      row: ROW,
+      row,
       agents: [],
       backTo: 'Agents',
       boxed,
@@ -761,5 +762,33 @@ describe('Agent, closing its agent', () => {
   it('leaves the button out of sight with the large header while the phone keyboard is open', () => {
     expect(header(true)).toMatch(/<div class="close svelte-[\w-]+ spoken">(?:<!--[^>]*-->)*<button class="button plain/)
     expect(header(false)).toMatch(/<div class="close svelte-[\w-]+">(?:<!--[^>]*-->)*<button class="button plain/)
+  })
+})
+
+describe('ChatHeader, with a pull request', () => {
+  const opened = { ...ROW, pull_request: pullRequest({ number: 41, checks: 'pending', failed: [] }) }
+
+  it('shows a chip under the large header naming it and its checks', () => {
+    const body = header(false, opened)
+    expect(body).toMatch(/<div class="chips svelte-[\w-]+">(?:<!--[^>]*-->)*<button class="chip svelte-[\w-]+" type="button" aria-label="Pull request 41, checks running">/)
+    expect(body).toMatch(/<span class="reference svelte-[\w-]+">#41<\/span>/)
+    expect(body).toMatch(/<span class="dot svelte-[\w-]+" style="background: var\(--working\);"><\/span> <span class="detail svelte-[\w-]+">checks running<\/span>/)
+    expect(body).toMatch(/<span class="state svelte-[\w-]+" style="color: var\(--done\);">/)
+  })
+
+  it('shows no chip without one', () => {
+    expect(header(false)).not.toContain('class="chips')
+  })
+
+  it('takes the chips out of sight with the large header', () => {
+    expect(header(true, opened)).toMatch(/<div class="chips svelte-[\w-]+ spoken">/)
+  })
+
+  it('opens the workspace on its PR tab', () => {
+    const source = flat(chatHeaderSource)
+    expect(source).toContain(
+      "<PullChip pull={row.pull_request} onopen={() => onworkspace(row.workspace, where(row), row.boot, 'pr')} />",
+    )
+    expect(source).toContain('{#if row.pull_request !== null} <div class="chips" class:spoken={boxed}>')
   })
 })

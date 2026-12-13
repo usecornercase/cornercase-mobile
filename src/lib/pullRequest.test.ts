@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { PullRequest_Serialize as PullRequest } from './bindings'
 import { check, CHECKS, pullRead, pullRequest } from './pullFakes'
 import {
   ago,
@@ -18,6 +19,7 @@ import {
   stateTag,
   tally,
   words,
+  type Tone,
 } from './pullRequest'
 
 const SECOND = 1000
@@ -90,7 +92,7 @@ describe('the mark of a done row', () => {
 })
 
 describe('the chip of the chat', () => {
-  it.each([
+  it.each<[Partial<PullRequest>, string, Tone]>([
     [{ state: 'merged' }, 'merged', 'merged'],
     [{ state: 'closed' }, 'closed', 'quiet'],
     [{ conflicts: true }, 'conflicts', 'waiting'],
@@ -98,7 +100,7 @@ describe('the chip of the chat', () => {
     [{ checks: 'failing', failed: [] }, 'checks failing', 'failed'],
     [{ checks: 'pending' }, 'checks running', 'working'],
     [{ checks: 'passing' }, 'checks passed', 'done'],
-  ] as const)('of %o says %s', (more, text, tone) => {
+  ])('of %o says %s', (more, text, tone) => {
     expect(chip(pullRequest(more)).detail).toEqual({ text, tone })
   })
 

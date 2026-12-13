@@ -5,6 +5,7 @@
   import { whileShown, type Chat } from '../../lib/chat.svelte'
   import type { CloseAgent } from '../../lib/closeAgent.svelte'
   import { dropped, followKeys, KeyboardTop } from '../../lib/keyboardTop.svelte'
+  import type { WorkspaceTab } from '../../lib/router.svelte'
   import { Keyboard } from '../../lib/terminal/keyboard.svelte'
   import CloseConfirm from '../../lib/ui/CloseConfirm.svelte'
   import Mark from '../../lib/ui/Mark.svelte'
@@ -49,7 +50,7 @@
     onfailed: (reason: string) => void
     ontoast: (toast: Toast) => void
     onterminal: (row: AgentRow) => void
-    onworkspace: (workspace: number, title: string, boot: string) => void
+    onworkspace: (workspace: number, title: string, boot: string, tab?: WorkspaceTab) => void
     onstart: (workspace: number) => void
   } = $props()
 

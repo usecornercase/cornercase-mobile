@@ -20,6 +20,7 @@
   import { apply, connecting, firstToConnect, onTheBar, screen, type Screen } from './lib/connection'
   import { DemoExit } from './lib/demoExit'
   import { FilesState } from './lib/files.svelte'
+  import { PullRequestState } from './lib/pullRequest.svelte'
   import { IssuesState, IssueState } from './lib/issues.svelte'
   import type { Found } from './lib/issueSweep'
   import { latestWins } from './lib/join'
@@ -29,7 +30,16 @@
   import { titleOf, type Lookups } from './lib/navigation'
   import { platform } from './lib/platform'
   import { watchPointer } from './lib/pointer'
-  import { chatOf, openedTerminal, Router, routeFor, type Route, type StartingIssue, type Where } from './lib/router.svelte'
+  import {
+    chatOf,
+    openedTerminal,
+    Router,
+    routeFor,
+    type Route,
+    type StartingIssue,
+    type Where,
+    type WorkspaceTab,
+  } from './lib/router.svelte'
   import type { Asker } from './lib/question.svelte'
   import { openScanner } from './lib/scanner.svelte'
   import { Keyboard } from './lib/terminal/keyboard.svelte'
@@ -172,6 +182,18 @@
         ),
   )
 
+  const pullRequest = $derived(
+    enteredMachine === null || enteredWorkspace === null || enteredBoot === null
+      ? null
+      : new PullRequestState(
+          enteredMachine,
+          enteredWorkspace,
+          enteredBoot,
+          { read: commands.pullRequest },
+          (toast) => toasts.push(toast),
+        ),
+  )
+
   const listing = $derived(router.latest('issues'))
   const issues = $derived(listing === null ? null : new IssuesState(listing.machine, commands))
   const shown = $derived(router.latest('issue'))
@@ -269,6 +291,23 @@
     }
   })
 
+  $effect(() => {
+    const state = pullRequest
+    if (state === null) {
+      return
+    }
+    return () => state.stop()
+  })
+
+  const pullShown = $derived(route.name === 'workspace' && route.tab === 'pr')
+
+  $effect(() => {
+    const state = pullRequest
+    if (state !== null && pullShown) {
+      untrack(() => void state.refresh())
+    }
+  })
+
   const kept = (state: IssuesState | IssueState | null) => {
     if (state === null) {
       return
@@ -306,9 +345,9 @@
     }
   }
 
-  const enter = (workspace: number, title: string, boot: string) => {
+  const enter = (workspace: number, title: string, boot: string, tab: WorkspaceTab = 'changes') => {
     if (current.machine !== null) {
-      router.go({ name: 'workspace', machine: current.machine, workspace, boot, title, tab: 'changes' })
+      router.go({ name: 'workspace', machine: current.machine, workspace, boot, title, tab })
     }
   }
 
@@ -599,12 +638,13 @@
             />
           {/if}
         {:else if route.name === 'workspace'}
-          {#if changes !== null && files !== null}
+          {#if changes !== null && files !== null && pullRequest !== null}
             <Workspace
               title={route.title}
               tab={route.tab}
               {changes}
               {files}
+              pull={pullRequest}
               {backTo}
               onback={goBack}
               ontab={(tab) => router.retab(tab)}

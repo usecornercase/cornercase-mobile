@@ -10,7 +10,7 @@ export const check = (name: string, outcome: PullCheck['outcome'], more: Partial
   name,
   workflow: 'CI',
   outcome,
-  url: `${RUNS}/${name}`,
+  url: `${RUNS}/${name.replace(/\W+/g, '-')}`,
   ...more,
 })
 

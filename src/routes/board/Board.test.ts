@@ -9,6 +9,7 @@ import { boardSearch } from '../../lib/boardSearch.svelte'
 import type { Asker, CloseAgent, Closing } from '../../lib/closeAgent.svelte'
 import { closerAt as closingAt } from '../../lib/closeFakes'
 import { folds } from '../../lib/folds.svelte'
+import { pullRequest } from '../../lib/pullFakes'
 import hiddenSource from '../../lib/ui/Hidden.svelte?raw'
 import Board from './Board.svelte'
 import boardSource from './Board.svelte?raw'
@@ -142,14 +143,14 @@ describe('Board', () => {
     const body = draw([at(7, 'waiting', { title: 'Fix login', workspace_count: 3, workspace_name: 'login', since })])
     expect(body).toContain('aria-label="Waiting"')
     expect(body).toMatch(/<span class="title svelte-[\w-]+">Fix login<\/span>/)
-    expect(body).toMatch(/<span class="place svelte-[\w-]+">shop › login<\/span>/)
+    expect(body).toMatch(/<span class="where svelte-[\w-]+">shop › login<\/span>/)
     expect(body).toMatch(/<span class="time svelte-[\w-]+">5 min<\/span>/)
   })
 
   it('names the agent and only the project when the row has no title and one workspace', () => {
     const body = draw([at(1, 'done')])
     expect(body).toMatch(/<span class="title svelte-[\w-]+">codex<\/span>/)
-    expect(body).toMatch(/<span class="place svelte-[\w-]+">shop<\/span>/)
+    expect(body).toMatch(/<span class="where svelte-[\w-]+">shop<\/span>/)
   })
 
   it('shows no time when it does not know since when', () => {
@@ -399,8 +400,8 @@ describe('Board', () => {
     ]
     const body = draw(flow, CONNECTED, 0, unfolded(25, 1))
     expect(titles(body)).toEqual(['Ship login', 'coder'])
-    expect(body).toMatch(/<span class="place svelte-[\w-]+">shop · orchestrator<\/span>/)
-    expect(body).toMatch(/<span class="place svelte-[\w-]+">Write the form<\/span>/)
+    expect(body).toMatch(/<span class="where svelte-[\w-]+">shop · orchestrator<\/span>/)
+    expect(body).toMatch(/<span class="where svelte-[\w-]+">Write the form<\/span>/)
   })
 
   it('keeps every branch folded without a machine', () => {
@@ -663,5 +664,33 @@ describe('Closing an agent from the board', () => {
     )
     expect(board).toContain("if (swiped !== null && connection.state !== 'connected') { shut() }")
     expect(flat(rowSource)).toContain("<div class=\"agent\" style:--depth={item.depth} data-open={open ? '' : undefined} bind:this={root}>")
+  })
+})
+
+describe('Board, with pull requests', () => {
+  const opened = pullRequest({ number: 38, checks: 'passing', failed: [] })
+
+  it('marks a done row after its place with its pull request, spoken as one', () => {
+    const body = draw([at(1, 'done', { pull_request: opened })])
+    expect(body).toMatch(
+      /<span class="place svelte-[\w-]+"><span class="where svelte-[\w-]+">shop<\/span> (?:<!--[^>]*-->)*<span class="pull svelte-[\w-]+" role="img" aria-label="pull request 38, checks passing" style="color: var\(--done\);"><span class="text svelte-[\w-]+" aria-hidden="true">#38 ✓<\/span><\/span>/,
+    )
+  })
+
+  it('crosses out the mark of a closed pull request', () => {
+    expect(draw([at(1, 'done', { pull_request: { ...opened, state: 'closed' } })])).toMatch(
+      /<span class="text svelte-[\w-]+ struck" aria-hidden="true">#38<\/span>/,
+    )
+  })
+
+  it('marks no row that is not done, nor a done row without a pull request', () => {
+    expect(draw([at(1, 'working', { pull_request: opened })])).not.toContain('class="pull')
+    expect(draw([at(1, 'done')])).not.toContain('class="pull')
+  })
+
+  it('keeps the ellipsis on the place and never shrinks the mark', () => {
+    const source = flat(rowSource)
+    expect(source).toContain('.title, .where { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }')
+    expect(source).toContain("{#if row.status === 'done' && row.pull_request !== null} <PullMark pull={row.pull_request} /> {/if}")
   })
 })

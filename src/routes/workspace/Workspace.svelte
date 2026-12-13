@@ -1,15 +1,19 @@
 <script lang="ts">
   import { CLOSED, type ChangesState } from '../../lib/changes.svelte'
   import type { FilesState } from '../../lib/files.svelte'
+  import type { PullRequestState } from '../../lib/pullRequest.svelte'
   import type { WorkspaceTab } from '../../lib/router.svelte'
   import NavBar from '../../lib/ui/NavBar.svelte'
   import Segmented from '../../lib/ui/Segmented.svelte'
+  import ToolButton from '../../lib/ui/ToolButton.svelte'
   import Changes from '../changes/Changes.svelte'
   import Files from '../files/Files.svelte'
+  import PullRequest from '../pull/PullRequest.svelte'
 
   const TABS: [WorkspaceTab, string][] = [
     ['changes', 'Changes'],
     ['files', 'Files'],
+    ['pr', 'PR'],
   ]
 
   let {
@@ -17,6 +21,7 @@
     tab,
     changes,
     files,
+    pull,
     backTo,
     onback,
     ontab,
@@ -27,6 +32,7 @@
     tab: WorkspaceTab
     changes: ChangesState
     files: FilesState
+    pull: PullRequestState
     backTo: string | null
     onback: () => void
     ontab: (tab: WorkspaceTab) => void
@@ -36,7 +42,7 @@
 
   const listed = $derived(changes.listed)
   const changed = $derived(listed?.files.length ?? 0)
-  const gone = $derived(changes.gone || files.gone)
+  const gone = $derived(changes.gone || files.gone || pull.gone)
 </script>
 
 <section class="screen">
@@ -44,6 +50,8 @@
     {#snippet right()}
       {#if tab === 'changes' && listed !== null}
         <p class="totals"><span class="plus">+{listed.added}</span> <span class="minus">−{listed.removed}</span></p>
+      {:else if tab === 'pr'}
+        <ToolButton label="Ask again" icon="rotate-ccw" size={22} disabled={pull.loading} onclick={() => void pull.refresh()} />
       {/if}
     {/snippet}
   </NavBar>
@@ -53,8 +61,10 @@
     <Segmented label="What to show" options={TABS} counts={{ changes: changed }} bind:value={() => tab, ontab} />
     {#if tab === 'changes'}
       <Changes {changes} onopen={onchange} />
-    {:else}
+    {:else if tab === 'files'}
       <Files {files} onopen={onfile} />
+    {:else}
+      <PullRequest {pull} />
     {/if}
   {/if}
 </section>
