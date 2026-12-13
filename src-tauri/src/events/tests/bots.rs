@@ -101,3 +101,16 @@ mod what_a_bot_said {
         assert_eq!(serde_json::to_value(heard).expect("an event serializes"), expected);
     }
 }
+
+mod which_changes_touch_the_list {
+    use cornercase_core::store::Change;
+
+    use super::super::super::touches_bots;
+
+    #[test]
+    fn only_the_app_feed_does() {
+        assert!(touches_bots(&Change::App));
+        assert!(!touches_bots(&Change::Session));
+        assert!(!touches_bots(&Change::Reopened));
+    }
+}

@@ -198,3 +198,18 @@ mod the_replies {
         assert_eq!(rotated, ["d", "b", "f", "c"]);
     }
 }
+
+mod how_long_a_turn_thinks {
+    use super::*;
+    use crate::demo::chat::thinking;
+
+    #[rstest]
+    #[case(0, 2)]
+    #[case(1, 3)]
+    #[case(2, 4)]
+    #[case(3, 2)]
+    #[case(7, 3)]
+    fn takes_two_to_four_seconds_by_its_seed(#[case] seed: u64, #[case] seconds: u64) {
+        assert_eq!(thinking(seed), Duration::from_secs(seconds));
+    }
+}
