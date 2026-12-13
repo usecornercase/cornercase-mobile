@@ -49,6 +49,10 @@ impl DemoTransport {
     pub fn new() -> Self {
         Self::default()
     }
+
+    pub fn local(offset_minutes: i32) -> Self {
+        Self { world: Arc::new(Mutex::new(World::local(i64::from(offset_minutes) * 60))) }
+    }
 }
 
 impl Transport for DemoTransport {

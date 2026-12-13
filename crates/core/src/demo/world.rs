@@ -45,14 +45,14 @@ pub(crate) struct World {
 
 impl Default for World {
     fn default() -> Self {
+        Self::local(0)
+    }
+}
+
+impl World {
+    pub(super) fn local(offset: i64) -> Self {
         let entered = SystemTime::now();
-        let mut session = Snapshot {
-            boot: BOOT.to_owned(),
-            revision: 1,
-            version: served::version().to_owned(),
-            groups: Vec::new(),
-            projects: data::projects(),
-        };
+        let mut session = sample();
         let trees = data::trees();
         let diffs = changes::diffs(data::changes(), &trees);
         let issued =
@@ -79,13 +79,23 @@ impl Default for World {
             diffs,
             seen: HashSet::new(),
             kept: HashMap::new(),
-            queued: scheduled::entries(data::scheduled(), entered),
+            queued: scheduled::entries(data::scheduled(), entered, offset),
             pulls,
             issued,
             pastes: 0,
             entered,
             started: Instant::now(),
         }
+    }
+}
+
+fn sample() -> Snapshot {
+    Snapshot {
+        boot: BOOT.to_owned(),
+        revision: 1,
+        version: served::version().to_owned(),
+        groups: Vec::new(),
+        projects: data::projects(),
     }
 }
 

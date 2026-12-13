@@ -19,7 +19,7 @@
   import { Covers } from './lib/covers.svelte'
   import { Chat, timers, touches, whileShown } from './lib/chat.svelte'
   import { apply, connecting, firstToConnect, onTheBar, screen, type Screen } from './lib/connection'
-  import { DemoExit } from './lib/demoExit'
+  import { DemoExit, zoneOffset } from './lib/demoExit'
   import { FilesState } from './lib/files.svelte'
   import { PullRequestState } from './lib/pullRequest.svelte'
   import { IssuesState, IssueState } from './lib/issues.svelte'
@@ -539,7 +539,7 @@
   const tryDemo = async () => {
     show(connecting(DEMO_MACHINE))
     router.root()
-    await commands.demoStart()
+    await commands.demoStart(zoneOffset(new Date()))
     await reload()
   }
 

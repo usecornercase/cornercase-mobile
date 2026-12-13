@@ -5,6 +5,9 @@ use serde_json::{Value, json};
 use super::data::Planned;
 use super::dispatch::Answer;
 use super::world::{BOOT, World};
+use due::Phone;
+
+mod due;
 
 const MINUTE: i64 = 60;
 const RESULT_AFTER: i64 = 10 * MINUTE;
@@ -17,9 +20,10 @@ pub(super) struct Queued {
     pane: Option<u64>,
 }
 
-pub(super) fn entries(planned: Vec<Planned>, entered: SystemTime) -> Vec<Queued> {
-    let now = seconds(entered);
-    planned.into_iter().map(|entry| Queued::planned(entry, now)).collect()
+pub(super) fn entries(planned: Vec<Planned>, entered: SystemTime, offset: i64) -> Vec<Queued> {
+    let phone = Phone { now: seconds(entered), offset };
+    let times: Vec<i64> = planned.iter().map(|entry| due::at(entry, &planned, &phone)).collect();
+    planned.into_iter().zip(times).map(|(entry, at)| Queued::planned(entry, at)).collect()
 }
 
 fn seconds(time: SystemTime) -> i64 {
@@ -105,22 +109,13 @@ fn shown(world: &World, at: usize) -> Answer {
 }
 
 impl Queued {
-    fn planned(entry: Planned, now: i64) -> Self {
-        let at = now + entry.minutes * MINUTE;
+    fn planned(entry: Planned, at: i64) -> Self {
         let started = (!matches!(entry.state.as_str(), "pending" | "starting")).then_some(at);
         Self { entry, at, started, pane: None }
     }
 
     fn run_of(routine: &Planned, id: u64, now: i64) -> Self {
-        let entry = Planned {
-            id,
-            state: "pending".to_owned(),
-            repeat: None,
-            paused: false,
-            routine: Some(routine.id),
-            result: None,
-            ..routine.clone()
-        };
+        let entry = Planned { id, repeat: None, paused: false, routine: Some(routine.id), ..routine.clone() };
         Self { entry, at: now, started: None, pane: None }
     }
 

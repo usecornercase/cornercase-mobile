@@ -192,7 +192,7 @@ describe('App wiring', () => {
 
   it('enters the demo on its board, shown as connecting to it before it starts so none of its events is lost, then lists it', () => {
     expect(source).toContain(
-      'const tryDemo = async () => { show(connecting(DEMO_MACHINE)) router.root() await commands.demoStart() await reload() }',
+      'const tryDemo = async () => { show(connecting(DEMO_MACHINE)) router.root() await commands.demoStart(zoneOffset(new Date())) await reload() }',
     )
     expect(source.match(/tryDemo\(\)/g)).toHaveLength(2)
   })

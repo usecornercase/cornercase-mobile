@@ -16,6 +16,8 @@ const COUPONS: u64 = 32;
 const TRIAGE: u64 = 35;
 const AUDIT: u64 = 36;
 const TRIAGED: u64 = 37;
+const HOUR: i64 = 3_600;
+const DAY: i64 = 86_400;
 
 async fn asked(store: &Store, argv: Vec<String>) -> Result<String, Error> {
     let queue = store.queue().expect("the demo has a queue");
@@ -79,13 +81,18 @@ mod the_feed {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn places_the_times_around_the_moment_the_demo_opened() {
+    async fn places_the_routines_and_their_runs_on_their_clocks() {
         let (store, _) = entered().await;
         let triaged = entry(&store, TRIAGED);
         let failed = entry(&store, NIGHTLY_FAILED);
+        let nightly = entry(&store, NIGHTLY);
         assert_eq!(triaged.started, Some(triaged.at));
-        assert_eq!(entry(&store, COUPONS).at - triaged.at, 360 * 60);
-        assert_eq!(entry(&store, NIGHTLY).at - failed.at, 24 * 60 * 60);
+        assert_eq!(failed.at % DAY, 3 * HOUR);
+        assert_eq!(nightly.at - failed.at, DAY);
+        assert_eq!(entry(&store, TRIAGE).at % DAY, 9 * HOUR);
+        assert_eq!(entry(&store, AUDIT).at % DAY, 9 * HOUR);
+        let opened = entry(&store, COUPONS).at - 180 * 60;
+        assert!(triaged.at <= opened && triaged.at / DAY == opened / DAY, "{} against {opened}", triaged.at);
         assert!(triaged.result);
         assert_eq!(entry(&store, COUPONS).started, None);
     }

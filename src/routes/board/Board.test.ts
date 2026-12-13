@@ -123,7 +123,7 @@ describe('Board', () => {
     expect(body).toContain('aria-label="Search agents"')
     expect(body).toMatch(/<h2 class="section svelte-[\w-]+">Waiting<\/h2>/)
     expect(body).toMatch(
-      /<button class="row svelte-[\w-]+" type="button"><span class="mark svelte-[\w-]+">(<!--[^>]*-->)?<svg class="dot[^"]*"[^>]*aria-label="Failed"[^]*?<span class="title svelte-[\w-]+">Nightly dependency bump<\/span> <span class="place svelte-[\w-]+">Scheduled · failed [^<]+<\/span><\/span> <span class="time svelte-[\w-]+">6 h<\/span><\/button>/,
+      /<button class="row svelte-[\w-]+ dense" type="button">(<!--[^>]*-->)*<span class="mark svelte-[\w-]+">(<!--[^>]*-->)?<svg class="dot[^"]*"[^>]*aria-label="Failed"[^]*?<span class="title svelte-[\w-]+">Nightly dependency bump<\/span> <span class="sub svelte-[\w-]+">(<!--[^>]*-->)*<span class="text">Scheduled · failed [^<]+<\/span><\/span><\/span> (<!--[^>]*-->)*<span class="right svelte-[\w-]+">(<!--[^>]*-->)*6 h(<!--[^>]*-->)*<\/span>/,
     )
   })
 

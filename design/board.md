@@ -29,7 +29,7 @@ Topics, in `design/board/`:
 
 ## Failed scheduled entries
 
-- **At the end of `Waiting`** (#106, `Main.png`; `src/routes/board/ScheduledRow.svelte`): each failed or missed entry of cornercase's queue that still stands ([Scheduled work](scheduled.md) › Where an entry shows) is a row after the agents of `Waiting`, under a `Waiting` header of its own when no agent waits: the red ✕, its label, `Scheduled · failed at 03:00` (`missed at`, or the day when not today), and how long ago. A tap opens the Scheduled screen; it has no swipe, long press or fold, since it is no agent.
+- **At the end of `Waiting`** (#106, `Main.png`; `src/routes/board/ScheduledRow.svelte`, which draws the Scheduled screen's `EntryRow` in its `dense` form: the agent row's 14 px dot column, title size and one-line 13 px time, so the board keeps one look and the two screens share one row): each failed or missed entry of cornercase's queue that still stands ([Scheduled work](scheduled.md) › Where an entry shows) is a row after the agents of `Waiting`, under a `Waiting` header of its own when no agent waits: the red ✕, its label, `Scheduled · failed at 03:00` (`missed at`, or the day when not today), and how long ago. A tap opens the Scheduled screen; it has no swipe, long press or fold, since it is no agent.
 - **Not counted in the Agents badge**: the menu says `N failed` beside `Scheduled` instead (`Drawer.png`).
 - **Searched by its label and its project**, as an agent's row by its names; `No agents running.` shows only when there are no agents and no failed entries.
 

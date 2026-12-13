@@ -10,6 +10,8 @@
     emblem = null,
     failed = false,
     busy = false,
+    dense = false,
+    popup = false,
     mark,
     right,
     onclick,
@@ -20,6 +22,8 @@
     emblem?: IconName | null
     failed?: boolean
     busy?: boolean
+    dense?: boolean
+    popup?: boolean
     mark?: Snippet
     right?: Snippet
     onclick?: (from: HTMLElement) => void
@@ -46,15 +50,17 @@
 {#if onclick}
   <button
     class="row"
+    class:dense
     type="button"
     aria-busy={busy ? 'true' : undefined}
+    aria-haspopup={popup ? 'dialog' : undefined}
     onclick={(event) => onclick(event.currentTarget)}
     ontouchstart={() => {}}
   >
     {@render body()}
   </button>
 {:else}
-  <div class="row">{@render body()}</div>
+  <div class="row" class:dense>{@render body()}</div>
 {/if}
 
 <style>
@@ -105,6 +111,10 @@
     display: flex;
     flex: none;
     justify-content: center;
+    width: 30px;
+  }
+
+  .dense .mark {
     width: 14px;
     margin-right: calc(var(--inset-wide) - var(--inset));
   }
@@ -125,6 +135,10 @@
 
   .title {
     font-size: 17px;
+  }
+
+  .dense .title {
+    font-size: inherit;
   }
 
   .sub {
@@ -151,5 +165,14 @@
     font-size: 14px;
     font-variant-numeric: tabular-nums;
     text-align: right;
+  }
+
+  .dense .right {
+    display: block;
+    min-width: 0;
+    max-width: none;
+    overflow: hidden;
+    font-size: 13px;
+    white-space: nowrap;
   }
 </style>

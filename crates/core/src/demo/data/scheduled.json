@@ -5,7 +5,6 @@
     "project": "/Users/demo/src/acme-store",
     "agent": "claude",
     "state": "pending",
-    "minutes": 1080,
     "repeat": "day 03:00"
   },
   {
@@ -14,7 +13,6 @@
     "project": "/Users/demo/src/acme-store",
     "agent": "claude",
     "state": "failed",
-    "minutes": -360,
     "reason": "npm ci failed",
     "routine": 30
   },
@@ -52,7 +50,6 @@
     "project": "/Users/demo/src/acme-store",
     "agent": "claude",
     "state": "pending",
-    "minutes": 1260,
     "repeat": "weekday 09:00"
   },
   {
@@ -61,7 +58,6 @@
     "project": "/Users/demo/src/weather-kit",
     "agent": "claude",
     "state": "pending",
-    "minutes": 4140,
     "repeat": "monday 09:00",
     "paused": true
   },
@@ -71,7 +67,6 @@
     "project": "/Users/demo/src/acme-store",
     "agent": "claude",
     "state": "removed",
-    "minutes": -180,
     "routine": 35,
     "result": "Labelled **4 issues**: two bugs, one feature request and one question. Closed #208 as a duplicate of #191."
   }

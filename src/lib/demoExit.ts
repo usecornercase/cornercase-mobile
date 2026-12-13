@@ -1,5 +1,7 @@
 import { DEMO_MACHINE, type commands } from './bindings'
 
+export const zoneOffset = (now: Date) => -now.getTimezoneOffset()
+
 export type DemoCalls = Pick<typeof commands, 'demoLeave'>
 
 export type Screens = {

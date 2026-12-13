@@ -137,7 +137,7 @@ mod the_demo {
     async fn stays_connected_back_in_the_foreground() {
         let studio = Studio::new();
         let recorder = Recorder::default();
-        enter(&studio.state, recorder.clone(), spawned);
+        enter(&studio.state, recorder.clone(), spawned, 0);
         settle().await;
         let before = recorder.connections();
 

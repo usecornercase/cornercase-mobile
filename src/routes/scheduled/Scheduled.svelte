@@ -126,6 +126,7 @@
               sub={routineLine(entry)}
               emblem="repeat"
               busy={busy(entry)}
+              popup
               onclick={(anchor) => (asking = { id: entry.id, anchor })}
             >
               {#snippet right()}

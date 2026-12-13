@@ -110,6 +110,24 @@ describe('Scheduled', () => {
     expect(body).toMatch(/<span class="emblem svelte-[\w-]+" aria-hidden="true"><svg[^>]*width="18"[^]*?<rect x="2" y="2" width="20" height="8" rx="2">/)
   })
 
+  it('tells readers that a routine opens a dialog, and no other row', () => {
+    const body = screen()
+    expect(body.match(/aria-haspopup="dialog"/g)).toHaveLength(3)
+    expect(body).toMatch(/<button class="row svelte-[\w-]+" type="button" aria-haspopup="dialog">(<!--[^>]*-->)*<span class="emblem[^]*?Nightly dependency bump<\/span> <span class="sub[^]*?daily 03:00/)
+  })
+
+  it('puts the dot of a started run in the emblems\' column, so its title lines up with the others', () => {
+    expect(flat(rowSource)).toContain('.mark { display: flex; flex: none; justify-content: center; width: 30px; }')
+    expect(flat(rowSource)).toContain('.dense .mark { width: 14px; margin-right: calc(var(--inset-wide) - var(--inset)); }')
+  })
+
+  it("keeps the board's sizes on a dense row, as an agent's row", () => {
+    expect(flat(rowSource)).toContain('.dense .title { font-size: inherit; }')
+    expect(flat(rowSource)).toContain(
+      '.dense .right { display: block; min-width: 0; max-width: none; overflow: hidden; font-size: 13px; white-space: nowrap; }',
+    )
+  })
+
   it('opens the agent of a started run while it is on the board, else its result', () => {
     expect(flat(scheduledSource)).toContain('const open = (entry: Entry) => (entry.pane === null ? onrun(entry) : onopen(entry.pane))')
   })

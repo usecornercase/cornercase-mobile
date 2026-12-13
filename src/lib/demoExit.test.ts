@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { DEMO_MACHINE } from './bindings'
 import { gate, ok, refused } from './chatFakes'
-import { DemoExit, type DemoCalls } from './demoExit'
+import { DemoExit, zoneOffset, type DemoCalls } from './demoExit'
 
 const MAC = 3
 
@@ -68,5 +68,14 @@ describe('DemoExit.switched', () => {
     await exit.switched(MAC, Promise.resolve())
     await exit.switched(null, Promise.resolve())
     expect(screens.reload).not.toHaveBeenCalled()
+  })
+})
+
+describe('zoneOffset', () => {
+  it('gives the minutes the phone is ahead of UTC', () => {
+    const madrid = { getTimezoneOffset: () => -60 } as Date
+    const newYork = { getTimezoneOffset: () => 300 } as Date
+    expect(zoneOffset(madrid)).toBe(60)
+    expect(zoneOffset(newYork)).toBe(-300)
   })
 })

@@ -45,7 +45,7 @@ mod entering {
         studio.state.replace_network(NONE);
         let recorder = Recorder::default();
 
-        enter(&studio.state, recorder.clone(), spawned);
+        enter(&studio.state, recorder.clone(), spawned, 0);
         settle().await;
 
         assert_eq!(current(&studio.state).machine, Some(DEMO.0));
@@ -58,7 +58,7 @@ mod entering {
     async fn neither_remembers_nor_asks_for_the_demo_routes() {
         let studio = Studio::new();
         let recorder = Recorder::default();
-        enter(&studio.state, recorder.clone(), spawned);
+        enter(&studio.state, recorder.clone(), spawned, 0);
         settle().await;
         assert!(is_connected(&studio.state), "{:?}", current(&studio.state));
         assert_eq!(recorder.toasts(), []);
@@ -67,7 +67,7 @@ mod entering {
     #[tokio::test(start_paused = true)]
     async fn takes_the_place_of_the_active_machine() {
         let studio = connected_studio();
-        enter(&studio.state, Recorder::default(), spawned);
+        enter(&studio.state, Recorder::default(), spawned, 0);
         assert_eq!(active_machine(&studio.state), Some(DEMO));
         assert!(studio.state.active().as_ref().is_some_and(Active::is_demo));
     }
@@ -84,7 +84,7 @@ mod leaving {
     #[tokio::test(start_paused = true)]
     async fn goes_back_to_the_machine_active_before() {
         let studio = connected_studio();
-        enter(&studio.state, Recorder::default(), spawned);
+        enter(&studio.state, Recorder::default(), spawned, 0);
         settle().await;
 
         leave(&studio.state, Recorder::default(), &studio_serving()).expect("the demo is left");
@@ -97,8 +97,8 @@ mod leaving {
     #[tokio::test(start_paused = true)]
     async fn after_entering_twice_still_goes_back_to_the_machine_before() {
         let studio = connected_studio();
-        enter(&studio.state, Recorder::default(), spawned);
-        enter(&studio.state, Recorder::default(), spawned);
+        enter(&studio.state, Recorder::default(), spawned, 0);
+        enter(&studio.state, Recorder::default(), spawned, 0);
         leave(&studio.state, Recorder::default(), &studio_serving()).expect("the demo is left");
         assert_eq!(active_machine(&studio.state), Some(studio.id));
     }
@@ -107,7 +107,7 @@ mod leaving {
     async fn ends_with_no_machine_when_there_was_none() {
         let studio = Studio::new();
         let recorder = Recorder::default();
-        enter(&studio.state, Recorder::default(), spawned);
+        enter(&studio.state, Recorder::default(), spawned, 0);
 
         leave(&studio.state, recorder.clone(), &studio_serving()).expect("the demo is left");
 
@@ -118,7 +118,7 @@ mod leaving {
     #[tokio::test(start_paused = true)]
     async fn ends_with_no_machine_when_the_one_before_is_gone() {
         let studio = connected_studio();
-        enter(&studio.state, Recorder::default(), spawned);
+        enter(&studio.state, Recorder::default(), spawned, 0);
         studio.state.machines(|machines| machines.remove(studio.id).map_err(CommandError::from)).expect("removed");
         leave(&studio.state, Recorder::default(), &studio_serving()).expect("the demo is left");
         assert_eq!(active_machine(&studio.state), None);
@@ -140,7 +140,7 @@ mod in_the_machines {
     #[tokio::test(start_paused = true)]
     async fn the_demo_is_listed_last_as_the_active_one_with_no_route() {
         let studio = connected_studio();
-        enter(&studio.state, Recorder::default(), spawned);
+        enter(&studio.state, Recorder::default(), spawned, 0);
 
         let listed = list(&studio.state).expect("the machines load");
 
@@ -163,7 +163,7 @@ mod in_the_machines {
     async fn removing_the_demo_leaves_it_and_keeps_the_machines_as_they_were() {
         let studio = connected_studio();
         let before = list(&studio.state).expect("the machines load");
-        enter(&studio.state, Recorder::default(), spawned);
+        enter(&studio.state, Recorder::default(), spawned, 0);
 
         remove_or_leave(&studio.state, Recorder::default(), &studio_serving(), DEMO).expect("the demo is left");
 
@@ -186,7 +186,7 @@ mod connecting {
     #[tokio::test(start_paused = true)]
     async fn to_another_machine_leaves_the_demo() {
         let studio = Studio::new();
-        enter(&studio.state, Recorder::default(), spawned);
+        enter(&studio.state, Recorder::default(), spawned, 0);
 
         switch_to(&studio.state, Recorder::default(), &studio_serving(), studio.id).expect("the studio connects");
 
@@ -201,7 +201,7 @@ mod connecting {
     #[tokio::test(start_paused = true)]
     async fn to_the_demo_while_in_it_stays_there() {
         let studio = connected_studio();
-        enter(&studio.state, Recorder::default(), spawned);
+        enter(&studio.state, Recorder::default(), spawned, 0);
         let recorder = Recorder::default();
 
         switch_to(&studio.state, recorder.clone(), &studio_serving(), DEMO).expect("still in the demo");
@@ -223,7 +223,7 @@ mod connecting {
     #[tokio::test(start_paused = true)]
     async fn to_an_unknown_machine_stays_in_the_demo() {
         let studio = Studio::new();
-        enter(&studio.state, Recorder::default(), spawned);
+        enter(&studio.state, Recorder::default(), spawned, 0);
         switch_to(&studio.state, Recorder::default(), &studio_serving(), MachineId(99)).expect_err("unknown");
         assert!(studio.state.in_demo());
     }
@@ -237,7 +237,7 @@ mod the_bar {
         let studio = Studio::new();
         let recorder = Recorder::default();
 
-        enter(&studio.state, recorder.clone(), spawned);
+        enter(&studio.state, recorder.clone(), spawned, 0);
         settle().await;
 
         let connected = ConnectionView::Connected { route: String::new() };
@@ -265,7 +265,7 @@ mod the_traces {
         settle().await;
         let before = contents(&dir);
 
-        enter(&state, Recorder::default(), spawned);
+        enter(&state, Recorder::default(), spawned, 0);
         settle().await;
         leave(&state, Recorder::default(), &studio_serving()).expect("the demo is left");
         settle().await;

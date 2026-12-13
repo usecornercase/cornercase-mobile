@@ -61,6 +61,13 @@ failed entry run again, a routine paused or resumed, a run's result read. Code: 
   session's `boot`, not on a linked machine); otherwise the run's result from `queue show <id> --json` (`Shown`:
   `started`, the result with its agent, branch and pull request, or the `note` saying why there is none). The
   `started` time was added to `Shown` for the screen's `Started 09:00`.
+- **One row for every list** (`src/routes/scheduled/EntryRow.svelte`): an emblem or a mark on the left, the title
+  and its line, and a right column. On the Scheduled screen a started run's dot sits in the emblems' 30 px column,
+  centred, so every title of the screen starts at the same place; the board's failed row is the same component in
+  its `dense` form, with the agent row's 14 px dot column and a one-line 13 px time. Rejected: a second row for the
+  board that copied the first.
+- **A routine's row says it opens a dialog** (`aria-haspopup="dialog"`): nothing on the row shows that `Pause` and
+  `Resume` are behind it, so VoiceOver and TalkBack announce it. The other rows open screens, not dialogs.
 - **The board** lists each standing failed entry at the end of `Waiting` (Board › Failed scheduled entries); the
   menu notes `N failed` beside `Scheduled`.
 
