@@ -228,6 +228,10 @@
     background: var(--brand-hover);
   }
 
+  .close:focus-visible {
+    outline-color: var(--on-brand);
+  }
+
   .row,
   .fold {
     box-sizing: border-box;
