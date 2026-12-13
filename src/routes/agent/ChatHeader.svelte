@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { AgentRow_Serialize as AgentRow } from '../../lib/bindings'
-  import { label, place, statusName } from '../../lib/board'
+  import { label, place, statusName, where } from '../../lib/board'
   import type { Progress } from '../../lib/closeAgent.svelte'
   import { compactHeader } from '../../lib/thread'
   import Button from '../../lib/ui/Button.svelte'
@@ -21,8 +21,7 @@
     progress,
     onback,
     onterminal,
-    onchanges,
-    onfiles,
+    onworkspace,
     onstart,
     onclose,
     bar = $bindable(null),
@@ -39,8 +38,7 @@
     progress: Progress
     onback: () => void
     onterminal: (row: AgentRow) => void
-    onchanges: (workspace: number, title: string, boot: string) => void
-    onfiles: (workspace: number, title: string, boot: string) => void
+    onworkspace: (workspace: number, title: string, boot: string) => void
     onstart: (workspace: number) => void
     onclose: (from: HTMLElement | null) => void
     bar?: HTMLElement | null
@@ -69,8 +67,7 @@
   {/snippet}
   {#snippet right()}
     <ToolButton label="Terminal" icon="square-terminal" onclick={() => onterminal(row)} />
-    <ToolButton label="Changes" icon="git-compare" onclick={() => onchanges(row.workspace, row.workspace_name, row.boot)} />
-    <ToolButton label="Files" icon="folder" onclick={() => onfiles(row.workspace, row.workspace_name, row.boot)} />
+    <ToolButton label="Workspace" icon="folder" onclick={() => onworkspace(row.workspace, where(row), row.boot)} />
     <ToolButton label="New agent" icon="plus" disabled={!sendable} onclick={() => onstart(row.workspace)} />
   {/snippet}
 </NavBar>

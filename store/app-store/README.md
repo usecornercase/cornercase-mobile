@@ -116,8 +116,8 @@ With other simulators booted, give `simctl` the UDID, never `booted`.
    charged --batteryLevel 100 --wifiBars 3 --cellularBars 4`.
 5. **Moving through the app** with no Simulator.app: a throwaway XCUITest target, outside the repository, that
    attaches to `dev.usecornercase.mobile` and taps by accessibility label (`Try a demo`, `Show 2 subagents`,
-   `Terminal`, `Changes`, `Files`, `Start`, `Leave demo`) or by point, built once with `xcodebuild build-for-testing`
-   and run with `test-without-building`.
+   `Terminal`, `Workspace` with its tabs `Changes` and `Files`, `Start`, `Leave demo`) or by point, built once with
+   `xcodebuild build-for-testing` and run with `test-without-building`.
 6. **Each screen**: `xcrun simctl io <UDID> screenshot --type=png <file>`, once the screen has settled.
    For the iPad, "cornercase store 13", an iPad Pro 13-inch (M5) on iOS 27.2 (`xcrun simctl create "cornercase store
    13" com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-12GB com.apple.CoreSimulator.SimRuntime.iOS-27-2`),

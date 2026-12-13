@@ -28,9 +28,8 @@ const BACK =
 
 const TERMINAL = tool('Terminal', 'm7 11 2-2-2-2')
 
-const CHANGES = tool('Changes', 'M13 6h3a2 2 0 0 1 2 2v7')
 
-const FILES = tool('Files', 'M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z')
+const WORKSPACE = tool('Workspace', 'M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z')
 
 const NEW_AGENT = /<button class="tool svelte-[\w-]+" type="button" aria-label="New agent"( disabled="")?>(?:<!--[^>]*-->| )*<svg [^>]*>(?:(?!<\/svg>)[^])*?<path d="M5 12h14"><\/path>/
 
@@ -58,8 +57,7 @@ const draw = (
       onfailed: () => {},
       ontoast: () => {},
       onterminal: () => {},
-      onchanges: () => {},
-      onfiles: () => {},
+      onworkspace: () => {},
       onstart: () => {},
     },
   }).body
@@ -219,13 +217,12 @@ describe('Agent, in two panes', () => {
 })
 
 describe('Agent, its sticky header', () => {
-  it('keeps Back at the start of the bar and Terminal, Changes, Files and New agent at its end, with the large header after it to scroll away', () => {
+  it('keeps Back at the start of the bar and Terminal, Workspace and New agent at its end, with the large header after it to scroll away', () => {
     const shown = bar(ROW)
     const end = shown.slice(shown.indexOf('<div class="end'))
     expect(shown.slice(0, shown.indexOf('<div class="center'))).toMatch(BACK)
     expect(end).toMatch(TERMINAL)
-    expect(end).toMatch(CHANGES)
-    expect(end).toMatch(FILES)
+    expect(end).toMatch(WORKSPACE)
     expect(end).toMatch(NEW_AGENT)
     expect(shown).not.toContain('<h1')
   })
@@ -271,7 +268,7 @@ describe('Agent, its sticky header', () => {
 
   it('leaves the compact line the room its icon buttons of 44 by 44 px do not take, centred and cut at the end', () => {
     const source = flat(chatHeaderSource)
-    expect(source.match(/<ToolButton label="[\w ]+" icon="[\w-]+"(?: disabled=\{!sendable\})? onclick=\{.*?\} \/>/g)).toHaveLength(4)
+    expect(source.match(/<ToolButton label="[\w ]+" icon="[\w-]+"(?: disabled=\{!sendable\})? onclick=\{.*?\} \/>/g)).toHaveLength(3)
     expect(source).toContain('{#snippet right()} <ToolButton label="Terminal"')
     expect(flat(toolButtonSource)).toContain('.tool { display: flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px;')
     expect(source).toContain('.short { display: inline-flex; align-items: center; max-width: 0; overflow: hidden; vertical-align: middle;')
@@ -366,8 +363,7 @@ const header = (boxed: boolean) =>
       progress: null,
       onback: () => {},
       onterminal: () => {},
-      onchanges: () => {},
-      onfiles: () => {},
+      onworkspace: () => {},
       onstart: () => {},
       onclose: () => {},
     },
@@ -499,31 +495,26 @@ describe('Agent, without its row', () => {
     expect(source).not.toContain('<Button tone="plain" onclick={onback}>')
   })
 
-  it('offers opening the terminal and the changes of its agent, beside going back', () => {
+  it('offers opening the terminal and the workspace of its agent, beside going back', () => {
     expect(draw(chatWith(ROW))).toMatch(TERMINAL)
     expect(flat(agentSource)).toContain(
-      "{:else} <ChatHeader bind:bar {row} agents={agents ?? []} {backTo} {below} {topmost} {rooted} boxed={seen !== null} sendable={connection.state === 'connected'} {closable} progress={closer?.progress(row.pane) ?? null} {onback} {onterminal} {onchanges} {onfiles} {onstart} onclose={ask} /> {#key row.pane}",
+      "{:else} <ChatHeader bind:bar {row} agents={agents ?? []} {backTo} {below} {topmost} {rooted} boxed={seen !== null} sendable={connection.state === 'connected'} {closable} progress={closer?.progress(row.pane) ?? null} {onback} {onterminal} {onworkspace} {onstart} onclose={ask} /> {#key row.pane}",
     )
     const source = flat(chatHeaderSource)
     expect(source).toContain('label="Terminal" icon="square-terminal" onclick={() => onterminal(row)}')
-    expect(source).toContain('label="Changes" icon="git-compare" onclick={() => onchanges(row.workspace, row.workspace_name, row.boot)}')
+    expect(source).toContain('label="Workspace" icon="folder" onclick={() => onworkspace(row.workspace, where(row), row.boot)}')
   })
 
-  it("offers the changes of its agent's workspace, beside its terminal", () => {
+  it("offers its agent's workspace after its terminal, titled as the chat's place, and no Changes nor Files of their own", () => {
     const body = draw(chatWith(ROW))
-    expect(body).toMatch(CHANGES)
-    expect(body.search(CHANGES)).toBeGreaterThan(body.search(TERMINAL))
-  })
-
-  it("offers the files of its agent's workspace after its changes, titled with the workspace's name", () => {
-    const body = draw(chatWith(ROW))
-    expect(body.search(FILES)).toBeGreaterThan(body.search(CHANGES))
-    expect(flat(chatHeaderSource)).toContain('label="Files" icon="folder" onclick={() => onfiles(row.workspace, row.workspace_name, row.boot)}')
+    expect(body).toMatch(WORKSPACE)
+    expect(body.search(WORKSPACE)).toBeGreaterThan(body.search(TERMINAL))
+    expect(body).not.toMatch(/aria-label="(Changes|Files)"/)
   })
 
   it("offers starting a new agent in its agent's workspace last, once connected", () => {
     const body = draw(chatWith(ROW))
-    expect(body.search(NEW_AGENT)).toBeGreaterThan(body.search(FILES))
+    expect(body.search(NEW_AGENT)).toBeGreaterThan(body.search(WORKSPACE))
     expect(body.match(NEW_AGENT)?.[1]).toBeUndefined()
     expect(flat(chatHeaderSource)).toContain(
       '<ToolButton label="New agent" icon="plus" disabled={!sendable} onclick={() => onstart(row.workspace)} />',
@@ -540,8 +531,7 @@ describe('Agent, without its row', () => {
 
   it.each([
     ['terminal', TERMINAL],
-    ['changes', CHANGES],
-    ['files', FILES],
+    ['workspace', WORKSPACE],
     ['new agent', NEW_AGENT],
   ])('offers no %s without its agent, nor once it is gone', (_, button) => {
     const gone = chatWith(ROW)

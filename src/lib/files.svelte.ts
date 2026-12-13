@@ -111,10 +111,6 @@ export class FilesState {
     return this.#open.includes(path)
   }
 
-  start() {
-    return this.#list([ROOT])
-  }
-
   refresh() {
     return this.#list([ROOT, ...this.#open])
   }
