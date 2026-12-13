@@ -400,6 +400,15 @@ describe('Router, a workspace', () => {
     expect(router.current).toEqual(AGENT)
   })
 
+  it('swaps the PR tab in place too, so one back leaves for the chat', () => {
+    const router = routed(AGENT, WORKSPACE)
+    router.retab('pr')
+    expect(router.current).toEqual({ ...WORKSPACE, tab: 'pr' })
+    expect(router.below).toEqual(AGENT)
+    router.back()
+    expect(router.current).toEqual(AGENT)
+  })
+
   it('goes back from a diff to the Changes tab, and from a file to the Files tab it was opened on', () => {
     const router = routed(AGENT, WORKSPACE, CHANGE)
     router.back()

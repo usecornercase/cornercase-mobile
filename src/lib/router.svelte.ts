@@ -19,7 +19,7 @@ export type Route =
   | { name: 'issues'; machine: number }
   | { name: 'issue'; machine: number; project: number; repository: boolean; key: string; source: string; boot: string }
 
-export type WorkspaceTab = 'changes' | 'files'
+export type WorkspaceTab = 'changes' | 'files' | 'pr'
 
 export type Where = { project: number | null; places: PlaceInfo[]; workspace?: number }
 
