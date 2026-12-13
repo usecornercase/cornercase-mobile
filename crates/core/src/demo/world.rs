@@ -11,6 +11,7 @@ use super::files::Tree;
 use super::messages::{ASSISTANT, Said};
 use super::pull_request::{self, Pulled};
 use super::question::Question;
+use super::scheduled::{self, Queued};
 use super::surface::Row;
 use super::terminal::Viewed;
 use crate::board::places;
@@ -34,6 +35,7 @@ pub(crate) struct World {
     pub(super) diffs: Vec<Diffs>,
     pub(super) seen: HashSet<(u64, String)>,
     pub(super) kept: HashMap<u64, Vec<Tab>>,
+    pub(super) queued: Vec<Queued>,
     pub(super) pulls: Vec<Pulled>,
     pub(super) todos: Vec<TodoItem>,
     pub(super) told: watch::Sender<u64>,
@@ -45,14 +47,14 @@ pub(crate) struct World {
 
 impl Default for World {
     fn default() -> Self {
+        Self::local(0)
+    }
+}
+
+impl World {
+    pub(super) fn local(offset: i64) -> Self {
         let entered = SystemTime::now();
-        let mut session = Snapshot {
-            boot: BOOT.to_owned(),
-            revision: 1,
-            version: served::version().to_owned(),
-            groups: Vec::new(),
-            projects: data::projects(),
-        };
+        let mut session = sample();
         let trees = data::trees();
         let diffs = changes::diffs(data::changes(), &trees);
         let issued = last_id(&session);
@@ -77,6 +79,7 @@ impl Default for World {
             diffs,
             seen: HashSet::new(),
             kept: HashMap::new(),
+            queued: scheduled::entries(data::scheduled(), entered, offset),
             pulls,
             todos: data::todos(),
             issued,
@@ -90,6 +93,16 @@ impl Default for World {
 fn last_id(session: &Snapshot) -> u64 {
     let ids = places(session).flat_map(|place| [place.project.id, place.workspace.id, place.tab.id, place.pane.id]);
     ids.max().unwrap_or_default()
+}
+
+fn sample() -> Snapshot {
+    Snapshot {
+        boot: BOOT.to_owned(),
+        revision: 1,
+        version: served::version().to_owned(),
+        groups: Vec::new(),
+        projects: data::projects(),
+    }
 }
 
 fn dated(session: &mut Snapshot, changed: &HashMap<u64, SystemTime>) {

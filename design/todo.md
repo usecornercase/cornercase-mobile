@@ -58,6 +58,9 @@ checked off or put back, or started as an agent's prompt. Code: `crates/core/src
   a running agent (Left out).
 - **The menu's count** is the feed's pending items, not the optimistic marks, plain in `--muted` with
   `, N to do` for readers (`todoText`), as `Drawer.png` draws it; none at 0.
+- **The entry's place**: last, after `Scheduled` (#106), so the menu reads `Agents`, `Recap`, `Scheduled`,
+  `TODO`, `Drawer.png`'s order with `Bots` aside; `menued` and `entryOf` know it through the same table as
+  Scheduled's (`SCREENS` in `src/lib/menu.ts`).
 
 ## How it shows
 
@@ -92,7 +95,7 @@ checked off or put back, or started as an agent's prompt. Code: `crates/core/src
 - Removing, editing, reordering and clearing items (`rm`, `edit`, `move`, `clear-done`, `restore`), swipes on a
   row, pull to refresh.
 - Another machine's list, notifications, a count on the board or the app's icon.
-- The epic's other menu entries (`Bots`, `Scheduled`); their own tasks place them in `ENTRIES`.
+- `Bots`, the epic's other menu entry; its own task places it in `ENTRIES`.
 
 ## Not checked live
 

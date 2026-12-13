@@ -1,0 +1,73 @@
+[
+  {
+    "id": 30,
+    "label": "Nightly dependency bump",
+    "project": "/Users/demo/src/acme-store",
+    "agent": "claude",
+    "state": "pending",
+    "repeat": "day 03:00"
+  },
+  {
+    "id": 31,
+    "label": "Nightly dependency bump",
+    "project": "/Users/demo/src/acme-store",
+    "agent": "claude",
+    "state": "failed",
+    "reason": "npm ci failed",
+    "routine": 30
+  },
+  {
+    "id": 32,
+    "label": "#212 Coupon codes ignore case",
+    "project": "/Users/demo/src/acme-store",
+    "agent": "claude",
+    "state": "pending",
+    "minutes": 180
+  },
+  {
+    "id": 33,
+    "label": "Add offline mode to the forecast",
+    "project": "/Users/demo/src/weather-kit",
+    "agent": "claude",
+    "state": "pending",
+    "minutes": 120
+  },
+  {
+    "id": 34,
+    "label": "Rewrite the receipts in MJML",
+    "project": "/Users/demo/src/acme-store",
+    "agent": "claude",
+    "flow": "classic",
+    "state": "pending",
+    "minutes": -20,
+    "wait": "free",
+    "position": 1,
+    "why": "needs 6 GB · this computer 4.1 GB"
+  },
+  {
+    "id": 35,
+    "label": "Triage new issues",
+    "project": "/Users/demo/src/acme-store",
+    "agent": "claude",
+    "state": "pending",
+    "repeat": "weekday 09:00"
+  },
+  {
+    "id": 36,
+    "label": "Weekly dependency audit",
+    "project": "/Users/demo/src/weather-kit",
+    "agent": "claude",
+    "state": "pending",
+    "repeat": "monday 09:00",
+    "paused": true
+  },
+  {
+    "id": 37,
+    "label": "Triage new issues",
+    "project": "/Users/demo/src/acme-store",
+    "agent": "claude",
+    "state": "removed",
+    "routine": 35,
+    "result": "Labelled **4 issues**: two bugs, one feature request and one question. Closed #208 as a duplicate of #191."
+  }
+]

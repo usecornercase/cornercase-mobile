@@ -1,9 +1,10 @@
 use std::collections::HashMap;
 use std::time::SystemTime;
 
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::clock;
+use super::scheduled::Queued;
 use super::world::World;
 use crate::board::{Place, places};
 
@@ -26,7 +27,8 @@ impl World {
 
     pub(super) fn app(&self) -> String {
         let session = &self.session;
-        json!({ "revision": session.revision, "version": session.version, "boot": session.boot, "todos": self.todos, "queue": [] })
+        let queue: Vec<Value> = self.queued.iter().map(Queued::listed).collect();
+        json!({ "revision": session.revision, "version": session.version, "boot": session.boot, "todos": self.todos, "queue": queue })
             .to_string()
     }
 

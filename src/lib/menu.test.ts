@@ -49,6 +49,8 @@ describe('menuable', () => {
     ['on the recap in one pane', false, 'recap', true],
     ['on the TODO list in one pane', false, 'todo', true],
     ['over the usage in one pane', false, 'usage', false],
+    ['on the scheduled work in one pane', false, 'scheduled', true],
+    ['over a scheduled run in one pane', false, 'scheduled-run', false],
   ] as const)('%s', (_, split, top, shown) => {
     expect(menuable(split, top)).toBe(shown)
   })
@@ -58,6 +60,8 @@ describe('menued', () => {
   it.each([
     ['home', true],
     ['recap', true],
+    ['scheduled', true],
+    ['scheduled-run', false],
     ['todo', true],
     ['agent', false],
     ['usage', false],
@@ -73,6 +77,7 @@ describe('pickable', () => {
     ['on the recap in one pane, whose bar names the machine without a picker', false, 'recap', false],
     ['over a chat in one pane', false, 'agent', false],
     ['in two panes, whatever is open', true, 'recap', true],
+    ['on the scheduled work in one pane', false, 'scheduled', false],
   ] as const)('%s', (_, split, top, shown) => {
     expect(pickable(split, top)).toBe(shown)
   })
@@ -84,6 +89,7 @@ describe('entryOf', () => {
     ['agent', 'agents'],
     ['usage', 'agents'],
     ['recap', 'recap'],
+    ['scheduled', 'scheduled'],
     ['todo', 'todo'],
   ] as const)('reads %s over the base as the entry %s', (over, entry) => {
     expect(entryOf(over)).toBe(entry)
@@ -96,11 +102,15 @@ describe('ENTRIES', () => {
   })
 
   it('lists the recap after the agents, with its icon', () => {
-    expect(ENTRIES.map((entry) => entry.id)).toEqual(['agents', 'recap', 'todo'])
+    expect(ENTRIES.map((entry) => entry.id)).toEqual(['agents', 'recap', 'scheduled', 'todo'])
     expect(ENTRIES[1]).toEqual({ id: 'recap', label: 'Recap', icon: 'recap' })
   })
 
-  it('lists the TODO list after the recap, with its icon', () => {
-    expect(ENTRIES[2]).toEqual({ id: 'todo', label: 'TODO', icon: 'list-todo' })
+  it('goes on with the scheduled work and its clock', () => {
+    expect(ENTRIES[2]).toEqual({ id: 'scheduled', label: 'Scheduled', icon: 'clock' })
+  })
+
+  it('ends with the TODO list and its icon', () => {
+    expect(ENTRIES[3]).toEqual({ id: 'todo', label: 'TODO', icon: 'list-todo' })
   })
 })

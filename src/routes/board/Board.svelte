@@ -15,7 +15,9 @@
   import Mark from '../../lib/ui/Mark.svelte'
   import SearchField from '../../lib/ui/SearchField.svelte'
   import { ENTER_MS, prefersReducedMotion } from '../../lib/ui/motion'
+  import type { Entry } from '../../lib/scheduled'
   import AgentRow from './AgentRow.svelte'
+  import ScheduledRow from './ScheduledRow.svelte'
 
   const TICK_MS = 30_000
 
@@ -26,9 +28,11 @@
     closer,
     selected = null,
     below = 0,
+    failed = [],
     onopen,
     onstart,
     onmachines,
+    onscheduled,
   }: {
     machine: number | null
     agents: Agent[] | null
@@ -36,9 +40,11 @@
     closer: CloseAgent | null
     selected?: number | null
     below?: number
+    failed?: Entry[]
     onopen: (pane: number) => void
     onstart: () => void
     onmachines: () => void
+    onscheduled: () => void
   } = $props()
 
   let now = $state(Date.now())
@@ -66,7 +72,7 @@
     }
   }
 
-  const shown = $derived(agents === null ? [] : items(agents, opened, query))
+  const shown = $derived(agents === null ? [] : items(agents, opened, query, failed))
 
   const moving = { duration: prefersReducedMotion() ? 0 : ENTER_MS }
 
@@ -153,7 +159,7 @@
     <div class="waiting">
       <Mark unit={5} pulsing={connection.state === 'connecting'} />
     </div>
-  {:else if agents.length === 0}
+  {:else if agents.length === 0 && failed.length === 0}
     <p class="empty">No agents running.</p>
   {:else}
     <div class="find">
@@ -172,6 +178,8 @@
           <li class="item" animate:flip={moving}>
             {#if item.kind === 'header'}
               <h2 class="section">{item.section}</h2>
+            {:else if item.kind === 'scheduled'}
+              <ScheduledRow entry={item.entry} {now} onopen={onscheduled} />
             {:else}
               <AgentRow
                 {item}

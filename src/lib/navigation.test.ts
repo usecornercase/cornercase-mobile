@@ -51,6 +51,8 @@ describe('titleOf', () => {
     ['the recap', { name: 'recap' }, 'Recap'],
     ['the TODO list', { name: 'todo' }, 'TODO'],
     ['an issue by its key', { name: 'issue', machine: 1, project: 4, repository: false, key: 'ENG-42', source: 'linear', boot: 'b1' }, 'ENG-42'],
+    ['the scheduled work', { name: 'scheduled' }, 'Scheduled'],
+    ['a scheduled run by its label', { name: 'scheduled-run', machine: 1, id: 37, label: 'Triage new issues' }, 'Triage new issues'],
   ])('names %s', (_, route, title) => {
     expect(titleOf(route, LOOKUPS)).toBe(title)
   })

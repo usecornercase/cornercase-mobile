@@ -10,6 +10,8 @@ import type { Asker, CloseAgent, Closing } from '../../lib/closeAgent.svelte'
 import { closerAt as closingAt } from '../../lib/closeFakes'
 import { folds } from '../../lib/folds.svelte'
 import { pullRequest } from '../../lib/pullFakes'
+import type { Entry } from '../../lib/scheduled'
+import { entry } from '../../lib/scheduledFakes'
 import hiddenSource from '../../lib/ui/Hidden.svelte?raw'
 import Board from './Board.svelte'
 import boardSource from './Board.svelte?raw'
@@ -57,9 +59,22 @@ const draw = (
   machine: number | null = 1,
   closer: CloseAgent | null = null,
   selected: number | null = null,
+  failed: Entry[] = [],
 ) =>
   render(Board, {
-    props: { machine, agents, connection, closer, selected, below, onopen: () => {}, onstart: () => {}, onmachines: () => {} },
+    props: {
+      machine,
+      agents,
+      connection,
+      closer,
+      selected,
+      below,
+      failed,
+      onopen: () => {},
+      onstart: () => {},
+      onmachines: () => {},
+      onscheduled: () => {},
+    },
   }).body
 
 const BRANCH = [
@@ -100,6 +115,23 @@ describe('Board', () => {
   it('says so when no agent runs', () => {
     expect(draw([])).toMatch(/<p class="empty svelte-[\w-]+">No agents running\.<\/p>/)
     expect(draw([])).not.toContain('<ul')
+  })
+
+  it('lists a failed scheduled entry without any agent, under Waiting, with the search', () => {
+    const failed = [entry(31, { label: 'Nightly dependency bump', state: 'failed', at: (NOW - 6 * 3_600_000) / 1000 })]
+    const body = draw([], CONNECTED, 0, 1, null, null, failed)
+    expect(body).not.toContain('No agents running.')
+    expect(body).toContain('aria-label="Search agents"')
+    expect(body).toMatch(/<h2 class="section svelte-[\w-]+">Waiting<\/h2>/)
+    expect(body).toMatch(
+      /<button class="row svelte-[\w-]+ dense" type="button">(<!--[^>]*-->)*<span class="mark svelte-[\w-]+">(<!--[^>]*-->)?<svg class="dot[^"]*"[^>]*aria-label="Failed"[^]*?<span class="title svelte-[\w-]+">Nightly dependency bump<\/span> <span class="sub svelte-[\w-]+">(<!--[^>]*-->)*<span class="text">Scheduled · failed [^<]+<\/span><\/span><\/span> (<!--[^>]*-->)*<span class="right svelte-[\w-]+">(<!--[^>]*-->)*6 h(<!--[^>]*-->)*<\/span>/,
+    )
+  })
+
+  it('opens the scheduled work from a failed row', () => {
+    expect(flat(boardSource)).toContain(
+      "{:else if item.kind === 'scheduled'} <ScheduledRow entry={item.entry} {now} onopen={onscheduled} />",
+    )
   })
 
   it('pulses the mark while it connects, before the first list', () => {
@@ -182,7 +214,7 @@ describe('Board', () => {
     expect(source).toContain(
       '{#each shown as item (item.key)} <li class="item" animate:flip={moving}>',
     )
-    expect(source).toContain('const shown = $derived(agents === null ? [] : items(agents, opened, query))')
+    expect(source).toContain('const shown = $derived(agents === null ? [] : items(agents, opened, query, failed))')
     expect(source).toContain('const moving = { duration: prefersReducedMotion() ? 0 : ENTER_MS }')
   })
 

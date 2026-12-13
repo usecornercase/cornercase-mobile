@@ -8,6 +8,7 @@
     events,
     type AgentRow_Serialize as AgentRow,
     type MachineView_Serialize,
+    type ScheduledChanged_Serialize as ScheduledChanged,
     type Started_Serialize as Started,
   } from './lib/bindings'
   import type { Images } from './lib/attach.svelte'
@@ -18,7 +19,7 @@
   import { Covers } from './lib/covers.svelte'
   import { Chat, timers, touches, whileShown } from './lib/chat.svelte'
   import { apply, connecting, firstToConnect, onTheBar, screen, type Screen } from './lib/connection'
-  import { DemoExit } from './lib/demoExit'
+  import { DemoExit, zoneOffset } from './lib/demoExit'
   import { FilesState } from './lib/files.svelte'
   import { PullRequestState } from './lib/pullRequest.svelte'
   import { IssuesState, IssueState } from './lib/issues.svelte'
@@ -42,6 +43,9 @@
   } from './lib/router.svelte'
   import type { Asker } from './lib/question.svelte'
   import { openScanner } from './lib/scanner.svelte'
+  import { failing } from './lib/scheduled'
+  import { Scheduling } from './lib/scheduled.svelte'
+  import { RunState } from './lib/scheduledRun.svelte'
   import { Keyboard } from './lib/terminal/keyboard.svelte'
   import { Toasts } from './lib/toasts.svelte'
   import { RecapState } from './lib/recap.svelte'
@@ -63,6 +67,8 @@
   import Menu from './routes/menu/Menu.svelte'
   import UsageFooter from './routes/menu/UsageFooter.svelte'
   import NoMachines from './routes/NoMachines.svelte'
+  import Run from './routes/scheduled/Run.svelte'
+  import Scheduled from './routes/scheduled/Scheduled.svelte'
   import Start from './routes/start/Start.svelte'
   import Terminal from './routes/terminal/Terminal.svelte'
   import Recap from './routes/recap/Recap.svelte'
@@ -84,6 +90,7 @@
   let shift = $state<Shift>(RESTING)
   let pull = $state<Shift>(RESTING)
   let menuWidth = $state(0)
+  let queued = $state<ScheduledChanged | null>(null)
   const covers = new Covers()
   const router = new Router(routeFor(idle, 0))
   const toasts = new Toasts()
@@ -208,6 +215,11 @@
   const shown = $derived(router.latest('issue'))
   const issue = $derived(shown === null ? null : new IssueState(shown.machine, shown, commands))
   const usage = $derived(shownMachine === null ? null : new UsageState(shownMachine, commands))
+  const scheduled = $derived(queued !== null && queued.machine === current.machine ? queued.entries : null)
+  const failed = $derived(failing(scheduled ?? []))
+  const scheduling = $derived(shownMachine === null ? null : new Scheduling(commands, (toast) => toasts.push(toast)))
+  const showing = $derived(router.latest('scheduled-run'))
+  const run = $derived(showing === null ? null : new RunState(showing.machine, showing.id, commands))
   const recap = $derived(shownMachine === null ? null : new RecapState(shownMachine, commands))
   const todo = $derived(
     shownMachine === null ? null : new TodoState(shownMachine, commands, (toast) => toasts.push(toast)),
@@ -337,7 +349,13 @@
     }
   })
 
-  const kept = (state: IssuesState | IssueState | null) => {
+  $effect(() => {
+    if (scheduled !== null && scheduling !== null) {
+      untrack(() => scheduling.seen())
+    }
+  })
+
+  const kept = (state: IssuesState | IssueState | RunState | null) => {
     if (state === null) {
       return
     }
@@ -348,6 +366,8 @@
   $effect(() => kept(issues))
 
   $effect(() => kept(issue))
+
+  $effect(() => kept(run))
 
   $effect(() => {
     const connected = current.connection.state === 'connected'
@@ -533,11 +553,15 @@
   })
 
   const load = async () => {
-    const [list, state, agents] = await Promise.all([
+    const [list, state, agents, entries] = await Promise.all([
       commands.machinesList(),
       commands.connectionState(),
       commands.agents(),
+      commands.scheduled(),
     ])
+    if (state.machine !== null) {
+      queued = { machine: state.machine, entries }
+    }
     const known = remember(list)
     const first = firstToConnect(known, state)
     show(first === null ? screen(state, agents) : connecting(first))
@@ -550,7 +574,7 @@
   const tryDemo = async () => {
     show(connecting(DEMO_MACHINE))
     router.root()
-    await commands.demoStart()
+    await commands.demoStart(zoneOffset(new Date()))
     await reload()
   }
 
@@ -563,6 +587,8 @@
     show(connecting(machine))
     Promise.all([commands.machinesList().then(remember), demoExit.switched(from, join(machine))]).catch(toasts.failed)
   }
+
+  const openRun = (machine: number, id: number, label: string) => router.go({ name: 'scheduled-run', machine, id, label })
 
   const goFromCover = (next: Route) => {
     covers.shut()
@@ -586,6 +612,7 @@
     const listening = [
       events.connectionChanged.listen((event) => show(apply(current, event.payload))),
       events.agentsChanged.listen((event) => show(apply(current, event.payload))),
+      events.scheduledChanged.listen((event) => (queued = event.payload)),
       events.paneStatusChanged.listen((event) => {
         if (chat !== null && touches(event.payload, chat.machine, chat.pane)) {
           void chat.refresh()
@@ -625,9 +652,11 @@
     {closer}
     {selected}
     below={barHeight}
+    {failed}
     onopen={choose}
     onstart={start}
     onmachines={() => covers.picker()}
+    onscheduled={() => router.settle({ name: 'scheduled' })}
   />
 {/snippet}
 
@@ -750,6 +779,23 @@
               onpull={(workspace, title, boot) => enter(workspace, title, boot, 'pr')}
             />
           {/if}
+        {:else if route.name === 'scheduled'}
+          {#if current.machine !== null}
+            {@const machine = current.machine}
+            <Scheduled
+              entries={scheduled}
+              agents={current.agents}
+              connection={current.connection}
+              {scheduling}
+              below={split ? 0 : barHeight}
+              onopen={open}
+              onrun={(entry) => openRun(machine, entry.id, entry.label)}
+            />
+          {/if}
+        {:else if route.name === 'scheduled-run'}
+          {#if run !== null}
+            <Run {run} title={route.label} {backTo} onback={goBack} />
+          {/if}
         {:else if route.name === 'todo'}
           {#if todo !== null}
             <Todo
@@ -798,6 +844,7 @@
           agents={current.agents}
           todos={todo?.pending.length ?? 0}
           current={entry}
+          failed={failed.length}
           onmachines={() => covers.picker()}
           onentry={pickEntry}
         />

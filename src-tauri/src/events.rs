@@ -6,6 +6,7 @@ use std::sync::Arc;
 use cornercase_core::board::AgentRow;
 use cornercase_core::cli::changes::{Mode, Summary};
 use cornercase_core::cli::events::{Event as CliEvent, What};
+use cornercase_core::cli::queue::Scheduled;
 use cornercase_core::cli::surface::{Colours, Cursor, Modes, Size};
 use cornercase_core::cli::todo::TodoItem;
 use cornercase_core::error::Error;
@@ -44,6 +45,13 @@ pub(crate) struct TodosChanged {
     #[specta(type = u32)]
     pub(crate) machine: u64,
     pub(crate) todos: Option<Vec<TodoItem>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type, Event)]
+pub(crate) struct ScheduledChanged {
+    #[specta(type = u32)]
+    pub(crate) machine: u64,
+    pub(crate) entries: Option<Vec<Scheduled>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type, Event)]
@@ -123,6 +131,7 @@ pub(crate) enum ToastLevel {
 pub(crate) enum Emitted {
     Connection(ConnectionChanged),
     Agents(AgentsChanged),
+    Scheduled(ScheduledChanged),
     Todos(TodosChanged),
     PaneStatus(PaneStatusChanged),
     LastMessage(LastMessageChanged),
@@ -141,6 +150,7 @@ impl<R: Runtime> Emit for AppHandle<R> {
         let sent = match event {
             Emitted::Connection(changed) => changed.emit(self),
             Emitted::Agents(changed) => changed.emit(self),
+            Emitted::Scheduled(changed) => changed.emit(self),
             Emitted::Todos(changed) => changed.emit(self),
             Emitted::PaneStatus(changed) => changed.emit(self),
             Emitted::LastMessage(changed) => changed.emit(self),
@@ -170,8 +180,7 @@ pub(crate) async fn forward(
     machines: SharedMachines,
     emit: impl Emit,
 ) {
-    let mut sent = None;
-    let mut sent_todos = None;
+    let mut sent = Sent::default();
     let mut learning = None;
     loop {
         let change = tokio::select! {
@@ -185,12 +194,26 @@ pub(crate) async fn forward(
             return;
         };
         learning = asking_routes(machine, &store, &machines, &change).or(learning);
-        let agents = if touches_agents(&change) { agents_changed(machine, &store, &mut sent) } else { None };
-        let todos = if touches_todos(&change) { todos_changed(machine, &store, &mut sent_todos) } else { None };
-        for event in translated(machine, &machines, change).into_iter().chain(agents).chain(todos) {
+        let refreshed = refreshed(machine, &store, &change, &mut sent);
+        for event in translated(machine, &machines, change).into_iter().chain(refreshed) {
             emit.emit(event);
         }
     }
+}
+
+#[derive(Default)]
+struct Sent {
+    agents: Option<Vec<AgentRow>>,
+    scheduled: Option<Vec<Scheduled>>,
+    todos: Option<Vec<TodoItem>>,
+}
+
+fn refreshed(machine: MachineId, store: &Store, change: &Change, sent: &mut Sent) -> Vec<Emitted> {
+    let agents = if touches_agents(change) { agents_changed(machine, store, &mut sent.agents) } else { None };
+    let scheduled =
+        if touches_scheduled(change) { scheduled_changed(machine, store, &mut sent.scheduled) } else { None };
+    let todos = if touches_todos(change) { todos_changed(machine, store, &mut sent.todos) } else { None };
+    agents.into_iter().chain(scheduled).chain(todos).collect()
 }
 
 type Learning = Pin<Box<dyn Future<Output = ()> + Send>>;
@@ -249,6 +272,22 @@ fn agents_changed(machine: MachineId, store: &Store, sent: &mut Option<Vec<Agent
     }
     sent.clone_from(&agents);
     Some(Emitted::Agents(AgentsChanged { machine: machine.0, agents }))
+}
+
+fn touches_scheduled(change: &Change) -> bool {
+    match change {
+        Change::Session | Change::App => true,
+        Change::Event(_) | Change::Connection(_) | Change::Reopened | Change::Warning(_) => false,
+    }
+}
+
+fn scheduled_changed(machine: MachineId, store: &Store, sent: &mut Option<Vec<Scheduled>>) -> Option<Emitted> {
+    let entries = store.scheduled();
+    if entries == *sent {
+        return None;
+    }
+    sent.clone_from(&entries);
+    Some(Emitted::Scheduled(ScheduledChanged { machine: machine.0, entries }))
 }
 
 fn touches_todos(change: &Change) -> bool {

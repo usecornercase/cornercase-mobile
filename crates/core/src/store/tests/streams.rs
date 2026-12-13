@@ -254,3 +254,31 @@ mod the_agents {
         assert_eq!(agents_once(lines, 1).await, [agent(4, "waiting", Some(LATER)), agent(5, "working", None)]);
     }
 }
+
+mod the_scheduled_entries {
+    use super::*;
+
+    fn projects(store: &Store) -> Option<Vec<(u64, String)>> {
+        store.scheduled().map(|entries| entries.into_iter().map(|entry| (entry.id, entry.project)).collect())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn are_none_before_the_first_app_line() {
+        let [events, watch, _] = fine();
+        let (store, _) = started([events, watch, Vec::new()]).await;
+        assert_eq!(store.scheduled(), None);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn come_from_the_app_line_named_as_the_session_names_their_project() {
+        let (store, _) = started(fine()).await;
+        assert_eq!(projects(&store), Some(vec![(3, "shop".to_owned())]));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn name_their_project_from_its_path_before_the_first_snapshot() {
+        let [events, _, app] = fine();
+        let (store, _) = started([events, Vec::new(), app]).await;
+        assert_eq!(projects(&store), Some(vec![(3, "web-shop".to_owned())]));
+    }
+}

@@ -1,4 +1,4 @@
-import type { AgentRow_Serialize as AgentRow } from './bindings'
+import type { AgentRow_Serialize as AgentRow, Scheduled_Serialize as Entry } from './bindings'
 
 export const SECTIONS = ['Waiting', 'Done', 'Working', 'Idle'] as const
 
@@ -16,7 +16,9 @@ export type Row = {
   attention: string | null
 }
 
-export type Item = { kind: 'header'; key: string; section: Section } | Row
+export type Failed = { kind: 'scheduled'; key: string; entry: Entry }
+
+export type Item = { kind: 'header'; key: string; section: Section } | Row | Failed
 
 export type Subagents = { children: Row[]; line: string }
 
@@ -108,9 +110,9 @@ const branch = (made: Tree, agent: AgentRow): Item[] => {
   return [row(agent, all, folded), ...shown]
 }
 
-const found = (made: Tree, agent: AgentRow): Item[] => [
+const leaves = (made: Tree, agent: AgentRow): Item[] => [
   row(agent, [], false),
-  ...below(made, agent).flatMap((child) => found(made, child)),
+  ...below(made, agent).flatMap((child) => leaves(made, child)),
 ]
 
 const sectionItems = (made: Tree, section: Section, walk: Walk): Item[] => {
@@ -165,11 +167,29 @@ export const hiddenName = (hidden: number, attention: string | null) => {
 
 export const disclosureName = (count: number, folded: boolean) => `${folded ? 'Show' : 'Hide'} ${counted(count)}`
 
-export const items = (rows: AgentRow[], expanded: ReadonlySet<number> = NO_PANES, query = ''): Item[] => {
+const failedItem = (entry: Entry): Failed => ({ kind: 'scheduled', key: `scheduled:${entry.id}`, entry })
+
+const withFailed = (shown: Item[], failed: Failed[]): Item[] => {
+  if (failed.length === 0) {
+    return shown
+  }
+  const after = shown.findIndex((item) => item.kind === 'header' && item.section !== 'Waiting')
+  const end = after === -1 ? shown.length : after
+  const head = end > 0 ? [] : [header('Waiting')]
+  return [...shown.slice(0, end), ...head, ...failed, ...shown.slice(end)]
+}
+
+export const items = (
+  rows: AgentRow[],
+  expanded: ReadonlySet<number> = NO_PANES,
+  query = '',
+  failed: Entry[] = [],
+): Item[] => {
   const wanted = terms(query)
   const made = tree(wanted.length === 0 ? rows : pruned(rows, wanted), expanded)
-  const walk = wanted.length === 0 ? branch : found
-  return SECTIONS.flatMap((section) => sectionItems(made, section, walk))
+  const walk = wanted.length === 0 ? branch : leaves
+  const shown = SECTIONS.flatMap((section) => sectionItems(made, section, walk))
+  return withFailed(shown, failed.filter((entry) => found(entry, wanted)).map(failedItem))
 }
 
 export const span = (millis: number) => {
@@ -221,5 +241,10 @@ export const terms = (query: string) =>
 export const matches = (agent: AgentRow, wanted: string[]) => {
   const fields = [agent.title, agent.agent, agent.project_name, agent.workspace_name, agent.role]
   const words = fields.map((field) => normalized(field ?? ''))
+  return wanted.every((term) => words.some((word) => word.includes(term)))
+}
+
+export const found = (entry: Entry, wanted: string[]) => {
+  const words = [entry.label, entry.project].map(normalized)
   return wanted.every((term) => words.some((word) => word.includes(term)))
 }
