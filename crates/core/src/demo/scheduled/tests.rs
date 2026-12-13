@@ -106,6 +106,33 @@ mod the_feed {
     }
 }
 
+mod in_the_phones_zone {
+    use super::*;
+
+    async fn nightly_at(offset_minutes: i32) -> Scheduled {
+        let demo = DemoTransport::local(offset_minutes);
+        let factory = move |_: &crate::machines::route::Route| {
+            Ok(std::sync::Arc::new(demo.clone()) as std::sync::Arc<dyn crate::transport::Transport>)
+        };
+        let (store, driver) = Store::new(
+            crate::demo::machine(crate::machines::MachineId(1)),
+            factory,
+            crate::machines::pick::PickConfig::default(),
+        );
+        tokio::spawn(driver);
+        time::sleep(Duration::from_secs(60)).await;
+        entry(&store, NIGHTLY)
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn puts_a_routine_on_the_clock_of_the_given_offset() {
+        for offset in [120, -300, 0] {
+            let at = nightly_at(offset).await.at + i64::from(offset) * 60;
+            assert_eq!(at.rem_euclid(24 * 60 * 60), 3 * 60 * 60, "offset {offset}");
+        }
+    }
+}
+
 mod running {
     use super::*;
 

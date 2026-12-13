@@ -40,6 +40,13 @@ mod entering {
     use super::*;
 
     #[tokio::test(start_paused = true)]
+    async fn through_the_command_connects_to_the_demo() {
+        let ipc = crate::test_util::Ipc::new(Studio::new().state);
+        demo_start(ipc.app.handle().clone(), ipc.state(), 0);
+        assert!(ipc.state().active().as_ref().is_some_and(Active::is_demo));
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn connects_to_the_demo_with_the_network_down() {
         let studio = Studio::new();
         studio.state.replace_network(NONE);
