@@ -1,5 +1,5 @@
 import { SvelteMap } from 'svelte/reactivity'
-import type { FlowChoice_Serialize as FlowChoice } from './bindings'
+import type { FlowChoice_Serialize as FlowChoice, StartFlow } from './bindings'
 import {
   CHOICES_UNANSWERED,
   ask,
@@ -165,25 +165,28 @@ export class FlowStart {
   }
 
   async start() {
+    const run = this.flowWork()
+    if (run !== null && (await this.#form.launch(() => this.#calls.startFlow(run), FLOW_UNANSWERED))) {
+      this.remember(run.name)
+    }
+  }
+
+  flowWork(): StartFlow | null {
     const form = this.#form
     const issue = form.issue
     if (issue === null || !form.canStartIssue) {
-      return
+      return null
     }
     const place = form.checkPlace()
     const chosen = this.chosen
     this.flowError = chosen === undefined ? FLOW_EMPTY : null
     if (place === undefined || chosen === undefined) {
-      return
+      return null
     }
     const { key, source } = issue.issue
     const { branch, issueBranch } = form
-    const { project } = place
     const accounts = this.accounts.picks(this.teamAgents)
-    const run = { project, name: chosen.name, key, source, branch, issue_branch: issueBranch, accounts }
-    if (await form.launch(() => this.#calls.startFlow(run), FLOW_UNANSWERED)) {
-      this.remember(chosen.name)
-    }
+    return { project: place.project, name: chosen.name, key, source, branch, issue_branch: issueBranch, accounts }
   }
 
   get #readable() {

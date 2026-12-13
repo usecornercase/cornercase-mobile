@@ -6,8 +6,10 @@ import type {
   Place,
   PlaceInfo_Serialize as PlaceInfo,
   ProjectChoice,
+  StartAgent,
   StartAgents_Serialize as StartAgents,
   StartChoices_Serialize as StartChoices,
+  StartIssue,
   Started_Serialize as Started,
   commands,
 } from './bindings'
@@ -26,6 +28,8 @@ export type Choices<T> = { kind: 'loading' } | { kind: 'failed'; reason: string 
 export type Memory = { agent: string | null; workspace: { boot: string; id: number } | null }
 
 export type WorkspaceOption = { id: number; project: number; label: string }
+
+export type AgentWork = StartAgent & { workspace: WorkspaceOption }
 
 export type Reply<T> = { ok: true; data: T } | { ok: false; error: string }
 
@@ -308,33 +312,40 @@ export class StartForm {
     if (this.sending) {
       return
     }
-    const chosen = this.#checkAgent()
-    const { agent, model, prompt } = this
-    if (chosen === null) {
+    const work = this.agentWork()
+    if (work === null) {
       return
     }
-    const form = { place: this.#agentPlace(chosen), agent, model, prompt, accounts: this.accounts.picks([agent]) }
+    const { workspace, ...form } = work
     const boot = this.#boot
-    if (await this.#launch(() => this.#calls.startAgent(form), agent)) {
-      this.#memory.workspace = boot === null ? null : { boot, id: chosen.id }
+    if (await this.#launch(() => this.#calls.startAgent(form), form.agent)) {
+      this.#memory.workspace = boot === null ? null : { boot, id: workspace.id }
     }
   }
 
-  #checkAgent() {
+  agentWork(ownWorktree = this.ownWorktree): AgentWork | null {
+    const chosen = this.#checkAgent(ownWorktree)
+    const { agent, model, prompt } = this
+    if (chosen === null) {
+      return null
+    }
+    const place = this.#agentPlace(chosen, ownWorktree)
+    return { workspace: chosen, place, agent, model, prompt, accounts: this.accounts.picks([agent]) }
+  }
+
+  #checkAgent(ownWorktree: boolean) {
     const chosen = this.#chosenWorkspace()
     this.workspaceError = errorIf(chosen === undefined, WORKSPACE_EMPTY)
     this.agentError = errorIf(this.agent === '', AGENT_EMPTY)
     this.promptError = errorIf(this.prompt.trim() === '', PROMPT_EMPTY)
-    this.branchError = errorIf(this.ownWorktree && this.branch.trim() === '', BRANCH_EMPTY)
+    this.branchError = errorIf(ownWorktree && this.branch.trim() === '', BRANCH_EMPTY)
     this.formError = null
     const refused = [this.agentError, this.promptError, this.branchError].some((error) => error !== null)
     return chosen === undefined || refused ? null : chosen
   }
 
-  #agentPlace(chosen: WorkspaceOption): Place {
-    return this.ownWorktree
-      ? worktreeOf(chosen.project, this.branch)
-      : { kind: 'workspace', workspace: chosen.id }
+  #agentPlace(chosen: WorkspaceOption, ownWorktree: boolean): Place {
+    return ownWorktree ? worktreeOf(chosen.project, this.branch) : { kind: 'workspace', workspace: chosen.id }
   }
 
   #chosenWorkspace() {
@@ -343,21 +354,27 @@ export class StartForm {
   }
 
   async startIssue() {
+    const form = this.issueWork()
+    if (form !== null) {
+      await this.#launch(() => this.#calls.startIssue(form), form.agent)
+    }
+  }
+
+  issueWork(): StartIssue | null {
     const issue = this.issue
     if (issue === null || !this.canStartIssue) {
-      return
+      return null
     }
     const chosen = this.checkPlace()
     this.agentError = errorIf(this.agent === '', AGENT_EMPTY)
     const { agent, model, branch, issueBranch, prompt } = this
     if (chosen === undefined || this.agentError !== null) {
-      return
+      return null
     }
     const { key, source } = issue.issue
     const place = placeOf(chosen, branch)
     const accounts = this.accounts.picks([agent])
-    const form = { place, agent, model, key, source, issue_branch: issueBranch, prompt, accounts }
-    await this.#launch(() => this.#calls.startIssue(form), agent)
+    return { place, agent, model, key, source, issue_branch: issueBranch, prompt, accounts }
   }
 
   async #launch(call: () => Promise<Answer<Started>>, agent: string) {
@@ -369,14 +386,14 @@ export class StartForm {
   }
 
   async launch(call: () => Promise<Answer<FlowStarted>>, unanswered: string) {
-    const reply = await this.#send(call, unanswered)
+    const reply = await this.send(call, unanswered)
     if (reply.ok) {
       this.#onstarted(reply.data.started, reply.data.agent)
     }
     return reply.ok
   }
 
-  async #send<T>(call: () => Promise<Answer<T>>, unanswered: string) {
+  async send<T>(call: () => Promise<Answer<T>>, unanswered: string): Promise<Reply<T>> {
     this.sending = true
     const reply = await ask(call, unanswered)
     if (!reply.ok) {
