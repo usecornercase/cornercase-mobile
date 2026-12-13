@@ -30,9 +30,15 @@ body::before {
 }
 
 html.split {
-  --pane-left: var(--side);
-  --pane-width: calc(100vw - var(--side));
+  --nav: var(--rail);
+  --pane-left: calc(var(--nav) + var(--side));
+  --pane-width: calc(100vw - var(--nav) - var(--side));
   --pane-safe-left: 0px;
+}
+
+html.split.sided {
+  --nav: var(--sidebar);
+  --side: clamp(320px, 32vw, 380px);
 }
 
 html.split body {

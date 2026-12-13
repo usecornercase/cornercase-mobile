@@ -51,6 +51,9 @@ const footerLine = (account: AccountUsage): FooterLine[] => {
 
 export const footerLines = (accounts: AccountUsage[]) => accounts.flatMap(footerLine)
 
+export const highest = (lines: FooterLine[]): FooterLine | null =>
+  lines.reduce<FooterLine | null>((best, line) => (best === null || line.percent > best.percent ? line : best), null)
+
 const countdown = (minutes: number) => {
   const [days, hours, left] = [
     Math.floor(minutes / MINUTES_IN_DAY),

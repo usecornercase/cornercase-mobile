@@ -70,6 +70,8 @@ export const retryLeft = (in_ms: number, elapsed: number) => Math.max(1, seconds
 
 export const via = (route: string) => (route === '' ? '' : `via ${routeAddress(route)}`)
 
+export const tells = (connection: ConnectionView_Serialize, demo: boolean) => demo || connection.state !== 'connected'
+
 export const spaced = (separator: string, ...parts: string[]) => parts.filter((part) => part !== '').join(separator)
 
 type Shown = { name: string; demo: boolean }

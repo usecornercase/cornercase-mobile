@@ -110,9 +110,9 @@
 
   :global(html.split) .connection {
     right: auto;
+    left: var(--nav);
     box-sizing: border-box;
     width: var(--side);
-    padding-left: env(safe-area-inset-left);
   }
 
   .row {

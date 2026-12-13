@@ -25,11 +25,11 @@ const flat = (text: string) => text.replace(/\s+/g, ' ')
 
 describe('Menu', () => {
   describe('the machine card', () => {
-    it('is a button to the picker with the dot, the name, the state and the switch', () => {
+    it('is a button to the picker, anchored under it, with the dot, the name, the state and the switch', () => {
       expect(menu()).toMatch(
         /^<!--\[--><button class="card svelte-[\w-]+" type="button" aria-haspopup="dialog"><span class="dot done svelte-[\w-]+"><\/span><!----> <span class="lines svelte-[\w-]+"><span class="title svelte-[\w-]+"><span class="name svelte-[\w-]+">Studio<\/span> <!--\[-1--><!--\]--><\/span> <span class="state svelte-[\w-]+">Connected · via 192.168.1.20:7000<\/span><\/span> <span class="switch svelte-[\w-]+"><svg[^>]*width="20"[^]*?<path d="m7 15 5 5 5-5">/,
       )
-      expect(flat(menuSource)).toContain('onclick={onmachines}')
+      expect(flat(menuSource)).toContain('onclick={(event) => onmachines(event.currentTarget)}')
     })
 
     it.each<[ConnectionView_Serialize, string]>([

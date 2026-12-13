@@ -9,6 +9,7 @@
   --edge: #ffffff2b;
   --hover: #ffffff0f;
   --selected: #ffffff1a;
+  --menu: #15171b;
 
   --text: #eceef1;
   --soft: #b6bcc4;
@@ -45,7 +46,10 @@
   --inset-wide: 16px;
   --inset-card: 28px;
 
-  --side: calc(clamp(320px, 30vw, 380px) + env(safe-area-inset-left));
+  --rail: calc(72px + env(safe-area-inset-left));
+  --sidebar: calc(260px + env(safe-area-inset-left));
+  --nav: 0px;
+  --side: clamp(320px, 36vw, 420px);
   --column: 760px;
   --form: 520px;
   --pane-left: 0px;
