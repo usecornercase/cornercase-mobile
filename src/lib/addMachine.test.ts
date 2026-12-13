@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { AddMachine, send, type MachineCalls } from './addMachine.svelte'
-import type { CommandError, MatchFound, MergeView, SameWhy } from './bindings'
+import type { CommandError, MatchFound, MergeView, ReachView, SameWhy } from './bindings'
 import { EMPTY, NAME_TAKEN, NAME_TOO_LONG, NO_CODE } from './machineForm'
 
 const URL_TEXT = 'wss://studio.lan:9000/?code=4f9a&fp=q2Ht0dXo3vR1Rr5w8XlJ8ZcT6E4kH7mN0pQwErTyUiO'
@@ -15,7 +15,13 @@ const added = (machine: number) => ok(machine)
 
 const refused = (error: CommandError) => Promise.resolve({ status: 'error' as const, error })
 
-const matched = (found: MatchFound, checked = true) => ok({ found, checked })
+const NOWHERE: ReachView = { lan: false, tailscale: false }
+
+const BOTH: ReachView = { lan: true, tailscale: true }
+
+const NO_ANSWER: CommandError = { code: 'connect', message: 'no address answered' }
+
+const matched = (found: MatchFound, checked = true, reach = NOWHERE) => ok({ found, checked, reach })
 
 const same = (why: SameWhy, checked = true) => matched({ kind: 'same', machine: 3, name: 'Studio', why }, checked)
 
@@ -59,7 +65,7 @@ describe('send', () => {
     ['a name error under the name', { code: 'name_taken', message: 'the name is taken' }, 'name'],
     ['any other under the form', { code: 'store', message: 'the disk is full' }, 'form'],
   ])('puts %s', async (_, error, kind) => {
-    expect(await send(() => refused(error))).toEqual({ kind, error: error.message })
+    expect(await send(() => refused(error))).toEqual({ kind, error: error.message, code: error.code })
   })
 
   it.each<[string, unknown, string]>([
@@ -87,14 +93,10 @@ describe('AddMachine', () => {
     ])
   })
 
-  it('sends a URL filled in from a scan the same way as a pasted one', async () => {
-    const { draft, onadded, commands } = form({ machineAdd: () => added(2) }, '', 'Studio')
+  it('checks a URL filled in from a scan under the name of the code, forgetting the name typed', async () => {
+    const { draft, commands } = form({}, '', 'Studio')
     await draft.fill(URL_TEXT)
-    expect([draft.url, commands.machineAdd.mock.calls, onadded.mock.calls]).toEqual([
-      URL_TEXT,
-      [[URL_TEXT, 'Studio']],
-      [[2]],
-    ])
+    expect([draft.url, commands.machineMatch.mock.calls]).toEqual([URL_TEXT, [[URL_TEXT, 'studio.lan']]])
   })
 
   it('leaves the URL alone when a scan ends while adding', async () => {
@@ -197,12 +199,13 @@ describe('AddMachine with a machine code', () => {
     ])
   })
 
-  it('checks the names taken on a scan too', async () => {
+  it('checks the names taken on a scan too, and offers the host for a taken name', async () => {
     const { draft, commands } = form({}, '')
     await draft.fill(CODE, ['Mac Studio'])
-    expect([commands.machineMatch.mock.calls, commands.machineAdd.mock.calls]).toEqual([
+    expect([commands.machineMatch.mock.calls, draft.name, draft.answered?.name]).toEqual([
       [[CODE, 'Mac Studio']],
-      [[CODE, '192.168.1.20']],
+      '192.168.1.20',
+      'Mac Studio',
     ])
   })
 
@@ -356,5 +359,168 @@ describe('AddMachine offering the same machine', () => {
     await draft.submit()
     await draft.fill('wss://other.lan:9000/?code=5e6f&fp=q2Ht0dXo3vR1Rr5w8XlJ8ZcT6E4kH7mN0pQwErTyUiO')
     expect([draft.url, commands.machineMatch.mock.calls.length]).toEqual([URL_TEXT, 1])
+  })
+})
+
+describe('AddMachine after a scan', () => {
+  const scanned = async (overrides: Partial<MachineCalls> = {}, taken: readonly string[] = []) => {
+    const made = form({ machineMatch: () => matched({ kind: 'none' }, true, BOTH), ...overrides }, '')
+    await made.draft.fill(CODE, taken)
+    return made
+  }
+
+  it('stops at the answer with the name of the code, its reach and the name it would get, adding nothing', async () => {
+    const { draft, commands, onadded } = await scanned()
+    expect([draft.answered, draft.name, draft.busy, draft.held]).toEqual([
+      { name: 'Mac Studio', reach: BOTH },
+      'Mac Studio',
+      false,
+      false,
+    ])
+    expect([commands.machineAdd, onadded].map((mock) => mock.mock.calls.length)).toEqual([0, 0])
+  })
+
+  it('checks again under the name typed on Add, then adds it and hands it over', async () => {
+    const { draft, commands, onadded } = await scanned()
+    draft.name = 'Desk'
+    await draft.submit()
+    expect([commands.machineMatch.mock.calls, commands.machineAdd.mock.calls, onadded.mock.calls]).toEqual([
+      [
+        [CODE, 'Mac Studio'],
+        [CODE, 'Desk'],
+      ],
+      [[CODE, 'Desk']],
+      [[1]],
+    ])
+  })
+
+  it('merges a code of a saved machine without stopping at the answer', async () => {
+    const { draft, onrouted } = await scanned({ machineMatch: () => matched({ kind: 'merge', machine: 3, name: 'MacBook' }) })
+    expect([draft.answered, onrouted.mock.calls]).toEqual([null, [[3]]])
+  })
+
+  it('offers the same machine without stopping at the answer', async () => {
+    const { draft } = await scanned({ machineMatch: () => same('boot') })
+    expect([draft.answered, draft.offer?.saved]).toEqual([null, 'Studio'])
+  })
+
+  it('is checking only while the first check of a scan runs', async () => {
+    const pending = gate()
+    const { draft } = form({ machineMatch: () => pending.promise.then(() => matched({ kind: 'none' })) }, '')
+    const filling = draft.fill(CODE)
+    expect([draft.checking, draft.busy]).toEqual([true, true])
+    pending.open(0)
+    await filling
+    expect([draft.checking, draft.busy]).toEqual([false, false])
+    const adding = draft.submit()
+    expect([draft.checking, draft.busy]).toEqual([false, true])
+    await adding
+  })
+
+  it('names the machine of a pasted code after the code until it is checked', () => {
+    const { draft } = form({}, CODE)
+    expect(draft.called).toBe('Mac Studio')
+  })
+})
+
+describe('AddMachine when the machine does not answer', () => {
+  const unanswered = async (scan = true) => {
+    const made = form({ machineMatch: () => refused(NO_ANSWER) }, scan ? '' : CODE)
+    await (scan ? made.draft.fill(CODE) : made.draft.submit())
+    return made
+  }
+
+  it('turns to the panel without writing an error, and rests', async () => {
+    const { draft, commands } = await unanswered()
+    expect([draft.unreachable, draft.urlError, draft.nameError, draft.formError, draft.busy]).toEqual([
+      true,
+      null,
+      null,
+      null,
+      false,
+    ])
+    expect(commands.machineAdd).not.toHaveBeenCalled()
+  })
+
+  it.each<[string, CommandError, [string | null, string | null]]>([
+    ['a refused pairing under the form', { code: 'pairing_refused', message: 'refused' }, [null, 'refused']],
+    ['a route error under the URL', { code: 'route_port', message: 'bad port' }, ['bad port', null]],
+  ])('keeps %s, off the panel', async (_, error, shown) => {
+    const { draft } = form({ machineMatch: () => refused(error) }, '')
+    await draft.fill(CODE)
+    expect([draft.unreachable, draft.urlError, draft.formError]).toEqual([false, ...shown])
+  })
+
+  it('asks again with the same code on Try again, holding the panel while it runs, and stops at the answer', async () => {
+    const pending = gate()
+    const { draft, commands } = await unanswered()
+    commands.machineMatch.mockImplementation(() => pending.promise.then(() => matched({ kind: 'none' }, true, BOTH)))
+    const retried = draft.retry()
+    expect([draft.unreachable, draft.busy]).toEqual([true, true])
+    await draft.retry()
+    pending.open(0)
+    await retried
+    expect(commands.machineMatch.mock.calls).toEqual([
+      [CODE, 'Mac Studio'],
+      [CODE, 'Mac Studio'],
+    ])
+    expect([draft.unreachable, draft.answered?.name, commands.machineAdd.mock.calls.length]).toEqual([
+      false,
+      'Mac Studio',
+      0,
+    ])
+  })
+
+  it('adds a pasted code at once when Try again gets an answer', async () => {
+    const { draft, commands, onadded } = await unanswered(false)
+    commands.machineMatch.mockImplementation(() => matched({ kind: 'none' }))
+    await draft.retry()
+    expect([draft.unreachable, draft.answered, commands.machineAdd.mock.calls, onadded.mock.calls]).toEqual([
+      false,
+      null,
+      [[CODE, 'Mac Studio']],
+      [[1]],
+    ])
+  })
+
+  it('stays on the panel when Try again gets no answer either', async () => {
+    const { draft } = await unanswered()
+    await draft.retry()
+    expect([draft.unreachable, draft.busy, draft.formError]).toEqual([true, false, null])
+  })
+
+  it('does nothing on Try again off the panel', async () => {
+    const { draft, commands } = form({}, CODE)
+    await draft.retry()
+    expect(commands.machineMatch).not.toHaveBeenCalled()
+  })
+
+  it('takes the code of another scan from the panel, off it', async () => {
+    const { draft, commands } = await unanswered()
+    commands.machineMatch.mockImplementation(() => matched({ kind: 'none' }))
+    await draft.fill(URL_TEXT)
+    expect([draft.unreachable, draft.url, draft.answered?.name]).toEqual([false, URL_TEXT, 'studio.lan'])
+  })
+
+  it('goes back to an empty form for a pasted code', async () => {
+    const { draft } = await unanswered()
+    draft.restart()
+    expect([draft.unreachable, draft.url, draft.name, draft.answered, draft.formError]).toEqual([
+      false,
+      '',
+      '',
+      null,
+      null,
+    ])
+  })
+
+  it('keeps the form while busy on a restart', async () => {
+    const pending = gate()
+    const { draft } = form({ machineMatch: () => pending.promise.then(() => matched({ kind: 'none' })) }, '')
+    const filling = draft.fill(CODE)
+    draft.restart()
+    expect(draft.url).toBe(CODE)
+    pending.open(0)
+    await filling
   })
 })

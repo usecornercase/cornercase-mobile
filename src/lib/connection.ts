@@ -79,6 +79,8 @@ export const onTheBar = (machines: MachineView_Serialize[], id: number | null): 
   return { name: machine?.name ?? '', demo: machine?.demo ?? false }
 }
 
+export const pairedName = (shown: Shown): string | null => (shown.demo || shown.name === '' ? null : shown.name)
+
 const failed = (text: string, detail?: string): Status =>
   detail === undefined ? { text, tone: 'failed', pulsing: false } : { text, detail, tone: 'failed', pulsing: false }
 

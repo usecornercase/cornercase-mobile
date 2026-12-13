@@ -18,7 +18,7 @@
   import { CloseAgent } from './lib/closeAgent.svelte'
   import { Covers } from './lib/covers.svelte'
   import { Chat, timers, touches, whileShown } from './lib/chat.svelte'
-  import { apply, connecting, firstToConnect, onTheBar, screen, type Screen } from './lib/connection'
+  import { apply, connecting, firstToConnect, onTheBar, pairedName, screen, type Screen } from './lib/connection'
   import { DemoExit, zoneOffset } from './lib/demoExit'
   import { FilesState } from './lib/files.svelte'
   import { PullRequestState } from './lib/pullRequest.svelte'
@@ -28,6 +28,7 @@
   import { dismiss, exit, ready } from './lib/launch'
   import { layout, splits } from './lib/layout.svelte'
   import { type EntryId, entryOf, menuable, pickable } from './lib/menu'
+  import { firstMachine, MenuTip as Tip, TIP } from './lib/menuTip.svelte'
   import { titleOf, type Lookups } from './lib/navigation'
   import { platform } from './lib/platform'
   import { watchPointer } from './lib/pointer'
@@ -53,6 +54,7 @@
   import { UsageState } from './lib/usage.svelte'
   import ConnectionBar from './lib/ui/ConnectionBar.svelte'
   import Drawer from './lib/ui/Drawer.svelte'
+  import MenuTip from './lib/ui/MenuTip.svelte'
   import { prefersReducedMotion } from './lib/ui/motion'
   import ToastStack from './lib/ui/Toasts.svelte'
   import AddMachine from './routes/AddMachine.svelte'
@@ -92,6 +94,7 @@
   let menuWidth = $state(0)
   let queued = $state<ScheduledChanged | null>(null)
   const covers = new Covers()
+  const tip = new Tip()
   const router = new Router(routeFor(idle, 0))
   const toasts = new Toasts()
   const images: Images = {
@@ -446,6 +449,11 @@
   })
 
   $effect(() => {
+    const onBoard = route.name === 'home' && covers.shown === null
+    untrack(() => tip.see(onBoard))
+  })
+
+  $effect(() => {
     if (edged === 'none') {
       return
     }
@@ -475,6 +483,12 @@
   const start = () => {
     if (current.machine !== null) {
       side({ name: 'start', machine: current.machine })
+    }
+  }
+
+  const startFromIssue = () => {
+    if (current.machine !== null) {
+      side({ name: 'issues', machine: current.machine })
     }
   }
 
@@ -584,7 +598,9 @@
 
   const added = (machine: number) => {
     const from = current.machine
+    const first = firstMachine(machines)
     show(connecting(machine))
+    tip.offer(first)
     Promise.all([commands.machinesList().then(remember), demoExit.switched(from, join(machine))]).catch(toasts.failed)
   }
 
@@ -642,6 +658,9 @@
     onpick={picking ? (from) => covers.picker(from) : undefined}
     onleave={() => void demoExit.leave().catch(toasts.failed)}
   />
+  {#if tip.shown}
+    <MenuTip text={TIP} below={barHeight} ondismiss={() => tip.dismiss()} />
+  {/if}
 {/snippet}
 
 {#snippet board()}
@@ -653,8 +672,10 @@
     {selected}
     below={barHeight}
     {failed}
+    paired={pairedName(barMachine)}
     onopen={choose}
     onstart={start}
+    onissues={startFromIssue}
     onmachines={() => covers.picker()}
     onscheduled={() => router.settle({ name: 'scheduled' })}
     press={commands.keys}
