@@ -364,6 +364,19 @@ describe('ToolButton', () => {
     expect(source).toContain('background: none; color: var(--accent); }')
     expect(source).toContain('.tool:active { background: var(--hover); }')
   })
+
+  it('carries a dot in the colour asked only when given one, inside its 44 px', () => {
+    expect(tool()).not.toContain('class="dot')
+    const body = render(ToolButton, {
+      props: { label: 'Workspace', icon: 'folder', dot: 'var(--failed)', onclick: () => {} },
+    }).body
+    expect(body).toMatch(/<\/svg>(?:<!--[^>]*-->| )*<span class="dot svelte-[\w-]+" style="background: var\(--failed\);"><\/span>/)
+    const source = flat(toolButtonSource)
+    expect(source).toContain('.tool { position: relative; display: flex;')
+    expect(source).toContain(
+      '.dot { position: absolute; top: 9px; right: 9px; width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 2px var(--glass); }',
+    )
+  })
 })
 
 describe('Field', () => {

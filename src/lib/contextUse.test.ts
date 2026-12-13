@@ -3,12 +3,14 @@ import { breakdown, category, contextUse } from './contextFakes'
 import {
   categoryRows,
   contextChip,
+  contextLine,
   fileName,
   filled,
   footnote,
   headline,
   notLoaded,
   serverLine,
+  severity,
   share,
   tokens,
   total,
@@ -16,29 +18,71 @@ import {
 
 const NOW = 1_000_000
 
+describe('the severity of context', () => {
+  it('is normal below 75 %, a warning from 75 % and critical from 90 %', () => {
+    expect([0, 74, 75, 89, 90, 100, 120].map(severity)).toEqual([
+      'normal',
+      'normal',
+      'warning',
+      'warning',
+      'critical',
+      'critical',
+      'critical',
+    ])
+  })
+})
+
 describe('the context chip', () => {
   it('shows the percentage of the window used', () => {
     expect(contextChip({ context: 62, compacted: false })).toEqual({
       value: '62%',
-      near: false,
+      severity: 'normal',
       spoken: 'Context 62% used',
     })
   })
 
-  it('turns orange from 80 %', () => {
-    expect([79, 80].map((context) => contextChip({ context, compacted: false })?.near)).toEqual([false, true])
+  it('takes the severity of its percentage', () => {
+    expect([74, 75, 89, 90].map((context) => contextChip({ context, compacted: false })?.severity)).toEqual([
+      'normal',
+      'warning',
+      'warning',
+      'critical',
+    ])
   })
 
   it('says a pane without a percentage was just compacted', () => {
     expect(contextChip({ context: null, compacted: true })).toEqual({
       value: 'compacted',
-      near: false,
+      severity: 'normal',
       spoken: 'Context compacted',
     })
   })
 
   it('is left out with neither', () => {
     expect(contextChip({ context: null, compacted: false })).toBeNull()
+  })
+})
+
+describe('the context line', () => {
+  it('is left out without a percentage and below 75 %', () => {
+    expect([contextLine({ context: null }), contextLine({ context: 74 })]).toEqual([null, null])
+  })
+
+  it('says the share used from 75 %, near its end', () => {
+    expect(contextLine({ context: 75 })).toEqual({
+      percent: 75,
+      text: 'Context 75%',
+      severity: 'warning',
+      spoken: 'Context 75% used, near its end',
+    })
+  })
+
+  it('stays a warning up to 89 % and turns critical from 90 %', () => {
+    expect([89, 90, 100].map((context) => contextLine({ context })?.severity)).toEqual([
+      'warning',
+      'critical',
+      'critical',
+    ])
   })
 })
 

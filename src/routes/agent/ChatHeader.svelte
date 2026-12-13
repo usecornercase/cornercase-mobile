@@ -3,6 +3,7 @@
   import { label, place, statusName, where } from '../../lib/board'
   import type { Progress } from '../../lib/closeAgent.svelte'
   import { contextChip } from '../../lib/contextUse'
+  import { workspaceEntry } from '../../lib/pullRequest'
   import type { WorkspaceTab } from '../../lib/router.svelte'
   import { compactHeader } from '../../lib/thread'
   import Button from '../../lib/ui/Button.svelte'
@@ -56,6 +57,7 @@
 
   const compact = $derived(boxed || compactHeader(scrolled, tall))
   const context = $derived(contextChip(row))
+  const entry = $derived(workspaceEntry(row.pull_request))
 
   $effect(() => {
     const seen = () => (scrolled = window.scrollY)
@@ -74,7 +76,12 @@
   {/snippet}
   {#snippet right()}
     <ToolButton label="Terminal" icon="square-terminal" onclick={() => onterminal(row)} />
-    <ToolButton label="Workspace" icon="folder" onclick={() => onworkspace(row.workspace, where(row), row.boot)} />
+    <ToolButton
+      label={entry.label}
+      icon="folder"
+      dot={entry.dot}
+      onclick={() => onworkspace(row.workspace, where(row), row.boot, entry.tab)}
+    />
     <ToolButton label="New agent" icon="plus" disabled={!sendable} onclick={() => onstart(row.workspace)} />
   {/snippet}
 </NavBar>

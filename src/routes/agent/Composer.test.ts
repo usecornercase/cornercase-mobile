@@ -41,6 +41,8 @@ const done = (draft = '') => chatWith({ ...ROW, status: 'done' }, draft)
 const placed = (where: { below?: number; seen?: number; drop?: number } = {}) => ({
   chat: done(),
   agent: 'claude',
+  line: null,
+  oncontext: () => {},
   onfailed: () => {},
   ontoast: () => {},
   onnews: () => {},

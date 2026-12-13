@@ -19,6 +19,7 @@ import {
   stateTag,
   tally,
   words,
+  workspaceEntry,
   type Tone,
 } from './pullRequest'
 
@@ -130,6 +131,30 @@ describe('the chip of the chat', () => {
       detail: { text: 'pipeline running' },
       spoken: 'Merge request 486, pipeline running',
     })
+  })
+})
+
+describe('workspaceEntry', () => {
+  it('is the plain Workspace button on Changes without a pull request', () => {
+    expect(workspaceEntry(null)).toEqual({ label: 'Workspace', dot: null, tab: 'changes' })
+  })
+
+  it.each([
+    [{ checks: 'failing' }, 'var(--failed)', 'Workspace, pull request 482, checks failing'],
+    [{ checks: 'pending' }, 'var(--working)', 'Workspace, pull request 482, checks running'],
+    [{ checks: 'passing' }, 'var(--done)', 'Workspace, pull request 482, checks passing'],
+    [{ conflicts: true, checks: 'passing' }, 'var(--waiting)', 'Workspace, pull request 482, conflicts'],
+    [{ state: 'merged' }, 'var(--merged-text)', 'Workspace, pull request 482, merged'],
+    [{ state: 'closed' }, 'var(--muted)', 'Workspace, pull request 482, closed'],
+    [{ checks: 'other' }, 'var(--muted)', 'Workspace, pull request 482'],
+  ] as const)('of %o has a dot in %s and opens the pull request', (more, dot, label) => {
+    expect(workspaceEntry(pullRequest(more))).toEqual({ label, dot, tab: 'pr' })
+  })
+
+  it('says merge request and pipeline on GitLab', () => {
+    expect(workspaceEntry({ ...GITLAB, checks: 'pending' }).label).toBe(
+      'Workspace, merge request 486, pipeline running',
+    )
   })
 })
 

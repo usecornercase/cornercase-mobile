@@ -22,6 +22,8 @@ export type Chip = { reference: string; state: Tone; detail: Tagged | null; spok
 
 export type Tally = { passed: number; counted: number; skipped: number }
 
+export type WorkspaceEntry = { label: string; dot: string | null; tab: 'changes' | 'pr' }
+
 type Outcome = { shown: string | null; said: string | null; tone: Tone; face: string }
 
 const GITHUB: Words = { noun: 'pull request', checks: 'checks', tool: 'gh', site: 'GitHub' }
@@ -128,6 +130,11 @@ export const mark = (pull: PullRequest): Mark => {
     struck: kind === 'closed',
     spoken: named(noun, pull, said(kind, checks)),
   }
+}
+
+export const workspaceEntry = (pull: PullRequest | null): WorkspaceEntry => {
+  if (pull === null) return { label: 'Workspace', dot: null, tab: 'changes' }
+  return { label: `Workspace, ${mark(pull).spoken}`, dot: colourOf(standing(pull).tone), tab: 'pr' }
 }
 
 const detailOf = (pull: PullRequest, kind: Standing, checks: string) => {
