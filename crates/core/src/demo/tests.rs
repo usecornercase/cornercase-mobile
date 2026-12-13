@@ -124,6 +124,20 @@ mod the_board {
     }
 }
 
+mod ids {
+    use super::*;
+
+    #[test]
+    fn issued_ones_come_after_every_id_of_the_sample() {
+        let mut world = World::default();
+        let largest = crate::board::places(&world.session)
+            .flat_map(|place| [place.project.id, place.workspace.id, place.tab.id, place.pane.id])
+            .max()
+            .expect("the sample has places");
+        assert!(world.issue() > largest);
+    }
+}
+
 mod anything_else {
     use super::*;
 
