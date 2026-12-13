@@ -22,6 +22,8 @@ export type Route =
   | { name: 'scheduled' }
   | { name: 'scheduled-run'; machine: number; id: number; label: string }
   | { name: 'todo' }
+  | { name: 'bots' }
+  | { name: 'bot'; bot: string }
   | { name: 'issue'; machine: number; project: number; repository: boolean; key: string; source: string; boot: string }
 
 export type WorkspaceTab = 'changes' | 'files' | 'pr'

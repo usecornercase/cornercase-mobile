@@ -750,6 +750,16 @@ describe('Icon', () => {
     expect(body).toContain('<path d="M13 18h8"></path>')
   })
 
+  it('draws bot as an antenna, a head, two ears and two eyes', () => {
+    const body = render(Icon, { props: { name: 'bot' } }).body
+    expect(body).toContain('<path d="M12 8V4H8"></path>')
+    expect(body).toContain('<rect x="4" y="8" width="16" height="12" rx="2"></rect>')
+    expect(body).toContain('<path d="M2 14h2"></path>')
+    expect(body).toContain('<path d="M20 14h2"></path>')
+    expect(body).toContain('<path d="M15 13v2"></path>')
+    expect(body).toContain('<path d="M9 13v2"></path>')
+  })
+
   it('draws circle-alert with a circle and two lines, and no path', () => {
     const body = render(Icon, { props: { name: 'circle-alert' } }).body
     expect(body).toContain('<circle cx="12" cy="12" r="10"></circle>')
