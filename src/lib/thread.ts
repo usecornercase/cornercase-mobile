@@ -2,6 +2,7 @@ import type { AgentRow_Serialize as AgentRow, Message_Serialize as Message } fro
 import { elapsed, span } from './board'
 import type { Earlier, Outgoing, Reading } from './chat.svelte'
 import { said } from './history'
+import type { Unseen } from './unseen'
 
 export const STALL_MS = 120_000
 
@@ -47,15 +48,30 @@ export const sendNews = (outgoing: Pick<Outgoing, 'state' | 'reason'> | null) =>
   return outgoing.state === 'sending' ? 'Sending' : 'Sent'
 }
 
+export type Entry = Message & { tone?: 'notice' | 'failed' }
+
+export type Resendable = { canRetry: boolean; retry: () => Promise<unknown>; edit: () => void }
+
+export type Threaded = Resendable & {
+  conversation: { messages: Entry[] }
+  shownSend: Outgoing | null
+  reading: Reading
+  earlier: Earlier
+  unseen: Unseen | null
+  readEarlier: () => unknown
+  retryEarlier: () => unknown
+  sawNew: () => void
+}
+
 export type Bubble =
-  | { kind: 'message'; key: string; message: Message }
+  | { kind: 'message'; key: string; message: Entry }
   | { kind: 'you'; key: 'you'; outgoing: Outgoing }
 
 export const AT_END_MARGIN = 48
 
 export const EARLIER_MARGIN = 400
 
-export const threadOf = (messages: Message[], send: Outgoing | null): Bubble[] => {
+export const threadOf = (messages: Entry[], send: Outgoing | null): Bubble[] => {
   const bubbles: Bubble[] = messages.map((message) => ({ kind: 'message', key: `m${message.id}`, message }))
   return send === null ? bubbles : [...bubbles, { kind: 'you', key: 'you', outgoing: send }]
 }
@@ -105,7 +121,7 @@ export const movedAbove = (before: Ends, after: Ends, was: Earlier['kind'], line
 export const sentAnew = (before: Outgoing | null, after: Outgoing | null) =>
   after !== null && after !== before && after.state === 'sending'
 
-export const lastAnswer = (bubbles: Bubble[]): Message | null => {
+export const lastAnswer = (bubbles: Bubble[]): Entry | null => {
   const last = bubbles.at(-1)
   return last?.kind === 'message' && !said(last.message) ? last.message : null
 }
