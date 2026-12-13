@@ -29,6 +29,7 @@ import fieldSource from './Field.svelte?raw'
 import glassSource from './Glass.svelte?raw'
 import labelledSource from './Labelled.svelte?raw'
 import searchFieldSource from './SearchField.svelte?raw'
+import segmentedSource from './Segmented.svelte?raw'
 import sheetSource from './Sheet.svelte?raw'
 import spinnerSource from './Spinner.svelte?raw'
 import textAreaSource from './TextArea.svelte?raw'
@@ -480,6 +481,12 @@ describe('Segmented', () => {
   it('draws no count for 0 nor for an option without one', () => {
     expect(segmented({ value: 'agent', counts: { agent: 0 } })).not.toContain('class="count')
     expect(segmented({ value: 'agent' })).not.toContain('class="count')
+  })
+
+  it('shows a press, and a hover only under a pointer, the chosen option keeping its fill', () => {
+    expect(flat(segmentedSource)).toContain(
+      ".action:active { background: var(--hover); } :global(html.pointing) .action:not([aria-pressed='true']):hover { background: var(--hover); } .action[aria-pressed='true'] { background: var(--selected);",
+    )
   })
 })
 

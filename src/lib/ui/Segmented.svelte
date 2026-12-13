@@ -56,6 +56,14 @@
     font-size: 15px;
   }
 
+  .action:active {
+    background: var(--hover);
+  }
+
+  :global(html.pointing) .action:not([aria-pressed='true']):hover {
+    background: var(--hover);
+  }
+
   .action[aria-pressed='true'] {
     background: var(--selected);
     color: var(--text);
