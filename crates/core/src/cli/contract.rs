@@ -37,6 +37,7 @@ const SINCE: &[(Kind, &str, &str)] = &[
     (Kind::Operation, "agent-models", "0.13.52"),
     (Kind::Operation, "queue-show", "0.13.51"),
     (Kind::Feature, "queue-results", "0.13.51"),
+    (Kind::Feature, "queue-when-free", "0.14.0"),
 ];
 
 pub const REQUIRED: Required = Required {
@@ -111,6 +112,7 @@ pub const REQUIRED: Required = Required {
         "status-since",
         "machine-usage",
         "queue-routines",
+        "queue-when-free",
         "queue-results",
         "recap",
         "todo-panel",

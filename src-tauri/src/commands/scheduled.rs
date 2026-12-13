@@ -1,3 +1,4 @@
+use cornercase_core::cli::queue::add::QueueAdd;
 use cornercase_core::cli::queue::{self, Scheduled, Shown};
 use cornercase_core::transport;
 use tauri::State;
@@ -29,6 +30,12 @@ pub(crate) async fn queue_pause(state: State<'_, AppState>, id: u64) -> Result<(
 #[specta::specta]
 pub(crate) async fn queue_resume(state: State<'_, AppState>, id: u64) -> Result<(), CommandError> {
     ask(&state, queue::resume_args(id), None).await
+}
+
+#[tauri::command(async)]
+#[specta::specta]
+pub(crate) async fn queue_add(state: State<'_, AppState>, form: QueueAdd) -> Result<(), CommandError> {
+    ask(&state, form.argv(), None).await
 }
 
 #[tauri::command(async)]

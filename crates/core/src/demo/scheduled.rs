@@ -7,6 +7,7 @@ use super::dispatch::Answer;
 use super::world::{BOOT, World};
 use due::Phone;
 
+mod add;
 mod due;
 
 const MINUTE: i64 = 60;
@@ -34,6 +35,7 @@ fn seconds(time: SystemTime) -> i64 {
 pub(super) fn answer(world: &mut World, argv: &[String]) -> Answer {
     let words: Vec<&str> = argv.iter().skip(1).map(String::as_str).collect();
     let (asked, id) = match words.as_slice() {
+        ["add", ..] => return add::answer(world, argv),
         [asked @ ("run" | "pause" | "resume"), id] => (*asked, *id),
         ["show", id, "--json"] => ("show", *id),
         _ => return Answer::unknown(argv),

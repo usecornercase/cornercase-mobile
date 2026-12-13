@@ -151,7 +151,7 @@ mod missing {
         expected.iter().map(|(name, kind, since)| ((*name).to_owned(), *kind, Some(*since))).collect()
     }
 
-    const SINCE_TLS: [(&str, Kind, &str); 14] = [
+    const SINCE_TLS: [(&str, Kind, &str); 15] = [
         ("cli-tls", Kind::Feature, "0.14.7"),
         ("pending-question", Kind::Feature, "0.14.2"),
         ("read-messages", Kind::Feature, "0.14.5"),
@@ -166,10 +166,11 @@ mod missing {
         ("close-agent-keep", Kind::Feature, "0.14.13"),
         ("close-agent-bound", Kind::Feature, "0.14.13"),
         ("status-since", Kind::Feature, "0.14.8"),
+        ("queue-when-free", Kind::Feature, "0.14.0"),
     ];
 
     #[test]
-    fn cornercase_0_13_78_lacks_tls_the_pending_question_the_messages_the_unclaimed_view_the_pastes_the_issues_and_the_kept_close()
+    fn cornercase_0_13_78_lacks_tls_the_pending_question_the_messages_the_unclaimed_view_the_pastes_the_issues_the_kept_close_and_the_wait_for_a_free_machine()
      {
         let older = [("read-messages", Kind::Operation, "0.14.5"), ("pending-question", Kind::Operation, "0.14.2")];
         let expected = [&older[..], &SINCE_TLS].concat();
@@ -177,7 +178,7 @@ mod missing {
     }
 
     #[test]
-    fn cornercase_0_13_19_lacks_the_cli_its_routes_tls_the_pending_question_the_messages_the_models_the_view_the_pastes_the_issues_the_kept_close_and_the_queues_results()
+    fn cornercase_0_13_19_lacks_the_cli_its_routes_tls_the_pending_question_the_messages_the_models_the_view_the_pastes_the_issues_the_kept_close_the_wait_for_a_free_machine_and_the_queues_results()
      {
         let older = [
             ("read-messages", Kind::Operation, "0.14.5"),
@@ -324,6 +325,7 @@ mod missing {
     #[case::status_since("status-since")]
     #[case::machine_usage("machine-usage")]
     #[case::queue_routines("queue-routines")]
+    #[case::queue_when_free("queue-when-free")]
     #[case::queue_results("queue-results")]
     #[case::recap("recap")]
     #[case::todo_panel("todo-panel")]

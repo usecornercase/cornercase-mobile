@@ -67,6 +67,7 @@ export const commands = {
 	queueRun: (id: number) => typedError<null, CommandError>(__TAURI_INVOKE("queue_run", { id })),
 	queuePause: (id: number) => typedError<null, CommandError>(__TAURI_INVOKE("queue_pause", { id })),
 	queueResume: (id: number) => typedError<null, CommandError>(__TAURI_INVOKE("queue_resume", { id })),
+	queueAdd: (form: QueueAdd_Deserialize) => typedError<null, CommandError>(__TAURI_INVOKE("queue_add", { form })),
 	queueShow: (id: number) => typedError<Shown_Serialize, CommandError>(__TAURI_INVOKE("queue_show", { id })),
 	recap: (range: Range, fresh: boolean) => typedError<Recap_Serialize, CommandError>(__TAURI_INVOKE("recap", { range, fresh })),
 	todos: (machine: number) => __TAURI_INVOKE<TodoItem_Serialize[] | null>("todos", { machine }),
@@ -1355,6 +1356,34 @@ export type QuestionChanged_Serialize = {
 	closed: boolean,
 };
 
+export type QueueAdd = QueueAdd_Serialize | QueueAdd_Deserialize;
+
+export type QueueAdd_Deserialize = {
+	when: When,
+	place: Place,
+	agent: string,
+	flow: string,
+	prompt: string,
+	key: string,
+	source: string,
+	issue_branch: string,
+	accounts: AccountPick[],
+	boot?: string | null,
+};
+
+export type QueueAdd_Serialize = {
+	when: When,
+	place: Place,
+	agent: string,
+	flow: string,
+	prompt: string,
+	key: string,
+	source: string,
+	issue_branch: string,
+	accounts: AccountPick[],
+	boot: string | null,
+};
+
 export type Range = "now" | "yesterday" | "week";
 
 export type ReachView = {
@@ -1913,6 +1942,8 @@ export type ViewedFile_Serialize = {
 	digest: string | null,
 	mode: Mode,
 };
+
+export type When = { kind: "at"; at: string } | { kind: "free" } | { kind: "every"; every: string };
 
 export type WorkspaceChoice = {
 	id: number,

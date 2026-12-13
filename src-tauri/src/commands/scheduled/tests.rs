@@ -85,6 +85,67 @@ mod acting {
     }
 }
 
+mod adding {
+    use cornercase_core::cli::queue::add::When;
+    use cornercase_core::cli::start::Place;
+
+    use super::*;
+
+    fn form() -> QueueAdd {
+        QueueAdd {
+            when: When::At { at: "in 2h".to_owned() },
+            place: Place::Workspace { workspace: 12 },
+            agent: "claude".to_owned(),
+            flow: String::new(),
+            prompt: "fix the login".to_owned(),
+            key: String::new(),
+            source: String::new(),
+            issue_branch: String::new(),
+            accounts: vec![],
+            boot: Some(BOOT.to_owned()),
+        }
+    }
+
+    async fn added(answer: Option<Value>) -> (Result<(), CommandError>, Vec<Value>) {
+        let (ipc, lines) = queueing(answer).await;
+        let added = queue_add(ipc.state(), form()).await;
+        (added, written(&lines))
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn queues_the_words_of_the_form() {
+        let (added, written) = added(Some(json!({ "status": 0, "text": "46", "error": "" }))).await;
+        let args = [
+            "queue",
+            "add",
+            "--at=in 2h",
+            "--agent=claude",
+            "--workspace",
+            "12",
+            "--prompt=fix the login",
+            "--boot",
+            BOOT,
+        ];
+        assert_eq!(written, [json!({ "args": args })]);
+        assert_eq!(added, Ok(()));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn gives_the_reason_cornercase_gave() {
+        let refusal = json!({ "status": 1, "error": "Error: there is no workspace 12\n" });
+        let (refused, _) = added(Some(refusal)).await;
+        let message = "there is no workspace 12".to_owned();
+        assert_eq!(refused, Err(CommandError { code: ErrorCode::Failed, message }));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn may_have_scheduled_it_when_the_answer_is_lost() {
+        let (refused, written) = added(None).await;
+        assert_eq!(written.len(), 1);
+        assert_eq!(refused, Err(CommandError::maybe_sent()));
+    }
+}
+
 mod showing {
     use super::*;
 

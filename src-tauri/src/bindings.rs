@@ -94,6 +94,7 @@ macro_rules! app_commands {
             scheduled::queue_run,
             scheduled::queue_pause,
             scheduled::queue_resume,
+            scheduled::queue_add,
             scheduled::queue_show,
             recap::recap,
             todo::todos,
