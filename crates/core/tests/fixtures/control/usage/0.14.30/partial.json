@@ -1,0 +1,91 @@
+{
+  "agents": [
+    {
+      "active": true,
+      "age": 12,
+      "agent": "claude",
+      "error": null,
+      "extra": null,
+      "identity": "0123456789abcdef0123456789abcdef",
+      "label": "work",
+      "limited": true,
+      "limits": [
+        {
+          "kind": "session",
+          "label": "session (5h)",
+          "percent": 34,
+          "resets_at": "2026-12-13T14:00:00.000Z",
+          "scope": null,
+          "severity": "normal"
+        },
+        {
+          "kind": "weekly_all",
+          "label": "week",
+          "percent": 81,
+          "resets_at": "2026-12-16T15:00:00.000Z",
+          "scope": null,
+          "severity": "warning"
+        },
+        {
+          "kind": "weekly_scoped",
+          "label": "week · Opus",
+          "percent": 12,
+          "resets_at": "2026-12-16T15:00:00.000Z",
+          "scope": "Opus",
+          "severity": "normal"
+        }
+      ],
+      "loading": false,
+      "notice": null,
+      "plan": "max",
+      "read_at": "2026-12-13T11:46:00.000Z",
+      "title": "Claude Code"
+    },
+    {
+      "account": "personal",
+      "age": 11,
+      "agent": "claude",
+      "error": null,
+      "extra": null,
+      "identity": "fedcba9876543210fedcba9876543210",
+      "label": "personal",
+      "limited": true,
+      "limits": [
+        {
+          "kind": "session",
+          "label": "session (5h)",
+          "percent": 8,
+          "resets_at": null,
+          "scope": null,
+          "severity": "normal"
+        },
+        {
+          "kind": "weekly_all",
+          "label": "week",
+          "percent": 19,
+          "resets_at": "2026-12-17T09:00:00.000Z",
+          "scope": null,
+          "severity": "normal"
+        }
+      ],
+      "loading": false,
+      "notice": null,
+      "plan": "pro",
+      "read_at": "2026-12-13T11:46:01.000Z",
+      "title": "Claude Code"
+    },
+    {
+      "age": null,
+      "agent": "codex",
+      "error": "could not run codex",
+      "extra": null,
+      "limited": null,
+      "limits": [],
+      "loading": false,
+      "notice": null,
+      "plan": null,
+      "read_at": null,
+      "title": "Codex"
+    }
+  ]
+}

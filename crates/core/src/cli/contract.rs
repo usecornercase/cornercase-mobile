@@ -72,6 +72,7 @@ pub const REQUIRED: Required = Required {
         "agents-reopen",
         "app-routes",
         "pending-question",
+        "usage",
     ],
     features: &[
         "boot",
@@ -100,6 +101,7 @@ pub const REQUIRED: Required = Required {
         "close-agent-keep",
         "close-agent-bound",
         "status-since",
+        "machine-usage",
     ],
     streams: &[("events", 1), ("watch", 1), ("app", 1), ("surface", 1), ("view", 1), ("changes", 1), ("files", 1)],
 };

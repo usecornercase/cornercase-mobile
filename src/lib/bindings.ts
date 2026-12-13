@@ -60,6 +60,7 @@ export const commands = {
 	issueRead: (project: number, boot: string, source: string, key: string) => typedError<ReadIssue_Serialize, CommandError>(__TAURI_INVOKE("issue_read", { project, boot, source, key })),
 	issueFlows: (project: number) => typedError<Flows_Serialize, CommandError>(__TAURI_INVOKE("issue_flows", { project })),
 	startFlow: (form: StartFlow) => typedError<FlowStarted_Serialize, CommandError>(__TAURI_INVOKE("start_flow", { form })),
+	usage: (every: boolean, cached: boolean) => typedError<Usage_Serialize, CommandError>(__TAURI_INVOKE("usage", { every, cached })),
 };
 
 /** Events */
@@ -95,6 +96,40 @@ export type AccountChoice_Serialize = {
 export type AccountPick = {
 	agent: string,
 	account: string,
+};
+
+export type AccountUsage = AccountUsage_Serialize | AccountUsage_Deserialize;
+
+export type AccountUsage_Deserialize = {
+	agent: string,
+	title: string,
+	account: string,
+	label: string,
+	active: boolean,
+	plan?: string | null,
+	limits: Limit_Deserialize[],
+	loading: boolean,
+	read_at?: string | null,
+	extra?: string | null,
+	notice?: string | null,
+	error?: string | null,
+	also_on: string[],
+};
+
+export type AccountUsage_Serialize = {
+	agent: string,
+	title: string,
+	account: string,
+	label: string,
+	active: boolean,
+	plan: string | null,
+	limits: Limit_Serialize[],
+	loading: boolean,
+	read_at: string | null,
+	extra: string | null,
+	notice: string | null,
+	error: string | null,
+	also_on: string[],
 };
 
 export type AgentAccounts = AgentAccounts_Serialize | AgentAccounts_Deserialize;
@@ -681,6 +716,20 @@ export type LastMessageChanged = {
 	pane: number,
 };
 
+export type Limit = Limit_Serialize | Limit_Deserialize;
+
+export type Limit_Deserialize = {
+	label?: string,
+	percent?: number,
+	resets_at?: string | null,
+};
+
+export type Limit_Serialize = {
+	label: string,
+	percent: number,
+	resets_at: string | null,
+};
+
 export type Line = Line_Serialize | Line_Deserialize;
 
 export type LineKind = LineKind_Serialize | LineKind_Deserialize;
@@ -787,6 +836,26 @@ export type MachineList_Deserialize = {
 export type MachineList_Serialize = {
 	machines: MachineView_Serialize[],
 	active: number | null,
+};
+
+export type MachineUsage = MachineUsage_Serialize | MachineUsage_Deserialize;
+
+export type MachineUsage_Deserialize = {
+	name: string,
+	state: string,
+	seen?: string | null,
+	read_at?: string | null,
+	error?: string | null,
+	accounts: AccountUsage_Deserialize[],
+};
+
+export type MachineUsage_Serialize = {
+	name: string,
+	state: string,
+	seen: string | null,
+	read_at: string | null,
+	error: string | null,
+	accounts: AccountUsage_Serialize[],
 };
 
 export type MachineView = MachineView_Serialize | MachineView_Deserialize;
@@ -1426,6 +1495,18 @@ export type Unpasted_Serialize = {
 	path: string,
 	removed: boolean,
 	why: Stays_Serialize | null,
+};
+
+export type Usage = Usage_Serialize | Usage_Deserialize;
+
+export type Usage_Deserialize = {
+	accounts: AccountUsage_Deserialize[],
+	machines: MachineUsage_Deserialize[],
+};
+
+export type Usage_Serialize = {
+	accounts: AccountUsage_Serialize[],
+	machines: MachineUsage_Serialize[],
 };
 
 export type ViewedFile = ViewedFile_Serialize | ViewedFile_Deserialize;

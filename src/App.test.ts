@@ -138,7 +138,7 @@ describe('App wiring', () => {
 
   it('keeps the drawer mounted while the menu may open, out of the screens that slide, with the menu of the shown machine', () => {
     expect(source).toContain(
-      '{#if steered} <Drawer open={covers.shown === \'menu\'} {pull} label="Menu" bind:width={menuWidth} onclose={() => covers.shut()}> <Menu machineName={barMachine.name} demo={barMachine.demo} connection={current.connection} agents={current.agents} current="agents" onmachines={() => covers.picker()} onentry={() => covers.shut()} /> </Drawer> {/if}',
+      '{#if steered} <Drawer open={covers.shown === \'menu\'} {pull} label="Menu" bind:width={menuWidth} onclose={() => covers.shut()}> <Menu machineName={barMachine.name} demo={barMachine.demo} connection={current.connection} agents={current.agents} current="agents" onmachines={() => covers.picker()} onentry={() => covers.shut()} /> {#if usage !== null} <UsageFooter {usage} onall={() => goFromCover({ name: \'usage\' })} /> {/if} </Drawer> {/if}',
     )
     expect(source).toContain('const steered = $derived(menuable(split, route.name))')
     expect(source).toContain('const covers = new Covers()')
@@ -341,7 +341,7 @@ describe('App wiring', () => {
     )
     expect(source).not.toContain('agents?.[0]?.boot')
     expect(source).toContain(
-      "{:else if route.name === 'start'} <Start connection={current.connection} issue={route.issue} workspace={route.workspace} {backTo} onback={goBack} onstarted={started} onissues={listIssues} /> {:else if route.name === 'issues'}",
+      "{:else if route.name === 'start'} <Start connection={current.connection} issue={route.issue} workspace={route.workspace} {backTo} onback={goBack} onstarted={started} onissues={listIssues} {usage} /> {:else if route.name === 'issues'}",
     )
   })
 
@@ -365,7 +365,23 @@ describe('App wiring', () => {
       "const startOn = (starting: StartingIssue) => { if (issue !== null) { router.go({ name: 'start', machine: issue.machine, issue: starting }) } }",
     )
     expect(source).toContain(
-      "{:else if route.name === 'issues'} {#if issues !== null} <Issues {issues} {backTo} onback={goBack} onopen={openIssue} /> {/if} {:else if route.name === 'issue'} {#if issue !== null} <Issue {issue} where={whereOf(route)} {backTo} onback={goBack} onstart={startOn} /> {/if} {:else if route.name === 'add-machine'}",
+      "{:else if route.name === 'issues'} {#if issues !== null} <Issues {issues} {backTo} onback={goBack} onopen={openIssue} /> {/if} {:else if route.name === 'issue'} {#if issue !== null} <Issue {issue} where={whereOf(route)} {backTo} onback={goBack} onstart={startOn} /> {/if} {:else if route.name === 'usage'}",
+    )
+  })
+
+  it('keeps one usage state for the shown machine and reads it while the menu or Start shows and the machine is connected', () => {
+    expect(source).toContain(
+      'const usage = $derived(shownMachine === null ? null : new UsageState(shownMachine, commands))',
+    )
+    expect(source).toContain("const metered = $derived(covers.shown === 'menu' || route.name === 'start')")
+    expect(source).toContain(
+      "$effect(() => { const state = usage if (state !== null && metered && current.connection.state === 'connected') { untrack(() => void state.load('machine')) } })",
+    )
+  })
+
+  it('shows the usage of the shown machine under its name, read while connected', () => {
+    expect(source).toContain(
+      "{:else if route.name === 'usage'} {#if usage !== null} <Usage {usage} machineName={barMachine.name} connected={current.connection.state === 'connected'} {backTo} onback={goBack} /> {/if} {:else if route.name === 'add-machine'}",
     )
   })
 
@@ -444,7 +460,7 @@ describe('App wiring', () => {
     expect(source).toContain(
       "const goBack = () => { const top = router.current.name if (top === 'change') { changes?.closeDiff() }",
     )
-    expect(source.match(/onback=\{goBack\}/g)).toHaveLength(11)
+    expect(source.match(/onback=\{goBack\}/g)).toHaveLength(12)
     expect(source).not.toContain('onback={() =>')
     expect(source).not.toContain('leaveDiff')
   })

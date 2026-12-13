@@ -18,8 +18,8 @@ import flowPickerSource from './FlowPicker.svelte?raw'
 import IssueForm from './IssueForm.svelte'
 import issueSource from './IssueForm.svelte?raw'
 import Picker from './Picker.svelte'
-import Segmented from './Segmented.svelte'
-import segmentedSource from './Segmented.svelte?raw'
+import Segmented from '../../lib/ui/Segmented.svelte'
+import segmentedSource from '../../lib/ui/Segmented.svelte?raw'
 import ShowIssues from './ShowIssues.svelte'
 import showSource from './ShowIssues.svelte?raw'
 import Start from './Start.svelte'
@@ -803,7 +803,7 @@ describe('Start wiring', () => {
     expect(script).toContain('<NavBar {backTo} title="Start" {onback} topmost measure="form" />')
     expect(script).toContain('options={ACTIONS} bind:value={action} disabled={form.sending}')
     expect(flat(segmentedSource)).toContain('onclick={() => (value = name)}')
-    expect(script).toContain("{:else if action === 'agent'} <AgentForm {form} {sendable} />")
+    expect(script).toContain("{:else if action === 'agent'} <AgentForm {form} {sendable} usage={usage?.accounts ?? []} />")
     expect(script).toContain('{:else} <ShowIssues {sendable} onshow={onissues} />')
   })
 
@@ -813,7 +813,15 @@ describe('Start wiring', () => {
       'untrack(() => { if (issue !== undefined) { form.forIssue(issue) } if (workspace !== undefined) { form.prefer(workspace) } })',
     )
     expect(script).toContain('{#if form.issue === null} <Segmented label="What to start"')
-    expect(script).toContain('{#if form.issue !== null} <IssueForm {form} {sendable} />')
+    expect(script).toContain('{#if form.issue !== null} <IssueForm {form} {sendable} usage={usage?.accounts ?? []} />')
+  })
+
+  it('tells the usage of the chosen account under the account picker of both forms, also where the picker hides', () => {
+    const line =
+      '<AccountPicker label="Account" accounts={form.accounts} agent={form.agent} disabled={form.sending} /> <UsageNote accounts={usage} agent={form.agent} chosen={form.accounts.chosen(form.agent)} />'
+    expect(flat(agentSource)).toContain(line)
+    expect(flat(issueSource)).toContain(line)
+    expect(flat(startSource)).toContain('usage?: UsageState | null')
   })
 
   it('sends each form with its own action', () => {

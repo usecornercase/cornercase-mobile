@@ -17,4 +17,5 @@ pub mod send;
 pub mod start;
 pub mod status;
 pub mod surface;
+pub mod usage;
 pub mod view;

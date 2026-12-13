@@ -268,6 +268,12 @@ mod missing {
         assert_eq!(missing(&descriptor), [one("app-routes", Kind::Operation, Some("the phone app is off"))]);
     }
 
+    #[test]
+    fn reports_a_server_that_cannot_read_the_usage() {
+        let descriptor = real_but(|value| without(value, "operations", "usage"));
+        assert_eq!(missing(&descriptor), [one("usage", Kind::Operation, None)]);
+    }
+
     #[rstest]
     #[case::views("views")]
     #[case::notices("notices")]
@@ -288,6 +294,7 @@ mod missing {
     #[case::close_agent_keep("close-agent-keep")]
     #[case::close_agent_bound("close-agent-bound")]
     #[case::status_since("status-since")]
+    #[case::machine_usage("machine-usage")]
     fn reports_a_feature_the_server_lacks(#[case] name: &str) {
         let descriptor = real_but(|value| without(value, "features", name));
         assert_eq!(missing(&descriptor), [one(name, Kind::Feature, None)]);

@@ -139,6 +139,7 @@ mod anything_else {
     #[case::the_last_message(&["read", "--last-message", "--pane", "4", "--json"])]
     #[case::a_read_without_messages(&["read", "--pane", "4", "--json"])]
     #[case::a_close_without_json(&["close", "--agent", "--pane", "4", "--boot", "demo"])]
+    #[case::the_usage_without_json(&["usage"])]
     #[tokio::test]
     async fn fails_naming_what_was_asked(#[case] argv: &[&str]) {
         let answer = transport::output(&DemoTransport::new(), owned(argv)).await.expect("the demo answers");

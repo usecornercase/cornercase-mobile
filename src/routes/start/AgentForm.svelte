@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { AccountUsage_Serialize as AccountUsage } from '../../lib/bindings'
   import type { StartForm } from '../../lib/startForm.svelte'
   import Button from '../../lib/ui/Button.svelte'
   import Field from '../../lib/ui/Field.svelte'
@@ -8,9 +9,14 @@
   import AgentPicker from './AgentPicker.svelte'
   import FormFrame from './FormFrame.svelte'
   import ModelPicker from './ModelPicker.svelte'
+  import UsageNote from './UsageNote.svelte'
   import WorkspacePicker from './WorkspacePicker.svelte'
 
-  let { form, sendable }: { form: StartForm; sendable: boolean } = $props()
+  let {
+    form,
+    sendable,
+    usage = [],
+  }: { form: StartForm; sendable: boolean; usage?: AccountUsage[] } = $props()
 </script>
 
 <FormFrame problem={form.formError} onsubmit={() => void form.start()}>
@@ -26,6 +32,7 @@
   </div>
   <AgentPicker {form} />
   <AccountPicker label="Account" accounts={form.accounts} agent={form.agent} disabled={form.sending} />
+  <UsageNote accounts={usage} agent={form.agent} chosen={form.accounts.chosen(form.agent)} />
   <ModelPicker {form} />
   <TextArea label="Prompt" bind:value={form.prompt} error={form.promptError} disabled={form.sending} />
   {#snippet button()}

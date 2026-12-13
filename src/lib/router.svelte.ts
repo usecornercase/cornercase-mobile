@@ -18,6 +18,7 @@ export type Route =
   | { name: 'files'; machine: number; workspace: number; boot: string; title: string }
   | { name: 'file'; machine: number; workspace: number; boot: string; path: string }
   | { name: 'issues'; machine: number }
+  | { name: 'usage' }
   | { name: 'issue'; machine: number; project: number; repository: boolean; key: string; source: string; boot: string }
 
 export type Where = { project: number | null; places: PlaceInfo[]; workspace?: number }
