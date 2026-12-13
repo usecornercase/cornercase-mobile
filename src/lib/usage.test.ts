@@ -6,6 +6,7 @@ import {
   closest,
   footerLines,
   footerName,
+  highest,
   machineNote,
   near,
   resets,
@@ -62,6 +63,22 @@ describe('the lines of the menu', () => {
 
   it('leave out the accounts without limits', () => {
     expect(footerLines([account({ error: 'could not run claude' }), CODEX]).map((line) => line.name)).toEqual(['Codex'])
+  })
+})
+
+describe('the highest line', () => {
+  it('is the line closest to its cap', () => {
+    expect(highest(footerLines(MOCKUP))?.key).toBe('claude/')
+  })
+
+  it('is the first on a tie', () => {
+    const lines = footerLines([CODEX, account({ agent: 'claude', limits: [limit('week', 22)] })])
+    expect(lines.map((line) => line.percent)).toEqual([22, 22])
+    expect(highest(lines)?.name).toBe('Codex')
+  })
+
+  it('is none without lines', () => {
+    expect(highest([])).toBeNull()
   })
 })
 

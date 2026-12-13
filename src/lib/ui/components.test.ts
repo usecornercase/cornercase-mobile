@@ -741,6 +741,12 @@ describe('Icon', () => {
     expect(body).not.toContain('<path')
   })
 
+  it('draws panel-left as a square with a line down its left third', () => {
+    const body = render(Icon, { props: { name: 'panel-left' } }).body
+    expect(body).toContain('<rect x="3" y="3" width="18" height="18" rx="2"></rect>')
+    expect(body).toContain('<path d="M9 3v18"></path>')
+  })
+
   it('draws list-todo as a box, a check and three lines', () => {
     const body = render(Icon, { props: { name: 'list-todo' } }).body
     expect(body).toContain('<rect x="3" y="5" width="6" height="6" rx="1"></rect>')

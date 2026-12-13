@@ -28,7 +28,7 @@
     unread?: number
     current: EntryId
     failed?: number
-    onmachines: () => void
+    onmachines: (from: HTMLElement) => void
     onentry: (id: EntryId) => void
   } = $props()
 
@@ -39,7 +39,13 @@
   const count = $derived(needing(agents))
 </script>
 
-<button class="card" type="button" aria-haspopup="dialog" onclick={onmachines} ontouchstart={() => {}}>
+<button
+  class="card"
+  type="button"
+  aria-haspopup="dialog"
+  onclick={(event) => onmachines(event.currentTarget)}
+  ontouchstart={() => {}}
+>
   <ToneDot tone={shown.tone} pulsing={shown.pulsing} />
   <span class="lines">
     <span class="title">

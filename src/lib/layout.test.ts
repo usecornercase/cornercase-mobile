@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Layout, splits, twoPanes, WIDE, type Sized } from './layout.svelte'
+import { Layout, navOf, ROOMY, roomy, splits, twoPanes, WIDE, type Sized } from './layout.svelte'
 
 class FakeWindow implements Sized {
   innerWidth?: number
@@ -38,6 +38,29 @@ describe('twoPanes', () => {
   })
 })
 
+describe('roomy', () => {
+  it.each([
+    [ROOMY - 1, false],
+    [ROOMY, true],
+    [1376, true],
+  ])('at %i px is %s', (width, room) => {
+    expect(roomy(width)).toBe(room)
+  })
+})
+
+describe('navOf', () => {
+  it.each([
+    ['one pane, roomy', false, true, false, 'drawer'],
+    ['one pane, folded', false, false, true, 'drawer'],
+    ['two roomy panes', true, true, false, 'sidebar'],
+    ['two roomy panes, folded', true, true, true, 'rail'],
+    ['two narrow panes', true, false, false, 'rail'],
+    ['two narrow panes, folded', true, false, true, 'rail'],
+  ] as const)('%s: %s', (_, split, room, folded, nav) => {
+    expect(navOf(split, room, folded)).toBe(nav)
+  })
+})
+
 describe('splits', () => {
   it.each([
     ['a wide window over the board', true, 'home', false, true],
@@ -50,9 +73,41 @@ describe('splits', () => {
 })
 
 describe('Layout', () => {
-  it('is narrow and not full until watched', () => {
+  it('is narrow, not roomy, not full and not folded until watched', () => {
     const layout = new Layout()
-    expect([layout.wide, layout.full]).toEqual([false, false])
+    expect([layout.wide, layout.roomy, layout.full, layout.folded]).toEqual([false, false, false, false])
+  })
+
+  it('reads the room for the sidebar as soon as it watches', () => {
+    const layout = new Layout()
+    layout.watch(new FakeWindow(ROOMY))
+    expect([layout.wide, layout.roomy]).toEqual([true, true])
+  })
+
+  it('follows the room for the sidebar as the window resizes', () => {
+    const layout = new Layout()
+    const screen = new FakeWindow(ROOMY)
+    layout.watch(screen)
+    screen.resize(ROOMY - 1)
+    expect([layout.wide, layout.roomy]).toEqual([true, false])
+  })
+
+  it('folds the sidebar and unfolds it', () => {
+    const layout = new Layout()
+    layout.toggleFolded()
+    const folded = layout.folded
+    layout.toggleFolded()
+    expect([folded, layout.folded]).toEqual([true, false])
+  })
+
+  it('keeps the fold while the window narrows and widens again', () => {
+    const layout = new Layout()
+    const screen = new FakeWindow(ROOMY)
+    layout.watch(screen)
+    layout.toggleFolded()
+    screen.resize(WIDE)
+    screen.resize(ROOMY)
+    expect([layout.roomy, layout.folded]).toEqual([true, true])
   })
 
   it('reads the width as soon as it watches', () => {

@@ -172,11 +172,14 @@ describe('MenuTip', () => {
     'left: calc(env(safe-area-inset-left) + var(--inset));',
     'z-index: 6;',
     'max-width: min(280px, calc(100vw - env(safe-area-inset-left) - 2 * var(--inset) - 88px));',
-    ':global(html.split) .tip { max-width: min(280px, calc(var(--side) - env(safe-area-inset-left) - 2 * var(--inset) - 88px)); }',
     'background: var(--raised);',
     'box-shadow: 0 12px 32px rgb(0 0 0 / 0.45);',
     'in:dropIn out:fadeOut',
   ])('holds %s', (text) => {
     expect(flat(menuTipSource)).toContain(text)
+  })
+
+  it('has no rule for two panes, where it is not offered', () => {
+    expect(menuTipSource).not.toContain('html.split')
   })
 })

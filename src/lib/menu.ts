@@ -1,9 +1,13 @@
 import type { AgentRow_Serialize as AgentRow } from './bindings'
 import { sectionOf } from './board'
+import { spaced } from './connection'
+import type { Cover } from './covers.svelte'
 import type { Route } from './router.svelte'
 import type { IconName } from './ui/icons/shapes'
 
 export type EntryId = 'agents' | 'bots' | 'recap' | 'scheduled' | 'todo'
+
+export type MenuToggle = 'none' | 'fold' | 'open' | 'shut'
 
 export type Entry = { id: EntryId; label: string; icon: IconName }
 
@@ -38,3 +42,16 @@ export const menued = (top: Route['name']) => top === 'home' || SCREENS[top] !==
 export const menuable = (split: boolean, top: Route['name']) => split || menued(top)
 
 export const entryOf = (over: Route['name'] | null): EntryId => (over === null ? 'agents' : (SCREENS[over] ?? 'agents'))
+
+export const menuToggle = (steered: boolean, foldable: boolean, cover: Cover | null): MenuToggle => {
+  if (!steered || cover === 'picker') {
+    return 'none'
+  }
+  if (foldable) {
+    return 'fold'
+  }
+  return cover === 'menu' ? 'shut' : 'open'
+}
+
+export const machineLabel = (title: string, demo: boolean, state: string) =>
+  spaced(', ', title, demo ? 'Demo' : '', state)

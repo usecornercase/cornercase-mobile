@@ -87,3 +87,5 @@ export const stateOf = async (calls: UsageCalls['usage'], every = false) => {
   await state.load(every ? 'every' : 'machine')
   return state
 }
+
+export const readOf = (accounts: AccountUsage[] = MOCKUP) => stateOf(() => answer(usage(accounts)))

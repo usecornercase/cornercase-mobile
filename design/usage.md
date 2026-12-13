@@ -1,9 +1,9 @@
 # Usage
 
 The Claude Code and Codex plan limits of the connected machine, per account (#85): the side menu's footer, the
-`Usage` screen and a line under Start's account. Code: `crates/core/src/cli/usage.rs` (and `usage/merge.rs`),
+rail's ring (#94), the `Usage` screen and a line under Start's account. Code: `crates/core/src/cli/usage.rs` (and `usage/merge.rs`),
 `src-tauri/src/commands/usage.rs`, `crates/core/src/demo/usage.rs`, `src/lib/usage.ts`, `src/lib/usage.svelte.ts`,
-`src/routes/usage/`, `src/routes/menu/UsageFooter.svelte`, `src/routes/start/UsageNote.svelte`, `src/lib/ui/Meter.svelte`.
+`src/routes/usage/`, `src/routes/menu/UsageFooter.svelte`, `src/routes/menu/UsageRing.svelte`, `src/routes/start/UsageNote.svelte`, `src/lib/ui/Meter.svelte`.
 
 ## What is read
 
@@ -39,7 +39,9 @@ The Claude Code and Codex plan limits of the connected machine, per account (#85
   `Try again` when nothing could be shown at all). Two scopes, the machine and `Every machine`, each with its own
   answer.
 - **When**: the footer reads when the drawer opens, Start when it opens, the screen when it opens or its control
-  changes, each only while connected. **A fresh answer younger than `FRESH_FOR` (60 s) is not asked again**: a
+  changes, each only while connected. In two panes the sidebar's footer or the rail's ring is always in sight, so it
+  reads when two panes appear and at each change of screen there (`glanced` in `App`), which `FRESH_FOR` keeps to one
+  read a minute; reading once only would leave the ring hours old. **A fresh answer younger than `FRESH_FOR` (60 s) is not asked again**: a
   probe costs no tokens but runs `claude` and `codex` on the machine for a second or two each, and the drawer opens
   often. `Try again` ignores it. One load at a time per scope.
 - **No polling, no timer**: upstream's dialog polls nothing either; the numbers move slowly. The screen's ages and
@@ -65,6 +67,11 @@ The Claude Code and Codex plan limits of the connected machine, per account (#85
 - **The footer sits beside `Menu` in the drawer, not inside it**: other tasks of the epic change `Menu` and its
   entries at the same time. `Drawer`'s panel became a flex column so the footer rests at the bottom (`margin-top:
   auto`) and the panel still scrolls when its content is taller.
+- **The ring** (#94, `WideRail.png`, `UsageRing`): at the foot of the rail, the highest usage of the machine's
+  accounts (`highest` over the footer's lines: the largest `percent`, the first on a tie), a 28 px ring with a 3.5 px
+  stroke, its track `--selected` as the `Meter`'s, its arc from 12 o'clock clockwise, `--accent`, `--waiting` from
+  80 %, and its percentage under it at 11 px / 700. A button to the Usage screen, the rail's only way there, named
+  `Usage, <account> <percent>% <limit>`. Nothing before a read or with no account with limits.
 - **The screen** (`Usage.png`, `src/routes/usage/`): `‹ Agents`, `Usage`, the `Segmented` control (`<machine>` /
   `Every machine`), a card per account (`AccountCard`: dot, `Claude Code · work`, the plan with a capital by CSS,
   `just now`; each limit with `34% · resets in 2h 14m` and a `Meter`; a limit with no `resets_at` shows its

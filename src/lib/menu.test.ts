@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { row } from './chatFakes'
-import { ENTRIES, entryOf, menuable, menued, needing, needingText, newsText, pickable, todoText } from './menu'
+import {
+  ENTRIES,
+  entryOf,
+  machineLabel,
+  menuable,
+  menued,
+  menuToggle,
+  needing,
+  needingText,
+  newsText,
+  pickable,
+  todoText,
+} from './menu'
 
 describe('needing', () => {
   it('counts the agents waiting or failed', () => {
@@ -130,5 +142,29 @@ describe('ENTRIES', () => {
 
   it('ends with the TODO list and its icon', () => {
     expect(ENTRIES[4]).toEqual({ id: 'todo', label: 'TODO', icon: 'list-todo' })
+  })
+})
+
+describe('menuToggle', () => {
+  it.each([
+    ['nothing where the screen has no menu', false, true, null, 'none'],
+    ['nothing while the picker is open', true, true, 'picker', 'none'],
+    ['nothing while the picker is open on a narrow window', true, false, 'picker', 'none'],
+    ['a fold where the sidebar fits', true, true, null, 'fold'],
+    ['a fold where the sidebar fits, even with the drawer open', true, true, 'menu', 'fold'],
+    ['a shut while the drawer is open', true, false, 'menu', 'shut'],
+    ['an open with nothing open', true, false, null, 'open'],
+  ] as const)('gives %s', (_, steered, foldable, cover, toggle) => {
+    expect(menuToggle(steered, foldable, cover)).toBe(toggle)
+  })
+})
+
+describe('machineLabel', () => {
+  it.each([
+    ['a machine', 'Studio', false, 'Connected · via 192.168.1.20:7000', 'Studio, Connected · via 192.168.1.20:7000'],
+    ['the demo', 'Demo machine', true, 'Connected', 'Demo machine, Demo, Connected'],
+    ['a machine with no state', 'Machines', false, '', 'Machines'],
+  ])('names %s with its state', (_, title, demo, state, label) => {
+    expect(machineLabel(title, demo, state)).toBe(label)
   })
 })

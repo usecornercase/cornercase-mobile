@@ -30,10 +30,6 @@
     box-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
   }
 
-  :global(html.split) .tip {
-    max-width: min(280px, calc(var(--side) - env(safe-area-inset-left) - 2 * var(--inset) - 88px));
-  }
-
   .arrow {
     position: absolute;
     top: -7px;

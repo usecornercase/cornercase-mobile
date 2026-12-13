@@ -42,7 +42,8 @@ and the chat's shared pieces `src/routes/agent/ChatPane.svelte`, `ComposerShell.
 
 - **The menu**: `Bots` second, after `Agents` (`Drawer.png`'s order), with Lucide's `bot`. On its right, muted, `N new`
   with N the number of bots with something unread (`unreadBots`), and `N bots with new messages` for readers; nothing
-  at zero. The count is of bots rather than answers: it matches the one dotted row of the mockup. The tip names
+  at zero. In two panes' rail (#94) the count is only said, as TODO's is. The count is of bots rather than answers: it
+  matches the one dotted row of the mockup. The tip names
   `bots` (`FirstBoard.png`).
 - **The screen** (`Bots.png`): settled over the board as Recap, Scheduled and TODO; the title, then one row per bot in
   the feed's order (gpui's page does not sort either), then the foot.
@@ -108,6 +109,8 @@ and the chat's shared pieces `src/routes/agent/ChatPane.svelte`, `ComposerShell.
   no longer on the machine.` and no composer once the list no longer has it; `Send` resting while not connected.
 - **One `BotsState` per shown machine**, made in `App.svelte` as TODO's, and **one `BotChat` at a time** in it, kept
   while the same bot is shown, so going back and in again keeps the lines and the draft.
+- **The two routes in one branch of `App.svelte`**, `BotScreens.svelte` choosing the list or the chat, so
+  `App.svelte` stays under 1,000 lines after the merge with #94 (plan of #92).
 
 ## The demo
 

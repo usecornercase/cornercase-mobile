@@ -18,7 +18,7 @@
   import { CloseAgent } from './lib/closeAgent.svelte'
   import { Covers } from './lib/covers.svelte'
   import { Chat, timers, touches, whileShown } from './lib/chat.svelte'
-  import { apply, connecting, firstToConnect, onTheBar, pairedName, screen, type Screen } from './lib/connection'
+  import { apply, connecting, firstToConnect, onTheBar, pairedName, screen, tells, type Screen } from './lib/connection'
   import { ContextState } from './lib/contextUse.svelte'
   import { DemoExit, zoneOffset } from './lib/demoExit'
   import { FilesState } from './lib/files.svelte'
@@ -27,8 +27,9 @@
   import type { Found } from './lib/issueSweep'
   import { latestWins } from './lib/join'
   import { dismiss, exit, ready } from './lib/launch'
-  import { layout, splits } from './lib/layout.svelte'
-  import { type EntryId, entryOf, menuable, pickable } from './lib/menu'
+  import { layout, navOf, splits } from './lib/layout.svelte'
+  import { type EntryId, entryOf, menuable, type MenuToggle, menuToggle, pickable } from './lib/menu'
+  import { watchMenuKey } from './lib/menuKey'
   import { firstMachine, MenuTip as Tip, TIP } from './lib/menuTip.svelte'
   import { titleOf, type Lookups } from './lib/navigation'
   import { platform } from './lib/platform'
@@ -55,7 +56,6 @@
   import { BotsState } from './lib/bots.svelte'
   import { UsageState } from './lib/usage.svelte'
   import ConnectionBar from './lib/ui/ConnectionBar.svelte'
-  import Drawer from './lib/ui/Drawer.svelte'
   import MenuTip from './lib/ui/MenuTip.svelte'
   import { prefersReducedMotion } from './lib/ui/motion'
   import ToastStack from './lib/ui/Toasts.svelte'
@@ -68,8 +68,7 @@
   import Issues from './routes/issues/Issues.svelte'
   import Machine from './routes/Machine.svelte'
   import MachinePicker from './routes/menu/MachinePicker.svelte'
-  import Menu from './routes/menu/Menu.svelte'
-  import UsageFooter from './routes/menu/UsageFooter.svelte'
+  import SideMenu from './routes/menu/SideMenu.svelte'
   import NoMachines from './routes/NoMachines.svelte'
   import Run from './routes/scheduled/Run.svelte'
   import Scheduled from './routes/scheduled/Scheduled.svelte'
@@ -77,8 +76,7 @@
   import Terminal from './routes/terminal/Terminal.svelte'
   import Recap from './routes/recap/Recap.svelte'
   import Todo from './routes/todo/Todo.svelte'
-  import Bot from './routes/bots/Bot.svelte'
-  import Bots from './routes/bots/Bots.svelte'
+  import BotScreens from './routes/bots/BotScreens.svelte'
   import Usage from './routes/usage/Usage.svelte'
   import Workspace from './routes/workspace/Workspace.svelte'
 
@@ -157,6 +155,10 @@
   const rescanning = $derived(route.name === 'machine' && route.adding === true)
   const taken = $derived(machines.filter((machine) => machine.id !== editing?.id).map((machine) => machine.name))
   const barMachine = $derived(onTheBar(machines, current.machine))
+  const foldable = $derived(split && layout.roomy)
+  const nav = $derived(navOf(split, layout.roomy, layout.folded))
+  const telling = $derived(split && tells(current.connection, barMachine.demo))
+  const glanced = $derived(split ? route : null)
   const starting = $derived(route.name === 'agent' && route.starting === true ? launched : null)
   const entered = $derived(router.workspace)
   const enteredMachine = $derived(entered?.machine ?? null)
@@ -251,7 +253,7 @@
 
   $effect(() => {
     const state = usage
-    if (state !== null && metered && current.connection.state === 'connected') {
+    if (state !== null && (metered || glanced !== null) && current.connection.state === 'connected') {
       untrack(() => void state.load('machine'))
     }
   })
@@ -272,7 +274,8 @@
   $effect(() => {
     const root = document.documentElement
     root.classList.toggle('split', split)
-    return () => root.classList.remove('split')
+    root.classList.toggle('sided', nav === 'sidebar')
+    return () => root.classList.remove('split', 'sided')
   })
 
   $effect(() => {
@@ -456,13 +459,24 @@
   }
 
   $effect(() => {
-    if (!steered) {
+    if (!steered || (foldable && covers.shown === 'menu')) {
       untrack(() => covers.shut())
     }
   })
 
+  const toggles: Record<MenuToggle, () => void> = {
+    none: () => {},
+    fold: () => layout.toggleFolded(),
+    open: () => covers.menu(),
+    shut: () => covers.shut(),
+  }
+
+  const toggleMenu = () => toggles[menuToggle(steered, foldable, covers.shown)]()
+
+  $effect(() => watchMenuKey(document, toggleMenu))
+
   $effect(() => {
-    const onBoard = route.name === 'home' && covers.shown === null
+    const onBoard = route.name === 'home' && covers.shown === null && !split
     untrack(() => tip.see(onBoard))
   })
 
@@ -680,7 +694,7 @@
     demo={barMachine.demo}
     bind:height={barHeight}
     menuOpen={covers.shown === 'menu'}
-    onmenu={steered ? () => covers.menu() : undefined}
+    onmenu={steered && !split ? () => covers.menu() : undefined}
     onpick={picking ? (from) => covers.picker(from) : undefined}
     onleave={() => void demoExit.leave().catch(toasts.failed)}
   />
@@ -696,7 +710,7 @@
     connection={current.connection}
     {closer}
     {selected}
-    below={barHeight}
+    below={!split || telling ? barHeight : 0}
     {failed}
     paired={pairedName(barMachine)}
     onopen={choose}
@@ -711,13 +725,38 @@
 
 <main>
   {#if listed}
+    {#if steered}
+      <SideMenu
+        {nav}
+        open={covers.shown === 'menu'}
+        {pull}
+        popup={!foldable}
+        bind:width={menuWidth}
+        machineName={barMachine.name}
+        demo={barMachine.demo}
+        connection={current.connection}
+        agents={current.agents}
+        todos={todo?.pending.length ?? 0}
+        unread={bots?.unread ?? 0}
+        current={entry}
+        failed={failed.length}
+        {usage}
+        onclose={() => covers.shut()}
+        ontoggle={toggleMenu}
+        onmachines={(from) => covers.picker(from)}
+        onentry={pickEntry}
+        onall={() => goFromCover({ name: 'usage' })}
+      />
+    {/if}
     {#if split}
       <aside
         class="side"
         style:top={keyboard.covered ? `${keyboard.offset}px` : undefined}
         style:height={keyboard.covered ? `${keyboard.height}px` : undefined}
       >
-        {@render bar()}
+        {#if telling}
+          {@render bar()}
+        {/if}
         {@render board()}
       </aside>
     {/if}
@@ -870,26 +909,17 @@
               void reload()
             }}
           />
-        {:else if route.name === 'bots'}
+        {:else if route.name === 'bots' || route.name === 'bot'}
           {#if bots !== null}
-            <Bots
+            <BotScreens
+              {route}
               {bots}
-              connected={current.connection.state === 'connected'}
-              below={split ? 0 : barHeight}
-              onopen={(bot) => router.go({ name: 'bot', bot })}
-            />
-          {/if}
-        {:else if route.name === 'bot'}
-          {#if bots !== null}
-            <Bot
-              bot={bots.find(route.bot)}
-              listed={bots.bots !== null}
-              chat={bots.chat(route.bot)}
               connected={current.connection.state === 'connected'}
               {backTo}
               below={split ? 0 : barHeight}
               topmost={split}
               onback={goBack}
+              onopen={(bot) => router.go({ name: 'bot', bot })}
               onfailed={(message) => toasts.push({ level: 'error', message })}
             />
           {/if}
@@ -908,25 +938,6 @@
           <NoMachines onadded={added} ondemo={() => void tryDemo().catch(toasts.failed)} />
         {/if}
       </div>
-    {/if}
-    {#if steered}
-      <Drawer open={covers.shown === 'menu'} {pull} label="Menu" bind:width={menuWidth} onclose={() => covers.shut()}>
-        <Menu
-          machineName={barMachine.name}
-          demo={barMachine.demo}
-          connection={current.connection}
-          agents={current.agents}
-          todos={todo?.pending.length ?? 0}
-          unread={bots?.unread ?? 0}
-          current={entry}
-          failed={failed.length}
-          onmachines={() => covers.picker()}
-          onentry={pickEntry}
-        />
-        {#if usage !== null}
-          <UsageFooter {usage} onall={() => goFromCover({ name: 'usage' })} />
-        {/if}
-      </Drawer>
     {/if}
     {#if covers.shown === 'picker'}
       <MachinePicker
@@ -958,11 +969,11 @@
     position: fixed;
     top: 0;
     bottom: 0;
-    left: 0;
+    left: var(--nav);
     z-index: 2;
     box-sizing: border-box;
     width: var(--side);
-    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left);
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
     overflow-y: auto;
     overscroll-behavior: contain;
     border-right: 1px solid var(--border);
