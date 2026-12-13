@@ -20,10 +20,10 @@ const NO_ISSUE = { key: '', source: '', issue_branch: '' }
 export class StartLater {
   on = $state(false)
   moment = $state<Moment>('in-2h')
-  repeat = $state(false)
   at = $state('')
   clock = $state('')
   error = $state<string | null>(null)
+  #repeat = $state(false)
   #form: StartForm
   #calls: LaterCalls
   #onscheduled: () => void
@@ -34,6 +34,15 @@ export class StartLater {
     this.#calls = calls
     this.#onscheduled = onscheduled
     this.#now = now
+  }
+
+  get repeat() {
+    return this.#repeat
+  }
+
+  set repeat(on: boolean) {
+    this.#repeat = on
+    this.error = null
   }
 
   repeats(kind: Kind) {
@@ -50,7 +59,7 @@ export class StartLater {
 
   hint(kind: Kind, usage: AccountUsage[], now: number) {
     const picked = this.#picked(kind, now)
-    const refused = picked !== null && this.error !== null && whenError(picked, now) !== null
+    const refused = picked !== null && this.error !== null && this.error === whenError(picked, now)
     return picked === null || refused ? '' : hint(picked, kind, usage, now)
   }
 

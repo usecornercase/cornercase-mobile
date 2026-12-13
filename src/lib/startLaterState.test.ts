@@ -315,6 +315,27 @@ describe('StartLater, what it shows', () => {
     expect(later.hint('agent', [], NOW)).toBe("Every day at 09:00, on the machine's clock.")
   })
 
+  it('forgets a refused time once Repeat changes what the field asks for', async () => {
+    const { later } = await filled()
+    later.choose('pick')
+    later.at = '2026-12-13T09:00'
+    await later.schedule()
+    later.repeat = true
+    expect([later.error, later.hint('agent', [], NOW)]).toEqual([null, 'Choose a time.'])
+    await later.schedule()
+    later.repeat = false
+    expect([later.error, later.hint('agent', [], NOW)]).toEqual([null, 'That time has passed.'])
+  })
+
+  it('hints again when the time changes into another mistake', async () => {
+    const { later } = await filled()
+    later.choose('pick')
+    later.at = '2026-12-13T09:00'
+    await later.schedule()
+    later.at = ''
+    expect([later.error, later.hint('agent', [], NOW)]).toEqual([TIME_PAST, 'Choose a date and a time.'])
+  })
+
   it('hints at the chosen moment', async () => {
     const { later } = await made()
     expect(later.hint('agent', [], NOW)).toBe('Starts at 16:40.')
