@@ -13,7 +13,7 @@
 
   const TICK_MS = 10_000
 
-  let { pull }: { pull: PullRequestState } = $props()
+  let { pull, area }: { pull: PullRequestState; area: HTMLElement | null } = $props()
 
   let now = $state(Date.now())
 
@@ -27,15 +27,16 @@
     return () => clearInterval(timer)
   })
 
-  $effect(() =>
-    watchPullRefresh(document, {
+  $effect(() => {
+    if (area === null) return
+    return watchPullRefresh(area, {
       top: () => window.scrollY <= 0,
       onrefresh: () => {
         void tap(haptics)
         void pull.refresh()
       },
-    }),
-  )
+    })
+  })
 </script>
 
 {#snippet asking()}

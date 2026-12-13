@@ -120,6 +120,7 @@ describe('Workspace', () => {
     changes.gone = changesGone
     files.gone = filesGone
     const body = draw('files', changes, files, pulling(pullRead(), { gone: pullGone }))
+    expect(draw('pr', changes, files, pulling(pullRead(), { gone: pullGone }))).not.toContain('aria-label="Ask again"')
     expect([...body.matchAll(/<p class="note svelte-[\w-]+">(.*?)<\/p>/g)].map((m) => m[1])).toEqual([`${CLOSED}.`])
     expect(body).not.toContain('role="group"')
     expect(body).not.toContain('type="search"')
@@ -131,7 +132,8 @@ describe('Workspace', () => {
     expect(source).toContain('<NavBar {backTo} {title} {onback} topmost measure="column"> {#snippet right()}')
     expect(source).toContain('options={TABS} counts={{ changes: changed }} bind:value={() => tab, ontab} />')
     expect(source).toContain('<Changes {changes} onopen={onchange} />')
-    expect(source).toContain('{:else if tab === \'files\'} <Files {files} onopen={onfile} /> {:else} <PullRequest {pull} /> {/if}')
+    expect(source).toContain('{:else if tab === \'files\'} <Files {files} onopen={onfile} /> {:else} <PullRequest {pull} area={screen} /> {/if}')
+    expect(source).toContain('<section class="screen" bind:this={screen}>')
     expect(source).toContain('const gone = $derived(changes.gone || files.gone || pull.gone)')
     expect(source).toContain('onclick={() => void pull.refresh()}')
     expect(source).toContain('.totals { margin: 0; padding-right: var(--inset); font-variant-numeric: tabular-nums; white-space: nowrap; }')

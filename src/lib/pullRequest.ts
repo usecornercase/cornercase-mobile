@@ -62,7 +62,16 @@ const JUST_NOW = 5 * SECOND
 
 const MINUTE = 60 * SECOND
 
-export const colourOf = (tone: Tone) => (tone === 'quiet' ? 'var(--muted)' : `var(--${tone})`)
+const COLOURS: Record<Tone, string> = {
+  done: 'var(--done)',
+  working: 'var(--working)',
+  failed: 'var(--failed)',
+  waiting: 'var(--waiting)',
+  merged: 'var(--merged-text)',
+  quiet: 'var(--muted)',
+}
+
+export const colourOf = (tone: Tone) => COLOURS[tone]
 
 export const words = (provider: PullProvider) => (provider === 'gitlab' ? GITLAB : GITHUB)
 
@@ -86,9 +95,9 @@ const standingOf = (pull: PullRequest): Standing => {
   return pull.conflicts ? 'conflicts' : rollup(pull)
 }
 
-export const standing = (pull: PullRequest): Tagged & { kind: Standing } => {
+export const standing = (pull: PullRequest): { kind: Standing; tone: Tone } => {
   const kind = standingOf(pull)
-  return { kind, text: kind, tone: TONES[kind] }
+  return { kind, tone: TONES[kind] }
 }
 
 const said = (kind: Standing, checks: string) => {

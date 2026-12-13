@@ -43,14 +43,16 @@
   const listed = $derived(changes.listed)
   const changed = $derived(listed?.files.length ?? 0)
   const gone = $derived(changes.gone || files.gone || pull.gone)
+
+  let screen = $state<HTMLElement | null>(null)
 </script>
 
-<section class="screen">
+<section class="screen" bind:this={screen}>
   <NavBar {backTo} {title} {onback} topmost measure="column">
     {#snippet right()}
       {#if tab === 'changes' && listed !== null}
         <p class="totals"><span class="plus">+{listed.added}</span> <span class="minus">−{listed.removed}</span></p>
-      {:else if tab === 'pr'}
+      {:else if tab === 'pr' && !gone}
         <ToolButton label="Ask again" icon="rotate-ccw" size={22} disabled={pull.loading} onclick={() => void pull.refresh()} />
       {/if}
     {/snippet}
@@ -64,7 +66,7 @@
     {:else if tab === 'files'}
       <Files {files} onopen={onfile} />
     {:else}
-      <PullRequest {pull} />
+      <PullRequest {pull} area={screen} />
     {/if}
   {/if}
 </section>

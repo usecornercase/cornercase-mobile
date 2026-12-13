@@ -49,9 +49,15 @@ describe('a pull request', () => {
     expect(stateTag(state)).toEqual({ text, tone })
   })
 
-  it('colours a tone with its token, and a quiet one with the muted text', () => {
-    expect(colourOf('working')).toBe('var(--working)')
-    expect(colourOf('quiet')).toBe('var(--muted)')
+  it.each([
+    ['done', 'var(--done)'],
+    ['working', 'var(--working)'],
+    ['failed', 'var(--failed)'],
+    ['waiting', 'var(--waiting)'],
+    ['merged', 'var(--merged-text)'],
+    ['quiet', 'var(--muted)'],
+  ] as const)('colours the tone %s with %s', (tone, colour) => {
+    expect(colourOf(tone)).toBe(colour)
   })
 })
 
@@ -66,7 +72,7 @@ describe('the standing of a pull request', () => {
     [{ checks: 'other' }, 'none', 'quiet'],
     [{ checks: null }, 'none', 'quiet'],
   ] as const)('of %o is %s', (more, kind, tone) => {
-    expect(standing(pullRequest(more))).toMatchObject({ kind, tone })
+    expect(standing(pullRequest(more))).toEqual({ kind, tone })
   })
 })
 

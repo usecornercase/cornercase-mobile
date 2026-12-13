@@ -7,7 +7,7 @@ import checkSource from './CheckRow.svelte?raw'
 import PullRequest from './PullRequest.svelte'
 import pullSource from './PullRequest.svelte?raw'
 
-const draw = (pull: PullRequestState) => render(PullRequest, { props: { pull } }).body
+const draw = (pull: PullRequestState) => render(PullRequest, { props: { pull, area: null } }).body
 
 const flat = (text: string) => text.replace(/\s+/g, ' ')
 
@@ -110,12 +110,13 @@ describe('the PR tab', () => {
     expect(texts(body, 'foot')).toEqual(['Asked to glab on the machine 20 s ago'])
   })
 
-  it('opens the links in the browser, moves the age every 10 s and asks again on a pull from the top', () => {
+  it('opens the links in the browser, moves the age every 10 s and asks again on a pull from the top of its own screen', () => {
     const source = flat(pullSource)
     expect(source).toContain('const TICK_MS = 10_000')
     expect(source).toContain('setInterval(() => (now = Date.now()), TICK_MS)')
     expect(source).toContain('onclick={() => void follow(opener, shown.url)}')
-    expect(source).toContain('watchPullRefresh(document, { top: () => window.scrollY <= 0,')
+    expect(source).toContain('if (area === null) return return watchPullRefresh(area, { top: () => window.scrollY <= 0,')
+    expect(source).not.toContain('watchPullRefresh(document')
     expect(source).toContain('void tap(haptics) void pull.refresh()')
     expect(flat(checkSource)).toContain('onclick={() => void follow(opener, check.url)}')
   })
