@@ -12,13 +12,14 @@ export type Route =
   | { name: 'terminal'; machine: number; row: AgentRow }
   | { name: 'add-machine' }
   | { name: 'machine'; id: number; adding?: boolean }
-  | { name: 'start'; machine: number; issue?: StartingIssue; workspace?: number }
+  | { name: 'start'; machine: number; issue?: StartingIssue; workspace?: number; prompt?: string }
   | { name: 'workspace'; machine: number; workspace: number; boot: string; title: string; tab: WorkspaceTab }
   | { name: 'change'; machine: number; workspace: number; boot: string; path: string }
   | { name: 'file'; machine: number; workspace: number; boot: string; path: string }
   | { name: 'issues'; machine: number }
   | { name: 'usage' }
   | { name: 'recap' }
+  | { name: 'todo' }
   | { name: 'issue'; machine: number; project: number; repository: boolean; key: string; source: string; boot: string }
 
 export type WorkspaceTab = 'changes' | 'files' | 'pr'

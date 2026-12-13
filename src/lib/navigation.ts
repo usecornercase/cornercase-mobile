@@ -30,6 +30,7 @@ const TITLES: Titles = {
   file: (route) => nameOf(route.path),
   issues: () => 'Issues',
   recap: () => 'Recap',
+  todo: () => 'TODO',
   issue: (route) => route.key,
 }
 

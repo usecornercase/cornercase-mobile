@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { AgentRow_Serialize as AgentRow, ConnectionView_Serialize } from '../../lib/bindings'
   import { heading, status } from '../../lib/connection'
-  import { ENTRIES, needing, needingText, type EntryId } from '../../lib/menu'
+  import { ENTRIES, needing, needingText, todoText, type EntryId } from '../../lib/menu'
   import { retryClock } from '../../lib/retryClock.svelte'
   import DemoTag from '../../lib/ui/DemoTag.svelte'
   import Icon from '../../lib/ui/Icon.svelte'
@@ -12,6 +12,7 @@
     demo,
     connection,
     agents,
+    todos,
     current,
     onmachines,
     onentry,
@@ -20,6 +21,7 @@
     demo: boolean
     connection: ConnectionView_Serialize
     agents: AgentRow[] | null
+    todos: number
     current: EntryId
     onmachines: () => void
     onentry: (id: EntryId) => void
@@ -62,6 +64,10 @@
           {#if entry.id === 'agents' && count > 0}
             <span class="badge" aria-hidden="true">{count}</span>
             <span class="spoken">, {needingText(count)}</span>
+          {/if}
+          {#if entry.id === 'todo' && todos > 0}
+            <span class="count" aria-hidden="true">{todos}</span>
+            <span class="spoken">, {todoText(todos)}</span>
           {/if}
         </button>
       </li>
@@ -177,6 +183,11 @@
 
   .label {
     flex: 1;
+  }
+
+  .count {
+    color: var(--muted);
+    font-size: 15px;
   }
 
   .badge {

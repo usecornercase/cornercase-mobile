@@ -138,7 +138,7 @@ describe('App wiring', () => {
 
   it('keeps the drawer mounted while the menu may open, out of the screens that slide, with the menu of the shown machine', () => {
     expect(source).toContain(
-      '{#if steered} <Drawer open={covers.shown === \'menu\'} {pull} label="Menu" bind:width={menuWidth} onclose={() => covers.shut()}> <Menu machineName={barMachine.name} demo={barMachine.demo} connection={current.connection} agents={current.agents} current={entry} onmachines={() => covers.picker()} onentry={pickEntry} /> {#if usage !== null} <UsageFooter {usage} onall={() => goFromCover({ name: \'usage\' })} /> {/if} </Drawer> {/if}',
+      '{#if steered} <Drawer open={covers.shown === \'menu\'} {pull} label="Menu" bind:width={menuWidth} onclose={() => covers.shut()}> <Menu machineName={barMachine.name} demo={barMachine.demo} connection={current.connection} agents={current.agents} todos={todo?.pending.length ?? 0} current={entry} onmachines={() => covers.picker()} onentry={pickEntry} /> {#if usage !== null} <UsageFooter {usage} onall={() => goFromCover({ name: \'usage\' })} /> {/if} </Drawer> {/if}',
     )
     expect(source).toContain('const steered = $derived(menuable(split, route.name))')
     expect(source).toContain('const covers = new Covers()')
@@ -159,7 +159,24 @@ describe('App wiring', () => {
 
   it('shows the recap of the shown machine under the bar, opening an agent or the pull request tab of a workspace over it', () => {
     expect(source).toContain(
-      "{:else if route.name === 'recap'} {#if recap !== null} <Recap {recap} agents={current.agents} machineName={barMachine.name} connected={current.connection.state === 'connected'} below={split ? 0 : barHeight} onagent={open} onpull={(workspace, title, boot) => enter(workspace, title, boot, 'pr')} /> {/if} {:else if route.name === 'add-machine'}",
+      "{:else if route.name === 'recap'} {#if recap !== null} <Recap {recap} agents={current.agents} machineName={barMachine.name} connected={current.connection.state === 'connected'} below={split ? 0 : barHeight} onagent={open} onpull={(workspace, title, boot) => enter(workspace, title, boot, 'pr')} /> {/if} {:else if route.name === 'todo'}",
+    )
+  })
+
+  it('keeps one TODO state for the shown machine, loaded when it is made and fed by the todos-changed event', () => {
+    expect(source).toContain(
+      'const todo = $derived( shownMachine === null ? null : new TodoState(shownMachine, commands, (toast) => toasts.push(toast)), )',
+    )
+    expect(source).toContain('$effect(() => { const state = todo if (state !== null) { untrack(() => void state.load()) } })')
+    expect(source).toContain('events.todosChanged.listen((event) => todo?.see(event.payload)),')
+  })
+
+  it('shows the TODO list of the shown machine under the bar, opening Start over it with an item as the prompt', () => {
+    expect(source).toContain(
+      "{:else if route.name === 'todo'} {#if todo !== null} <Todo {todo} connected={current.connection.state === 'connected'} below={split ? 0 : barHeight} onstart={startWith} /> {/if} {:else if route.name === 'add-machine'}",
+    )
+    expect(source).toContain(
+      "const startWith = (prompt: string) => { if (current.machine !== null) { router.go({ name: 'start', machine: current.machine, prompt }) } }",
     )
   })
 
@@ -361,7 +378,7 @@ describe('App wiring', () => {
     )
     expect(source).not.toContain('agents?.[0]?.boot')
     expect(source).toContain(
-      "{:else if route.name === 'start'} <Start connection={current.connection} issue={route.issue} workspace={route.workspace} {backTo} onback={goBack} onstarted={started} onissues={listIssues} {usage} /> {:else if route.name === 'issues'}",
+      "{:else if route.name === 'start'} <Start connection={current.connection} issue={route.issue} workspace={route.workspace} prompt={route.prompt} {backTo} onback={goBack} onstarted={started} onissues={listIssues} {usage} /> {:else if route.name === 'issues'}",
     )
   })
 

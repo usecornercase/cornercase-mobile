@@ -14,9 +14,10 @@ const menu = (
   machineName = 'Studio',
   demo = false,
   current: EntryId = 'agents',
+  todos = 0,
 ) =>
   render(Menu, {
-    props: { machineName, demo, connection, agents, current, onmachines: () => {}, onentry: () => {} },
+    props: { machineName, demo, connection, agents, todos, current, onmachines: () => {}, onentry: () => {} },
   }).body
 
 const flat = (text: string) => text.replace(/\s+/g, ' ')
@@ -78,8 +79,30 @@ describe('Menu', () => {
 
     it('lists Recap after Agents, with its four lines and no badge', () => {
       expect(menu()).toMatch(
-        /<span class="label svelte-[\w-]+">Agents<\/span>[^]*?<\/li><li><button class="entry svelte-[\w-]+" type="button"><svg[^>]*width="24"[^]*?<line x1="4" y1="18" x2="12" y2="18"><\/line>[^]*?<span class="label svelte-[\w-]+">Recap<\/span> <!--\[-1--><!--\]--><\/button>/,
+        /<span class="label svelte-[\w-]+">Agents<\/span>[^]*?<\/li><li><button class="entry svelte-[\w-]+" type="button"><svg[^>]*width="24"[^]*?<line x1="4" y1="18" x2="12" y2="18"><\/line>[^]*?<span class="label svelte-[\w-]+">Recap<\/span> <!--\[-1--><!--\]--> <!--\[-1--><!--\]--><\/button>/,
       )
+    })
+
+    it('lists TODO after Recap, with its box, its check and its three lines', () => {
+      expect(menu()).toMatch(
+        /Recap<\/span>[^]*?<\/li><li><button class="entry svelte-[\w-]+" type="button"><svg[^>]*width="24"[^]*?<rect x="3" y="5" width="6" height="6" rx="1"><\/rect>[^]*?<path d="M13 18h8"><\/path>[^]*?<span class="label svelte-[\w-]+">TODO<\/span> <!--\[-1--><!--\]--> <!--\[-1--><!--\]--><\/button>/,
+      )
+    })
+
+    it('counts the items left to do on TODO, plain, and says it to readers', () => {
+      expect(menu(null, CONNECTED, 'Studio', false, 'agents', 5)).toMatch(
+        /TODO<\/span> <!--\[-1--><!--\]--> <!--\[0?--><span class="count svelte-[\w-]+" aria-hidden="true">5<\/span> <span class="spoken">, 5 to do<\/span>/,
+      )
+    })
+
+    it('shows no count on TODO with nothing left to do', () => {
+      expect(menu(null, CONNECTED, 'Studio', false, 'agents', 0)).not.toMatch(/class="count|to do/)
+    })
+
+    it('marks TODO current on its screen', () => {
+      const body = menu(null, CONNECTED, 'Studio', false, 'todo')
+      expect(body).toMatch(/<button class="entry svelte-[\w-]+ current" type="button" aria-current="page">[^]*?TODO<\/span>/)
+      expect(body.match(/aria-current/g)).toHaveLength(1)
     })
 
     it('marks Recap current and not Agents when the recap is open', () => {
@@ -105,6 +128,7 @@ describe('Menu', () => {
     ':global(html.pointing) .entry:not(.current):hover { background: var(--hover); }',
     'min-width: 22px; height: 22px;',
     'background: var(--waiting); color: var(--glass); font-size: 13px; font-weight: 700;',
+    '.count { color: var(--muted); font-size: 15px; }',
   ])('holds %s', (text) => {
     expect(flat(menuSource)).toContain(text)
   })

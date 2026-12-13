@@ -49,6 +49,7 @@ describe('titleOf', () => {
     ['a file by its name', { name: 'file', machine: 1, workspace: 2, boot: 'b1', path: 'src/lib/files.ts' }, 'files.ts'],
     ['the issues', { name: 'issues', machine: 1 }, 'Issues'],
     ['the recap', { name: 'recap' }, 'Recap'],
+    ['the TODO list', { name: 'todo' }, 'TODO'],
     ['an issue by its key', { name: 'issue', machine: 1, project: 4, repository: false, key: 'ENG-42', source: 'linear', boot: 'b1' }, 'ENG-42'],
   ])('names %s', (_, route, title) => {
     expect(titleOf(route, LOOKUPS)).toBe(title)
