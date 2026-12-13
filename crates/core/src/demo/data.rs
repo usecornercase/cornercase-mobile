@@ -11,6 +11,7 @@ use super::pull_request::Pulled;
 use super::question::Question;
 use super::surface::Row;
 use crate::cli::status::Project;
+use crate::cli::todo::TodoItem;
 
 const PROJECTS: &str = include_str!("data/projects.json");
 const AGES: &str = include_str!("data/ages.json");
@@ -24,6 +25,7 @@ const PULL_REQUESTS: &str = include_str!("data/pull_requests.json");
 const USAGE: &str = include_str!("data/usage.json");
 const SCHEDULED: &str = include_str!("data/scheduled.json");
 const RECAP: &str = include_str!("data/recap.json");
+const TODOS: &str = include_str!("data/todos.json");
 
 #[derive(Deserialize)]
 struct Age {
@@ -131,6 +133,11 @@ pub(super) fn scheduled() -> Vec<Planned> {
 
 pub(super) fn recap() -> Written {
     read(RECAP)
+}
+
+pub(super) fn todos() -> Vec<TodoItem> {
+    let listed: Vec<TodoItem> = read(TODOS);
+    listed.into_iter().zip(1..).map(|(item, id)| TodoItem { id, ..item }).collect()
 }
 
 fn read<T: DeserializeOwned>(json: &str) -> T {

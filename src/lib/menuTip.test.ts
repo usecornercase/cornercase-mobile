@@ -41,7 +41,7 @@ describe('MenuTip', () => {
 describe('TIP', () => {
   it('names every entry of the menu but the agents, and the usage', () => {
     const named = ENTRIES.filter((entry) => entry.id !== 'agents').map((entry) => entry.label.toLowerCase())
-    expect(named.filter((label) => !TIP.includes(label))).toEqual([])
+    expect(named.filter((label) => !TIP.toLowerCase().includes(label))).toEqual([])
     expect(TIP).toContain('usage')
   })
 })

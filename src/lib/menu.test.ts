@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { row } from './chatFakes'
-import { ENTRIES, entryOf, menuable, menued, needing, needingText, pickable } from './menu'
+import { ENTRIES, entryOf, menuable, menued, needing, needingText, pickable, todoText } from './menu'
 
 describe('needing', () => {
   it('counts the agents waiting or failed', () => {
@@ -31,6 +31,15 @@ describe('needingText', () => {
   })
 })
 
+describe('todoText', () => {
+  it.each([
+    [1, '1 to do'],
+    [5, '5 to do'],
+  ])('reads %i as %s', (count, text) => {
+    expect(todoText(count)).toBe(text)
+  })
+})
+
 describe('menuable', () => {
   it.each([
     ['on the board', false, 'home', true],
@@ -38,6 +47,7 @@ describe('menuable', () => {
     ['with no machine at all', false, 'no-machines', false],
     ['in two panes, whatever is open', true, 'agent', true],
     ['on the recap in one pane', false, 'recap', true],
+    ['on the TODO list in one pane', false, 'todo', true],
     ['over the usage in one pane', false, 'usage', false],
     ['on the scheduled work in one pane', false, 'scheduled', true],
     ['over a scheduled run in one pane', false, 'scheduled-run', false],
@@ -52,6 +62,7 @@ describe('menued', () => {
     ['recap', true],
     ['scheduled', true],
     ['scheduled-run', false],
+    ['todo', true],
     ['agent', false],
     ['usage', false],
     ['no-machines', false],
@@ -79,6 +90,7 @@ describe('entryOf', () => {
     ['usage', 'agents'],
     ['recap', 'recap'],
     ['scheduled', 'scheduled'],
+    ['todo', 'todo'],
   ] as const)('reads %s over the base as the entry %s', (over, entry) => {
     expect(entryOf(over)).toBe(entry)
   })
@@ -90,11 +102,15 @@ describe('ENTRIES', () => {
   })
 
   it('lists the recap after the agents, with its icon', () => {
-    expect(ENTRIES.map((entry) => entry.id)).toEqual(['agents', 'recap', 'scheduled'])
+    expect(ENTRIES.map((entry) => entry.id)).toEqual(['agents', 'recap', 'scheduled', 'todo'])
     expect(ENTRIES[1]).toEqual({ id: 'recap', label: 'Recap', icon: 'recap' })
   })
 
   it('goes on with the scheduled work and its clock', () => {
     expect(ENTRIES[2]).toEqual({ id: 'scheduled', label: 'Scheduled', icon: 'clock' })
+  })
+
+  it('ends with the TODO list and its icon', () => {
+    expect(ENTRIES[3]).toEqual({ id: 'todo', label: 'TODO', icon: 'list-todo' })
   })
 })

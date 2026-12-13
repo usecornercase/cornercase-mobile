@@ -17,6 +17,7 @@ use super::terminal::Viewed;
 use crate::board::places;
 use crate::cli::contract::served;
 use crate::cli::status::{Snapshot, Tab};
+use crate::cli::todo::TodoItem;
 
 pub(super) const BOOT: &str = "demo";
 
@@ -36,6 +37,7 @@ pub(crate) struct World {
     pub(super) kept: HashMap<u64, Vec<Tab>>,
     pub(super) queued: Vec<Queued>,
     pub(super) pulls: Vec<Pulled>,
+    pub(super) todos: Vec<TodoItem>,
     pub(super) told: watch::Sender<u64>,
     issued: u64,
     pastes: u64,
@@ -55,9 +57,7 @@ impl World {
         let mut session = sample();
         let trees = data::trees();
         let diffs = changes::diffs(data::changes(), &trees);
-        let issued =
-            places(&session).flat_map(|place| [place.project.id, place.workspace.id, place.tab.id, place.pane.id]);
-        let issued = issued.max().unwrap_or_default();
+        let issued = last_id(&session);
         let changed: HashMap<u64, SystemTime> =
             data::ages().map(|(pane, ago)| (pane, entered.checked_sub(ago).unwrap_or(entered))).collect();
         let pulls = pull_request::listed(&mut session, data::pulls());
@@ -81,12 +81,18 @@ impl World {
             kept: HashMap::new(),
             queued: scheduled::entries(data::scheduled(), entered, offset),
             pulls,
+            todos: data::todos(),
             issued,
             pastes: 0,
             entered,
             started: Instant::now(),
         }
     }
+}
+
+fn last_id(session: &Snapshot) -> u64 {
+    let ids = places(session).flat_map(|place| [place.project.id, place.workspace.id, place.tab.id, place.pane.id]);
+    ids.max().unwrap_or_default()
 }
 
 fn sample() -> Snapshot {

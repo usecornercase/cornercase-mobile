@@ -15,23 +15,15 @@ use crate::cli::surface::Size;
 use crate::demo::chat::DONE;
 use crate::demo::dispatch::{Answer, answered};
 use crate::demo::surface::Surface;
-use crate::demo::tests::{entered, status};
+use crate::demo::tests::{asked, entered, status};
 use crate::demo::world::BOOT;
 use crate::demo::world::World;
 use crate::error::Error;
-use crate::queue::Outcome;
 use crate::store::Store;
 
 const ROOT: u64 = 4;
 const SUBAGENTS: [u64; 2] = [6, 8];
 const FINISHED: u64 = 17;
-
-async fn asked(store: &Store, argv: Vec<String>) -> Result<String, Error> {
-    let queue = store.queue().expect("the demo has a queue");
-    let Outcome::Done(text) = queue.ask(argv, None).await? else { panic!("the demo skipped the request") };
-    time::sleep(Duration::from_secs(1)).await;
-    Ok(text)
-}
 
 fn read(text: &str) -> AgentClosing {
     serde_json::from_str(text).expect("the demo answers an agent closing")

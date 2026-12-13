@@ -290,6 +290,12 @@ mod missing {
         assert_eq!(missing(&descriptor), [one("recap", Kind::Operation, None)]);
     }
 
+    #[test]
+    fn reports_a_server_that_cannot_keep_a_todo_list() {
+        let descriptor = real_but(|value| without(value, "operations", "todo"));
+        assert_eq!(missing(&descriptor), [one("todo", Kind::Operation, None)]);
+    }
+
     #[rstest]
     #[case::views("views")]
     #[case::notices("notices")]
@@ -314,6 +320,7 @@ mod missing {
     #[case::queue_routines("queue-routines")]
     #[case::queue_results("queue-results")]
     #[case::recap("recap")]
+    #[case::todo_panel("todo-panel")]
     fn reports_a_feature_the_server_lacks(#[case] name: &str) {
         let descriptor = real_but(|value| without(value, "features", name));
         assert_eq!(missing(&descriptor), [one(name, Kind::Feature, None)]);
@@ -453,6 +460,13 @@ mod minimum_version {
     #[case::the_feature(Kind::Feature)]
     fn names_no_version_for_the_recap_that_every_accepted_server_has(#[case] kind: Kind) {
         assert_eq!(Missing::new("recap", kind, None).since(), None);
+    }
+
+    #[rstest]
+    #[case::the_operation("todo", Kind::Operation)]
+    #[case::the_feature("todo-panel", Kind::Feature)]
+    fn names_no_version_for_the_todo_list_that_every_accepted_server_keeps(#[case] name: &str, #[case] kind: Kind) {
+        assert_eq!(Missing::new(name, kind, None).since(), None);
     }
 
     #[rstest]

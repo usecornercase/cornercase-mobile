@@ -77,12 +77,14 @@ const screen = (
   connection: ConnectionView_Serialize = CONNECTED,
   issue?: StartingIssue,
   workspace?: number,
+  prompt?: string,
 ) =>
   render(Start, {
     props: {
       connection,
       issue,
       workspace,
+      prompt,
       backTo: 'Agents',
       onback: () => {},
       onstarted: () => {},
@@ -153,6 +155,18 @@ describe('Start', () => {
     expect(submit(body)?.[1]).toContain('disabled=""')
     expect(screen(form)).not.toContain('Not connected')
     expect(submit(screen(form))?.[1]).not.toContain('disabled')
+  })
+
+  it('fills Prompt with the prompt it was opened with', async () => {
+    const form = await formOf()
+    screen(form, CONNECTED, undefined, undefined, 'Clean the old worktrees')
+    expect(form.prompt).toBe('Clean the old worktrees')
+  })
+
+  it('leaves Prompt to the issue when it was opened on one', async () => {
+    const form = await formOf()
+    screen(form, CONNECTED, COUPON, undefined, 'Clean the old worktrees')
+    expect(form.prompt).toBe('')
   })
 })
 
@@ -793,7 +807,7 @@ describe('Start wiring', () => {
   it('turns into the issue form when it opens on an issue', () => {
     const script = flat(startSource)
     expect(script).toContain(
-      'untrack(() => { if (issue !== undefined) { form.forIssue(issue) } if (workspace !== undefined) { form.prefer(workspace) } })',
+      'untrack(() => { if (issue !== undefined) { form.forIssue(issue) } if (workspace !== undefined) { form.prefer(workspace) } if (prompt !== undefined && issue === undefined) { form.prompt = prompt } })',
     )
     expect(script).toContain('{#if form.issue === null} <Segmented label="What to start"')
     expect(script).toContain('{#if form.issue !== null} <IssueForm {form} {sendable} usage={usage?.accounts ?? []} />')

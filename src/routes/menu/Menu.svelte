@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { AgentRow_Serialize as AgentRow, ConnectionView_Serialize } from '../../lib/bindings'
   import { heading, status } from '../../lib/connection'
-  import { ENTRIES, needing, needingText, type EntryId } from '../../lib/menu'
+  import { ENTRIES, needing, needingText, todoText, type EntryId } from '../../lib/menu'
   import { failedText } from '../../lib/scheduled'
   import { retryClock } from '../../lib/retryClock.svelte'
   import DemoTag from '../../lib/ui/DemoTag.svelte'
@@ -13,6 +13,7 @@
     demo,
     connection,
     agents,
+    todos,
     current,
     failed = 0,
     onmachines,
@@ -22,6 +23,7 @@
     demo: boolean
     connection: ConnectionView_Serialize
     agents: AgentRow[] | null
+    todos: number
     current: EntryId
     failed?: number
     onmachines: () => void
@@ -68,6 +70,10 @@
           {/if}
           {#if entry.id === 'scheduled' && failed > 0}
             <span class="note">{failedText(failed)}</span>
+          {/if}
+          {#if entry.id === 'todo' && todos > 0}
+            <span class="count" aria-hidden="true">{todos}</span>
+            <span class="spoken">, {todoText(todos)}</span>
           {/if}
         </button>
       </li>
@@ -188,6 +194,11 @@
   .note {
     flex: none;
     color: var(--failed);
+    font-size: 15px;
+  }
+
+  .count {
+    color: var(--muted);
     font-size: 15px;
   }
 

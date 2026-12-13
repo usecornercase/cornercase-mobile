@@ -1,4 +1,4 @@
-export const TIP = "The menu has the recap, scheduled work and your plan's usage."
+export const TIP = "The menu has the recap, scheduled work, the TODO list and your plan's usage."
 
 export const firstMachine = (machines: readonly { demo: boolean }[]) => machines.every((machine) => machine.demo)
 

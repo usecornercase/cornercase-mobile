@@ -29,6 +29,7 @@ mod start;
 mod status;
 mod surface;
 mod terminal;
+mod todo;
 mod usage;
 mod world;
 

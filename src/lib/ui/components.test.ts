@@ -741,6 +741,15 @@ describe('Icon', () => {
     expect(body).not.toContain('<path')
   })
 
+  it('draws list-todo as a box, a check and three lines', () => {
+    const body = render(Icon, { props: { name: 'list-todo' } }).body
+    expect(body).toContain('<rect x="3" y="5" width="6" height="6" rx="1"></rect>')
+    expect(body).toContain('<path d="m3 17 2 2 4-4"></path>')
+    expect(body).toContain('<path d="M13 6h8"></path>')
+    expect(body).toContain('<path d="M13 12h8"></path>')
+    expect(body).toContain('<path d="M13 18h8"></path>')
+  })
+
   it('draws circle-alert with a circle and two lines, and no path', () => {
     const body = render(Icon, { props: { name: 'circle-alert' } }).body
     expect(body).toContain('<circle cx="12" cy="12" r="10"></circle>')
