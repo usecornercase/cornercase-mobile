@@ -26,6 +26,7 @@ mod start;
 mod status;
 mod surface;
 mod terminal;
+mod usage;
 mod world;
 
 pub const NAME: &str = "Demo machine";

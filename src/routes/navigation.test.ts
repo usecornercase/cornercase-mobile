@@ -48,6 +48,7 @@ describe('the screens of src/routes', () => {
       '/src/routes/issues/Issue.svelte',
       '/src/routes/issues/Issues.svelte',
       '/src/routes/start/Start.svelte',
+      '/src/routes/usage/Usage.svelte',
       '/src/routes/workspace/Workspace.svelte',
     ])
   })
@@ -56,6 +57,7 @@ describe('the screens of src/routes', () => {
     ['/src/routes/workspace/Workspace.svelte', 'column', 'var(--gutter)'],
     ['/src/routes/issues/Issues.svelte', 'column', 'var(--gutter)'],
     ['/src/routes/issues/Issue.svelte', 'column', 'var(--gutter)'],
+    ['/src/routes/usage/Usage.svelte', 'column', 'var(--gutter)'],
     ['/src/routes/start/Start.svelte', 'form', 'var(--gutter-form)'],
     ['/src/routes/AddMachine.svelte', 'form', 'var(--gutter-form)'],
     ['/src/routes/Machine.svelte', 'form', 'var(--gutter-form)'],
@@ -84,6 +86,7 @@ describe('the screens of src/routes', () => {
       '/src/routes/issues/Issues.svelte',
       '/src/routes/start/Start.svelte',
       '/src/routes/terminal/Terminal.svelte',
+      '/src/routes/usage/Usage.svelte',
       '/src/routes/workspace/Workspace.svelte',
     ])
   })

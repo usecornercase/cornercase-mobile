@@ -14,6 +14,7 @@ import Field from './Field.svelte'
 import Glass from './Glass.svelte'
 import Icon from './Icon.svelte'
 import Labelled from './Labelled.svelte'
+import Meter from './Meter.svelte'
 import SearchField from './SearchField.svelte'
 import Segmented from './Segmented.svelte'
 import Sheet from './Sheet.svelte'
@@ -28,6 +29,7 @@ import emblemSource from './Emblem.svelte?raw'
 import fieldSource from './Field.svelte?raw'
 import glassSource from './Glass.svelte?raw'
 import labelledSource from './Labelled.svelte?raw'
+import meterSource from './Meter.svelte?raw'
 import searchFieldSource from './SearchField.svelte?raw'
 import segmentedSource from './Segmented.svelte?raw'
 import sheetSource from './Sheet.svelte?raw'
@@ -627,6 +629,32 @@ describe('Emblem', () => {
     'color: var(--muted);',
   ])('holds %s', (text) => {
     expect(flat(emblemSource)).toContain(text)
+  })
+})
+
+describe('Meter', () => {
+  const meter = (percent: number, near = false) => render(Meter, { props: { percent, near } }).body
+
+  it('fills its track as far as the percentage, hidden from readers, who hear the number beside it', () => {
+    expect(meter(34)).toMatch(
+      /<span class="meter svelte-[\w-]+" aria-hidden="true"><span class="fill svelte-[\w-]+" style="width: 34%;"><\/span><\/span>/,
+    )
+  })
+
+  it('stops at the end of its track', () => {
+    expect(meter(130)).toContain('style="width: 100%;"')
+  })
+
+  it('turns orange near the cap', () => {
+    expect(meter(81, true)).toMatch(/<span class="fill svelte-[\w-]+ near"/)
+  })
+
+  it.each([
+    '.meter { display: block; height: 4px; overflow: hidden; border-radius: 999px; background: var(--selected); }',
+    'background: var(--accent);',
+    '.fill.near { background: var(--waiting); }',
+  ])('holds %s', (text) => {
+    expect(flat(meterSource)).toContain(text)
   })
 })
 

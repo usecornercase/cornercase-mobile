@@ -17,6 +17,7 @@ export type Route =
   | { name: 'change'; machine: number; workspace: number; boot: string; path: string }
   | { name: 'file'; machine: number; workspace: number; boot: string; path: string }
   | { name: 'issues'; machine: number }
+  | { name: 'usage' }
   | { name: 'issue'; machine: number; project: number; repository: boolean; key: string; source: string; boot: string }
 
 export type WorkspaceTab = 'changes' | 'files'

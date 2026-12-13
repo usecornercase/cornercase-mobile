@@ -19,11 +19,32 @@ const TERMINALS: &str = include_str!("data/terminals.json");
 const CHANGES: &str = include_str!("data/changes.json");
 const FILES: &str = include_str!("data/files.json");
 const ACCOUNTS: &str = include_str!("data/accounts.json");
+const USAGE: &str = include_str!("data/usage.json");
 
 #[derive(Deserialize)]
 struct Age {
     pane: u64,
     minutes: u64,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+pub(super) struct Sampled {
+    pub(super) agent: String,
+    pub(super) title: String,
+    pub(super) account: Option<String>,
+    pub(super) label: Option<String>,
+    pub(super) active: bool,
+    pub(super) plan: Option<String>,
+    pub(super) notice: Option<String>,
+    pub(super) limits: Vec<SampledLimit>,
+}
+
+#[derive(Deserialize)]
+pub(super) struct SampledLimit {
+    pub(super) label: String,
+    pub(super) percent: u16,
+    pub(super) resets_in_minutes: u64,
 }
 
 #[derive(Deserialize)]
@@ -62,6 +83,10 @@ pub(super) fn trees() -> Vec<Tree> {
 
 pub(super) fn accounts() -> Value {
     read(ACCOUNTS)
+}
+
+pub(super) fn usage() -> Vec<Sampled> {
+    read(USAGE)
 }
 
 fn read<T: DeserializeOwned>(json: &str) -> T {
