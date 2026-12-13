@@ -5,7 +5,12 @@
   import ToneDot from '../../lib/ui/ToneDot.svelte'
   import { ago, cardName, near, resets } from '../../lib/usage'
 
-  let { account, on, now }: { account: AccountUsage; on: string | null; now: number } = $props()
+  let {
+    account,
+    on,
+    now,
+    level = 2,
+  }: { account: AccountUsage; on: string | null; now: number; level?: 2 | 3 } = $props()
 
   const name = $derived(cardName(account))
   const unasked = $derived(account.read_at === null && account.error === null && !account.loading)
@@ -21,9 +26,9 @@
     <div class="inside">
       <div class="head">
         {#if account.active}<ToneDot tone="done" />{/if}
-        <h2 class="name">
+        <svelte:element this={`h${level}`} class="name">
           {name}{#if account.active}<span class="spoken">, agents start with it</span>{/if}
-        </h2>
+        </svelte:element>
         {#if account.plan !== null}<span class="plan">{account.plan}</span>{/if}
         <span class="age">{account.loading ? 'reading…' : ago(account.read_at, now)}</span>
       </div>

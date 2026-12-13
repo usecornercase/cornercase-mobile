@@ -55,7 +55,8 @@
   const every = $derived(scope === 'every')
   const linked = $derived(every && read !== null ? read.machines : [])
   const rows = $derived(read === null ? [] : [...read.accounts, ...linked.flatMap((machine) => machine.accounts)])
-  const where = $derived(listed([machineName, ...linked.map((machine) => machine.name)]))
+  const answering = $derived(linked.filter((machine) => machine.read_at !== null).map((machine) => machine.name))
+  const where = $derived(listed([machineName, ...answering]))
 
   const onOf = (account: AccountUsage, shelf: string) =>
     account.also_on.length === 0 ? null : `on ${[shelf, ...account.also_on].join(', ')}`
@@ -69,7 +70,7 @@
   {:else}
     <div class="cards">
       {#each accounts as account (`${account.agent}/${account.account}`)}
-        <AccountCard {account} on={onOf(account, shelf)} {now} />
+        <AccountCard {account} on={onOf(account, shelf)} {now} level={every ? 3 : 2} />
       {/each}
     </div>
   {/if}
@@ -139,9 +140,11 @@
 
 <style>
   .screen {
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
     gap: var(--inset-wide);
+    min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     padding: var(--gap) var(--gutter) 40px;
   }
 
@@ -200,6 +203,7 @@
 
   .foot {
     display: block;
+    margin-top: auto;
     font-size: 14px;
   }
 

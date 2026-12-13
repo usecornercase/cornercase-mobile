@@ -1,11 +1,11 @@
 import { render } from 'svelte/server'
 import { describe, expect, it } from 'vitest'
-import { MOCKUP } from '../../lib/usageFakes'
+import { MOCKUP, account, limit } from '../../lib/usageFakes'
 import UsageNote from './UsageNote.svelte'
 import noteSource from './UsageNote.svelte?raw'
 
-const note = (agent: string, chosen: string, accounts = MOCKUP) =>
-  render(UsageNote, { props: { accounts, agent, chosen } }).body
+const note = (agent: string, chosen: string, accounts = MOCKUP, raised = false) =>
+  render(UsageNote, { props: { accounts, agent, chosen, raised } }).body
 
 const text = (body: string) =>
   body
@@ -34,12 +34,26 @@ describe('UsageNote', () => {
     expect(text(note('claude', 'side-projects'))).toBe('work is at 81% of its week')
   })
 
+  it('tells apart two accounts near their cap with the same label', () => {
+    const twin = (name: string) => account({ account: name, label: 'work', limits: [limit('week', 90)] })
+    expect(text(note('claude', '', [twin('a'), twin('b')]))).toBe('work is at 90% of its week · work is at 90% of its week')
+  })
+
+  it('takes the place of the empty line under the picker when told there is room', () => {
+    expect(note('claude', 'personal', MOCKUP, true)).toMatch(/<p class="note svelte-[\w-]+ raised">/)
+    expect(note('claude', 'personal')).toMatch(/<p class="note svelte-[\w-]+">/)
+  })
+
   it('shows nothing while nothing is known', () => {
     expect(text(note('claude', 'personal', []))).toBe('')
     expect(note('claude', 'personal', [])).not.toContain('<p')
   })
 
-  it.each(['margin: 0;', 'color: var(--muted);', 'font-size: 13px;', '.near { color: var(--waiting); }'])(
+  it.each([
+    'margin: 0; padding-bottom: 22px; color: var(--muted); font-size: 13px;',
+    '.note.raised { margin-top: calc(-16px - var(--gap)); }',
+    '.near { color: var(--waiting); }',
+  ])(
     'holds %s',
     (piece) => {
       expect(flat(noteSource)).toContain(piece)

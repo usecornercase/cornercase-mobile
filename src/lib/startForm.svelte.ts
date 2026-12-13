@@ -211,6 +211,11 @@ export class StartForm {
     return projects.kind === 'ready' ? { kind: 'ready', items: optionsOf(projects.items) } : projects
   }
 
+  get pickersLeaveRoom() {
+    const { accounts, agent } = this
+    return accounts.optionsOf(agent).length > 0 ? !accounts.signedOut(agent) : this.agentError === null
+  }
+
   get noAgents() {
     return this.agents.kind === 'ready' && this.agents.items.length === 0
   }

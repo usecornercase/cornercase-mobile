@@ -61,7 +61,7 @@ describe('UsageFooter', () => {
   })
 
   it.each([
-    'margin-top: auto; padding-top: var(--inset-wide);',
+    '.usage { margin-top: auto; padding: var(--inset-wide) var(--inset) 0; }',
     '.title { color: var(--muted); font-size: 13px; font-weight: 600; }',
     'min-height: 44px;',
     'color: var(--accent);',

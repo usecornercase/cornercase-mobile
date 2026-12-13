@@ -818,7 +818,7 @@ describe('Start wiring', () => {
 
   it('tells the usage of the chosen account under the account picker of both forms, also where the picker hides', () => {
     const line =
-      '<AccountPicker label="Account" accounts={form.accounts} agent={form.agent} disabled={form.sending} /> <UsageNote accounts={usage} agent={form.agent} chosen={form.accounts.chosen(form.agent)} />'
+      '<AccountPicker label="Account" accounts={form.accounts} agent={form.agent} disabled={form.sending} /> <UsageNote accounts={usage} agent={form.agent} chosen={form.accounts.chosen(form.agent)} raised={form.pickersLeaveRoom} />'
     expect(flat(agentSource)).toContain(line)
     expect(flat(issueSource)).toContain(line)
     expect(flat(startSource)).toContain('usage?: UsageState | null')

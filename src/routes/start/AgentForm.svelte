@@ -32,7 +32,12 @@
   </div>
   <AgentPicker {form} />
   <AccountPicker label="Account" accounts={form.accounts} agent={form.agent} disabled={form.sending} />
-  <UsageNote accounts={usage} agent={form.agent} chosen={form.accounts.chosen(form.agent)} />
+  <UsageNote
+    accounts={usage}
+    agent={form.agent}
+    chosen={form.accounts.chosen(form.agent)}
+    raised={form.pickersLeaveRoom}
+  />
   <ModelPicker {form} />
   <TextArea label="Prompt" bind:value={form.prompt} error={form.promptError} disabled={form.sending} />
   {#snippet button()}

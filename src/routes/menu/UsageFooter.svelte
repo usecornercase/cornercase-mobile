@@ -46,7 +46,7 @@
 <style>
   .usage {
     margin-top: auto;
-    padding-top: var(--inset-wide);
+    padding: var(--inset-wide) var(--inset) 0;
   }
 
   .head {

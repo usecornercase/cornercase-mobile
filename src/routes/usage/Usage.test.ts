@@ -67,7 +67,7 @@ describe('Usage', () => {
     it('names each card, marks the active one with the green dot and the near limits in orange', async () => {
       const body = screen(await shownWith(usage()))
       expect(body).toMatch(/<section aria-label="Claude Code · work"><div class="glass/)
-      expect(body).toMatch(/<span class="dot done svelte-[\w-]+"><\/span><!--\]--> <h2 class="name svelte-[\w-]+">Claude Code · work/)
+      expect(body).toMatch(/<span class="dot done svelte-[\w-]+"><\/span><!--\]--> <!---->\s*<h2 class="name svelte-[\w-]+">Claude Code · work/)
       expect(body.match(/class="dot done/g)).toHaveLength(1)
       expect(body.match(/<li class="svelte-[\w-]+ near">/g)).toHaveLength(1)
       expect(body.match(/<span class="meter svelte-[\w-]+" aria-hidden="true">/g)).toHaveLength(7)
@@ -153,8 +153,15 @@ describe('Usage', () => {
 
     it('names the linked machines in the note', async () => {
       expect(text(screen(await shownWith(EVERY, true), 'every'))).toContain(
-        'Asked to claude and codex on Studio, vps and mini, once per account',
+        'Asked to claude and codex on Studio and vps, once per account',
       )
+    })
+
+    it('heads the cards with their machine, one level under it', async () => {
+      const body = screen(await shownWith(EVERY, true), 'every')
+      expect(body).toMatch(/<h2 class="shelf svelte-[\w-]+">Studio<\/h2>/)
+      expect(body).toMatch(/<h3 class="name svelte-[\w-]+">Claude Code · work/)
+      expect(body).not.toMatch(/<h2 class="name/)
     })
 
     it('says when no other machine is linked', async () => {
@@ -167,7 +174,8 @@ describe('Usage', () => {
     '.cards, .part { display: flex; flex-direction: column; gap: 12px; }',
     'font-size: 15px; font-weight: 600;',
     '.reason { color: var(--failed);',
-    '.foot { display: block; font-size: 14px; }',
+    '.foot { display: block; margin-top: auto; font-size: 14px; }',
+    'min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));',
   ])('holds %s', (piece) => {
     expect(flat(usageSource)).toContain(piece)
   })

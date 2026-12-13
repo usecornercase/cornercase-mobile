@@ -59,7 +59,9 @@ The Claude Code and Codex plan limits of the connected machine, per account (#85
   (5h)` shortened to `5 h`) and a `Meter`. A green dot marks the account agents start with (`active`), read by
   VoiceOver as `, agents start with it` after the name. Accounts without limits (never read, failed, a notice) are
   left out: the screen explains them. Before any answer it says `Reading the limits…` while a read runs; after a
-  read with nothing to show, the read's error or `No plan limits to show`. No footer without a machine.
+  read with nothing to show, the read's error or `No plan limits to show`. No footer without a machine. It takes the
+  entries' side padding (`--inset`), so its text and bars start in the column of the entries' icons and the
+  machine card's dot, as in the mockup.
 - **The footer sits beside `Menu` in the drawer, not inside it**: other tasks of the epic change `Menu` and its
   entries at the same time. `Drawer`'s panel became a flex column so the footer rests at the bottom (`margin-top:
   auto`) and the panel still scrolls when its content is taller.
@@ -67,7 +69,11 @@ The Claude Code and Codex plan limits of the connected machine, per account (#85
   `Every machine`), a card per account (`AccountCard`: dot, `Claude Code · work`, the plan with a capital by CSS,
   `just now`; each limit with `34% · resets in 2h 14m` and a `Meter`; a limit with no `resets_at` shows its
   percentage alone), then the note on `●` and on what was asked, which names the agents of the rows and the
-  machines asked. States the mockup does not show: `Reading the limits…` the first time, the spinner in the bar
+  machines that answered (a linked machine never read was not asked, so it is left out). The note rests at the
+  bottom of the screen, as in the mockup (`margin-top: auto` in a screen at least as tall as the window, the agent
+  screen's `min-height`), and follows the cards when they are taller. A card's title is an `h2` on the machine's
+  own scope and an `h3` under `Every machine`, under its machine's `h2`, so VoiceOver's headings say which machine
+  a card belongs to. States the mockup does not show: `Reading the limits…` the first time, the spinner in the bar
   while a fresh read runs over shown cards, `Not asked yet` for a row never read, `reading…` in place of the age
   while cornercase reads it, `Usage unavailable: <error>` over a card's older limits, a notice and `extra` as one
   muted line each, the reason over the cards when a fresh read failed, `No plan limits on this machine.`
@@ -94,7 +100,11 @@ The Claude Code and Codex plan limits of the connected machine, per account (#85
   `personal: 8% of 5 h, 19% of the week · work is at 81% of its week`, the chosen account's limits, then each other
   account of the same agent at 80 % or more, the near percentages in orange. It also shows for an agent without added
   accounts (Codex), where the picker hides, named by its title. Nothing shows while nothing is known. Worded by what
-  is used, as the mockup, not by what is left. It reads the machine's scope, so the footer's read serves it too.
+  is used, as the mockup, not by what is left. It keeps a field's rhythm (Look › Forms): when the line under the
+  last picker is empty (the account picker's error line, or the agent picker's while it has no error, and no
+  signed-out note under the account), the note takes its place, about 6 px under the box
+  (`StartForm.pickersLeaveRoom`, `margin-top: calc(-16px - var(--gap))`), and it always leaves 22 px under itself
+  before the next label. Its others are keyed by their place, since two accounts may share a label. It reads the machine's scope, so the footer's read serves it too.
 - **`Meter`** (`src/lib/ui/Meter.svelte`): a 4 px track in `--selected`, its fill `--accent` or `--waiting`, capped
   at 100 %, hidden from VoiceOver since the text beside it says the number.
 
