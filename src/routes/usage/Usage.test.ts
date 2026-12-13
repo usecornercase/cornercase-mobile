@@ -51,7 +51,7 @@ describe('Usage', () => {
       const body = screen(await shownWith(usage()))
       expect(body).toMatch(/<h1 class="title[^"]*">Usage<\/h1>/)
       expect(body).toMatch(
-        /<div class="actions svelte-[\w-]+" role="group" aria-label="Whose limits"><!--\[--><button class="action svelte-[\w-]+" type="button" aria-pressed="true">Studio<\/button><button class="action svelte-[\w-]+" type="button" aria-pressed="false">Every machine<\/button>/,
+        /<div class="actions svelte-[\w-]+" role="group" aria-label="Whose limits"><!--\[--><button class="action svelte-[\w-]+" type="button" aria-pressed="true">Studio\s*(?:<!--[^>]*-->)*<\/button><button class="action svelte-[\w-]+" type="button" aria-pressed="false">Every machine\s*(?:<!--[^>]*-->)*<\/button>/,
       )
     })
 
@@ -143,7 +143,7 @@ describe('Usage', () => {
   describe('every machine', () => {
     it('shows the machine, then each linked machine under its name', async () => {
       const body = screen(await shownWith(EVERY, true), 'every')
-      expect(body).toMatch(/aria-pressed="false">Studio<\/button><button[^>]*aria-pressed="true">Every machine/)
+      expect(body).toMatch(/aria-pressed="false">Studio\s*(?:<!--[^>]*-->)*<\/button><button[^>]*aria-pressed="true">Every machine/)
       expect(text(body)).toMatch(/^.*Studio Claude Code · work .* vps Codex just now week 5% .*mini seen 5 min ago refused/)
     })
 
