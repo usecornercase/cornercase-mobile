@@ -73,11 +73,18 @@ export const commands = {
 	todos: (machine: number) => __TAURI_INVOKE<TodoItem_Serialize[] | null>("todos", { machine }),
 	todoAdd: (text: string) => typedError<null, CommandError>(__TAURI_INVOKE("todo_add", { text })),
 	todoCheck: (id: number, done: boolean) => typedError<null, CommandError>(__TAURI_INVOKE("todo_check", { id, done })),
+	bots: (machine: number) => __TAURI_INVOKE<Bot_Serialize[] | null>("bots", { machine }),
+	botHistory: (bot: string, page: BotPage) => typedError<BotHistory_Serialize, CommandError>(__TAURI_INVOKE("bot_history", { bot, page })),
+	botSay: (bot: string, text: string) => typedError<BotLine_Serialize, CommandError>(__TAURI_INVOKE("bot_say", { bot, text })),
+	botStop: (bot: string) => typedError<null, CommandError>(__TAURI_INVOKE("bot_stop", { bot })),
+	botSeen: (bot: string) => typedError<null, CommandError>(__TAURI_INVOKE("bot_seen", { bot })),
 };
 
 /** Events */
 export const events = {
 	agentsChanged: makeEvent<AgentsChanged_Serialize, AgentsChanged_Deserialize>("agents-changed"),
+	botHeard: makeEvent<BotHeard_Serialize, BotHeard_Deserialize>("bot-heard"),
+	botsChanged: makeEvent<BotsChanged_Serialize, BotsChanged_Deserialize>("bots-changed"),
 	changesChanged: makeEvent<ChangesChanged_Serialize, ChangesChanged_Deserialize>("changes-changed"),
 	connectionChanged: makeEvent<ConnectionChanged_Serialize, ConnectionChanged_Deserialize>("connection-changed"),
 	lastMessageChanged: makeEvent<LastMessageChanged, LastMessageChanged>("last-message-changed"),
@@ -288,6 +295,94 @@ export type AttachedImage_Serialize = {
 };
 
 export type Block = { kind: "text"; text: string } | { kind: "code"; text: string };
+
+export type Bot = Bot_Serialize | Bot_Deserialize;
+
+export type BotHeard = BotHeard_Serialize | BotHeard_Deserialize;
+
+export type BotHeard_Deserialize = {
+	machine: number,
+	bot: string,
+	line?: BotLine_Deserialize | null,
+	state?: string | null,
+};
+
+export type BotHeard_Serialize = {
+	machine: number,
+	bot: string,
+	line: BotLine_Serialize | null,
+	state: string | null,
+};
+
+export type BotHistory = BotHistory_Serialize | BotHistory_Deserialize;
+
+export type BotHistory_Deserialize = {
+	lines: BotLine_Deserialize[],
+};
+
+export type BotHistory_Serialize = {
+	lines: BotLine_Serialize[],
+};
+
+export type BotLast = BotLast_Serialize | BotLast_Deserialize;
+
+export type BotLast_Deserialize = {
+	kind?: string,
+	text?: string,
+	at?: number,
+};
+
+export type BotLast_Serialize = {
+	kind: string,
+	text: string,
+	at: number,
+};
+
+export type BotLine = BotLine_Serialize | BotLine_Deserialize;
+
+export type BotLine_Deserialize = {
+	id: number,
+	at: number,
+	kind: string,
+	text?: string,
+};
+
+export type BotLine_Serialize = {
+	id: number,
+	at: number,
+	kind: string,
+	text: string,
+};
+
+export type BotPage = { kind: "last" } | { kind: "after"; id: number };
+
+export type Bot_Deserialize = {
+	id: string,
+	name: string,
+	state?: string,
+	unread?: number,
+	last?: BotLast_Deserialize | null,
+};
+
+export type Bot_Serialize = {
+	id: string,
+	name: string,
+	state: string,
+	unread: number,
+	last: BotLast_Serialize | null,
+};
+
+export type BotsChanged = BotsChanged_Serialize | BotsChanged_Deserialize;
+
+export type BotsChanged_Deserialize = {
+	machine: number,
+	bots?: Bot_Deserialize[] | null,
+};
+
+export type BotsChanged_Serialize = {
+	machine: number,
+	bots: Bot_Serialize[] | null,
+};
 
 export type Button = "left" | "middle" | "right";
 
