@@ -61,6 +61,11 @@ export const commands = {
 	issueFlows: (project: number) => typedError<Flows_Serialize, CommandError>(__TAURI_INVOKE("issue_flows", { project })),
 	startFlow: (form: StartFlow) => typedError<FlowStarted_Serialize, CommandError>(__TAURI_INVOKE("start_flow", { form })),
 	usage: (every: boolean, cached: boolean) => typedError<Usage_Serialize, CommandError>(__TAURI_INVOKE("usage", { every, cached })),
+	scheduled: () => __TAURI_INVOKE<Scheduled_Serialize[] | null>("scheduled"),
+	queueRun: (id: number) => typedError<null, CommandError>(__TAURI_INVOKE("queue_run", { id })),
+	queuePause: (id: number) => typedError<null, CommandError>(__TAURI_INVOKE("queue_pause", { id })),
+	queueResume: (id: number) => typedError<null, CommandError>(__TAURI_INVOKE("queue_resume", { id })),
+	queueShow: (id: number) => typedError<Shown_Serialize, CommandError>(__TAURI_INVOKE("queue_show", { id })),
 };
 
 /** Events */
@@ -71,6 +76,7 @@ export const events = {
 	lastMessageChanged: makeEvent<LastMessageChanged, LastMessageChanged>("last-message-changed"),
 	paneStatusChanged: makeEvent<PaneStatusChanged_Serialize, PaneStatusChanged_Deserialize>("pane-status-changed"),
 	questionChanged: makeEvent<QuestionChanged_Serialize, QuestionChanged_Deserialize>("question-changed"),
+	scheduledChanged: makeEvent<ScheduledChanged_Serialize, ScheduledChanged_Deserialize>("scheduled-changed"),
 	terminalChanged: makeEvent<TerminalChanged_Serialize, TerminalChanged_Deserialize>("terminal-changed"),
 	toast: makeEvent<Toast, Toast>("toast"),
 };
@@ -1011,6 +1017,26 @@ export type Name_Serialize = {
 	indices: number[],
 };
 
+export type Outcome = Outcome_Serialize | Outcome_Deserialize;
+
+export type Outcome_Deserialize = {
+	at?: number,
+	text?: string,
+	cut?: boolean,
+	agent?: string | null,
+	branch?: string | null,
+	pull_request?: Pull_Deserialize | null,
+};
+
+export type Outcome_Serialize = {
+	at: number,
+	text: string,
+	cut: boolean,
+	agent: string | null,
+	branch: string | null,
+	pull_request: Pull_Serialize | null,
+};
+
 export type Page = { kind: "last" } | { kind: "before"; id: number } | { kind: "after"; id: number };
 
 export type PaneRef = PaneRef_Serialize | PaneRef_Deserialize;
@@ -1097,6 +1123,24 @@ export type ProjectChoice = {
 	id: number,
 	name: string,
 	workspaces: WorkspaceChoice[],
+};
+
+export type Pull = Pull_Serialize | Pull_Deserialize;
+
+export type Pull_Deserialize = {
+	number?: number,
+	title?: string,
+	url?: string,
+	state?: string,
+	checks?: string | null,
+};
+
+export type Pull_Serialize = {
+	number: number,
+	title: string,
+	url: string,
+	state: string,
+	checks: string | null,
 };
 
 export type QuestionChanged = QuestionChanged_Serialize | QuestionChanged_Deserialize;
@@ -1198,6 +1242,66 @@ export type Run_Serialize = {
 
 export type SameWhy = "address" | "boot" | "name";
 
+export type Scheduled = Scheduled_Serialize | Scheduled_Deserialize;
+
+export type ScheduledChanged = ScheduledChanged_Serialize | ScheduledChanged_Deserialize;
+
+export type ScheduledChanged_Deserialize = {
+	machine: number,
+	entries?: Scheduled_Deserialize[] | null,
+};
+
+export type ScheduledChanged_Serialize = {
+	machine: number,
+	entries: Scheduled_Serialize[] | null,
+};
+
+export type Scheduled_Deserialize = {
+	id: number,
+	label: string,
+	project: string,
+	agent: string,
+	flow?: string | null,
+	state: string,
+	reason?: string | null,
+	at: number,
+	next?: number | null,
+	started?: number | null,
+	repeat?: string | null,
+	paused: boolean,
+	routine?: number | null,
+	pane?: number | null,
+	unsent: boolean,
+	waits: boolean,
+	position?: number | null,
+	why?: string | null,
+	machine?: string | null,
+	result: boolean,
+};
+
+export type Scheduled_Serialize = {
+	id: number,
+	label: string,
+	project: string,
+	agent: string,
+	flow: string | null,
+	state: string,
+	reason: string | null,
+	at: number,
+	next: number | null,
+	started: number | null,
+	repeat: string | null,
+	paused: boolean,
+	routine: number | null,
+	pane: number | null,
+	unsent: boolean,
+	waits: boolean,
+	position: number | null,
+	why: string | null,
+	machine: string | null,
+	result: boolean,
+};
+
 export type SearchMode = SearchMode_Serialize | SearchMode_Deserialize;
 
 export type SearchMode_Deserialize = "text" | "names" | string;
@@ -1226,6 +1330,18 @@ export type Shape_Deserialize = {
 export type Shape_Serialize = {
 	size: Size_Serialize,
 	fit: boolean,
+};
+
+export type Shown = Shown_Serialize | Shown_Deserialize;
+
+export type Shown_Deserialize = {
+	result?: Outcome_Deserialize | null,
+	note?: string | null,
+};
+
+export type Shown_Serialize = {
+	result: Outcome_Serialize | null,
+	note: string | null,
 };
 
 export type Size = Size_Serialize | Size_Deserialize;

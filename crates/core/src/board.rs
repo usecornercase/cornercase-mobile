@@ -91,7 +91,7 @@ impl Place<'_> {
     }
 }
 
-fn shown(name: &str, custom_name: Option<&str>) -> String {
+pub(crate) fn shown(name: &str, custom_name: Option<&str>) -> String {
     custom_name.unwrap_or(name).to_owned()
 }
 

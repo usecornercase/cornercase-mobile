@@ -22,6 +22,7 @@ mod follow;
 mod messages;
 mod question;
 mod queue;
+mod scheduled;
 mod start;
 mod status;
 mod surface;

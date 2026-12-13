@@ -13,6 +13,7 @@ pub mod messages;
 pub mod models;
 pub mod paste_file;
 pub(crate) mod pending;
+pub mod queue;
 pub mod send;
 pub mod start;
 pub mod status;

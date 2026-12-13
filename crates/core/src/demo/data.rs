@@ -20,6 +20,7 @@ const CHANGES: &str = include_str!("data/changes.json");
 const FILES: &str = include_str!("data/files.json");
 const ACCOUNTS: &str = include_str!("data/accounts.json");
 const USAGE: &str = include_str!("data/usage.json");
+const SCHEDULED: &str = include_str!("data/scheduled.json");
 
 #[derive(Deserialize)]
 struct Age {
@@ -45,6 +46,26 @@ pub(super) struct SampledLimit {
     pub(super) label: String,
     pub(super) percent: u16,
     pub(super) resets_in_minutes: u64,
+}
+
+#[derive(Clone, Default, Deserialize)]
+#[serde(default)]
+pub(super) struct Planned {
+    pub(super) id: u64,
+    pub(super) label: String,
+    pub(super) project: String,
+    pub(super) agent: String,
+    pub(super) flow: Option<String>,
+    pub(super) state: String,
+    pub(super) minutes: i64,
+    pub(super) reason: Option<String>,
+    pub(super) repeat: Option<String>,
+    pub(super) paused: bool,
+    pub(super) routine: Option<u64>,
+    pub(super) wait: Option<String>,
+    pub(super) position: Option<u32>,
+    pub(super) why: Option<String>,
+    pub(super) result: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -87,6 +108,10 @@ pub(super) fn accounts() -> Value {
 
 pub(super) fn usage() -> Vec<Sampled> {
     read(USAGE)
+}
+
+pub(super) fn scheduled() -> Vec<Planned> {
+    read(SCHEDULED)
 }
 
 fn read<T: DeserializeOwned>(json: &str) -> T {

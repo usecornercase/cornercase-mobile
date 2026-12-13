@@ -1,0 +1,194 @@
+use std::time::Duration;
+
+use tokio::time;
+
+use crate::cli::queue::{self, Scheduled, Shown};
+use crate::demo::DemoTransport;
+use crate::demo::tests::entered;
+use crate::error::Error;
+use crate::queue::Outcome;
+use crate::store::{Change, Store};
+use crate::transport;
+
+const NIGHTLY: u64 = 30;
+const NIGHTLY_FAILED: u64 = 31;
+const COUPONS: u64 = 32;
+const TRIAGE: u64 = 35;
+const AUDIT: u64 = 36;
+const TRIAGED: u64 = 37;
+
+async fn asked(store: &Store, argv: Vec<String>) -> Result<String, Error> {
+    let queue = store.queue().expect("the demo has a queue");
+    let Outcome::Done(text) = queue.ask(argv, None).await? else { panic!("the demo skipped the request") };
+    time::sleep(Duration::from_secs(1)).await;
+    Ok(text)
+}
+
+fn entries(store: &Store) -> Vec<Scheduled> {
+    store.scheduled().expect("the demo prints its queue")
+}
+
+fn entry(store: &Store, id: u64) -> Scheduled {
+    entries(store).into_iter().find(|entry| entry.id == id).expect("the entry")
+}
+
+async fn shown(id: u64) -> Shown {
+    let read = transport::json(&DemoTransport::new(), queue::show_args(id)).await.expect("the demo shows the entry");
+    serde_json::from_value(read).expect("a shown entry")
+}
+
+fn refusal(refused: Result<String, Error>) -> String {
+    let Err(Error::Failed { code: 1, stderr }) = refused else { panic!("{refused:?}") };
+    stderr
+}
+
+mod the_feed {
+    use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn carries_the_sample_named_by_its_projects() {
+        let (store, _) = entered().await;
+        let named: Vec<(u64, String, String)> =
+            entries(&store).into_iter().map(|entry| (entry.id, entry.label, entry.project)).collect();
+        let expected = [
+            (30, "Nightly dependency bump", "acme-store"),
+            (31, "Nightly dependency bump", "acme-store"),
+            (32, "#212 Coupon codes ignore case", "acme-store"),
+            (33, "Add offline mode to the forecast", "weather-kit"),
+            (34, "Rewrite the receipts in MJML", "acme-store"),
+            (35, "Triage new issues", "acme-store"),
+            (36, "Weekly dependency audit", "weather-kit"),
+            (37, "Triage new issues", "acme-store"),
+        ];
+        let expected: Vec<(u64, String, String)> =
+            expected.iter().map(|(id, label, project)| (*id, (*label).to_owned(), (*project).to_owned())).collect();
+        assert_eq!(named, expected);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn carries_a_failed_run_a_waiting_flow_and_a_paused_routine() {
+        let (store, _) = entered().await;
+        let failed = entry(&store, NIGHTLY_FAILED);
+        assert_eq!((failed.state.as_str(), failed.reason.as_deref()), ("failed", Some("npm ci failed")));
+        assert_eq!(failed.routine, Some(NIGHTLY));
+        let waiting = entry(&store, 34);
+        assert_eq!((waiting.waits, waiting.position, waiting.flow.as_deref()), (true, Some(1), Some("classic")));
+        let audit = entry(&store, AUDIT);
+        assert_eq!((audit.paused, audit.next), (true, None));
+        assert_eq!(entry(&store, TRIAGE).next, Some(entry(&store, TRIAGE).at));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn places_the_times_around_the_moment_the_demo_opened() {
+        let (store, _) = entered().await;
+        let triaged = entry(&store, TRIAGED);
+        let failed = entry(&store, NIGHTLY_FAILED);
+        assert_eq!(triaged.started, Some(triaged.at));
+        assert_eq!(entry(&store, COUPONS).at - triaged.at, 360 * 60);
+        assert_eq!(entry(&store, NIGHTLY).at - failed.at, 24 * 60 * 60);
+        assert!(triaged.result);
+        assert_eq!(entry(&store, COUPONS).started, None);
+    }
+}
+
+mod running {
+    use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn a_routine_adds_a_started_run_after_its_failed_one() {
+        let (store, _) = entered().await;
+        let printed = asked(&store, queue::run_args(NIGHTLY)).await.expect("the demo runs the routine");
+        let run = entry(&store, printed.parse().expect("the run's id"));
+        assert_eq!((run.state.as_str(), run.routine, run.repeat), ("started", Some(NIGHTLY), None));
+        assert!(run.started > entry(&store, NIGHTLY_FAILED).started);
+        assert_eq!(run.pane, None);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_pending_entry_starts_it() {
+        let (store, _) = entered().await;
+        assert_eq!(asked(&store, queue::run_args(COUPONS)).await.as_deref(), Ok("32"));
+        let started = entry(&store, COUPONS);
+        assert_eq!(started.state, "started");
+        assert!(started.started.is_some());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_entry_only_once() {
+        let (store, _) = entered().await;
+        asked(&store, queue::run_args(COUPONS)).await.expect("the first run");
+        let refused = asked(&store, queue::run_args(COUPONS)).await;
+        assert_eq!(refusal(refused), "error: this queue entry has already started");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn prints_a_new_feed_line() {
+        let (store, _) = entered().await;
+        let mut changes = store.changes();
+        asked(&store, queue::run_args(COUPONS)).await.expect("the run");
+        let mut seen = Vec::new();
+        while let Some(Some(change)) = futures_util::FutureExt::now_or_never(changes.next()) {
+            seen.push(change);
+        }
+        assert!(seen.contains(&Change::App), "{seen:?}");
+    }
+}
+
+mod pausing {
+    use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn pauses_then_resumes_a_routine() {
+        let (store, _) = entered().await;
+        assert_eq!(asked(&store, queue::pause_args(TRIAGE)).await.as_deref(), Ok("35"));
+        let paused = entry(&store, TRIAGE);
+        assert_eq!((paused.paused, paused.next), (true, None));
+        asked(&store, queue::resume_args(TRIAGE)).await.expect("the demo resumes the routine");
+        let resumed = entry(&store, TRIAGE);
+        assert_eq!((resumed.paused, resumed.next), (false, Some(resumed.at)));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn refuses_an_entry_that_is_not_a_routine() {
+        let (store, _) = entered().await;
+        let refused = asked(&store, queue::pause_args(COUPONS)).await;
+        assert_eq!(refusal(refused), "error: entry 32 is not a routine");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn refuses_an_unknown_entry() {
+        let (store, _) = entered().await;
+        let refused = asked(&store, queue::resume_args(99)).await;
+        assert_eq!(refusal(refused), "error: there is no queue entry 99");
+    }
+}
+
+mod showing {
+    use super::*;
+
+    #[tokio::test]
+    async fn shows_the_result_of_a_run() {
+        let result = shown(TRIAGED).await.result.expect("the run's result");
+        assert!(result.text.starts_with("Labelled **4 issues**"), "{}", result.text);
+        assert_eq!((result.cut, result.agent.as_deref(), result.pull_request), (false, Some("claude"), None));
+    }
+
+    #[tokio::test]
+    async fn says_why_an_entry_has_no_result() {
+        let shown = shown(NIGHTLY_FAILED).await;
+        assert_eq!((shown.result, shown.note.as_deref()), (None, Some("this entry kept no result")));
+    }
+
+    #[tokio::test]
+    async fn refuses_an_unknown_entry() {
+        let refused = transport::json::<Shown>(&DemoTransport::new(), queue::show_args(99)).await;
+        assert!(matches!(refused, Err(Error::Failed { code: 1, .. })), "{refused:?}");
+    }
+
+    #[tokio::test]
+    async fn has_no_answer_for_another_word() {
+        let argv = ["queue", "list", "--json"].map(str::to_owned).to_vec();
+        let refused = transport::json::<Shown>(&DemoTransport::new(), argv).await;
+        assert!(matches!(refused, Err(Error::Failed { code: 2, .. })), "{refused:?}");
+    }
+}

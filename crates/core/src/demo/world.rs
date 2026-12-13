@@ -10,6 +10,7 @@ use super::data;
 use super::files::Tree;
 use super::messages::{ASSISTANT, Said};
 use super::question::Question;
+use super::scheduled::{self, Queued};
 use super::surface::Row;
 use super::terminal::Viewed;
 use crate::board::places;
@@ -32,6 +33,7 @@ pub(crate) struct World {
     pub(super) diffs: Vec<Diffs>,
     pub(super) seen: HashSet<(u64, String)>,
     pub(super) kept: HashMap<u64, Vec<Tab>>,
+    pub(super) queued: Vec<Queued>,
     pub(super) told: watch::Sender<u64>,
     issued: u64,
     pastes: u64,
@@ -74,6 +76,7 @@ impl Default for World {
             diffs,
             seen: HashSet::new(),
             kept: HashMap::new(),
+            queued: scheduled::entries(data::scheduled(), entered),
             issued,
             pastes: 0,
             entered,
