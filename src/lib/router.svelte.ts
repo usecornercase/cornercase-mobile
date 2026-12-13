@@ -18,6 +18,7 @@ export type Route =
   | { name: 'file'; machine: number; workspace: number; boot: string; path: string }
   | { name: 'issues'; machine: number }
   | { name: 'usage' }
+  | { name: 'recap' }
   | { name: 'issue'; machine: number; project: number; repository: boolean; key: string; source: string; boot: string }
 
 export type WorkspaceTab = 'changes' | 'files' | 'pr'
@@ -78,6 +79,10 @@ export class Router {
 
   get below(): Route | null {
     return this.#stack.at(-2) ?? null
+  }
+
+  get over(): Route | null {
+    return this.#stack[1] ?? null
   }
 
   get opened(): ChatOf | null {

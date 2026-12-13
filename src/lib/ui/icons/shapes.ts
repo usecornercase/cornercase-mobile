@@ -99,6 +99,16 @@ export const icons = {
     { kind: 'path', d: 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8' },
     { kind: 'path', d: 'M3 3v5h5' },
   ],
+  'rotate-cw': [
+    { kind: 'path', d: 'M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8' },
+    { kind: 'path', d: 'M21 3v5h-5' },
+  ],
+  recap: [
+    { kind: 'line', x1: 4, y1: 6, x2: 20, y2: 6 },
+    { kind: 'line', x1: 4, y1: 10, x2: 20, y2: 10 },
+    { kind: 'line', x1: 4, y1: 14, x2: 14, y2: 14 },
+    { kind: 'line', x1: 4, y1: 18, x2: 12, y2: 18 },
+  ],
   'git-pull-request': [
     { kind: 'circle', cx: 18, cy: 18, r: 3 },
     { kind: 'circle', cx: 6, cy: 6, r: 3 },

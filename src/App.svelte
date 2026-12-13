@@ -26,7 +26,7 @@
   import { latestWins } from './lib/join'
   import { dismiss, exit, ready } from './lib/launch'
   import { layout, splits } from './lib/layout.svelte'
-  import { menuable } from './lib/menu'
+  import { type EntryId, entryOf, menuable, pickable } from './lib/menu'
   import { titleOf, type Lookups } from './lib/navigation'
   import { platform } from './lib/platform'
   import { watchPointer } from './lib/pointer'
@@ -44,6 +44,7 @@
   import { openScanner } from './lib/scanner.svelte'
   import { Keyboard } from './lib/terminal/keyboard.svelte'
   import { Toasts } from './lib/toasts.svelte'
+  import { RecapState } from './lib/recap.svelte'
   import { UsageState } from './lib/usage.svelte'
   import ConnectionBar from './lib/ui/ConnectionBar.svelte'
   import Drawer from './lib/ui/Drawer.svelte'
@@ -63,6 +64,7 @@
   import NoMachines from './routes/NoMachines.svelte'
   import Start from './routes/start/Start.svelte'
   import Terminal from './routes/terminal/Terminal.svelte'
+  import Recap from './routes/recap/Recap.svelte'
   import Usage from './routes/usage/Usage.svelte'
   import Workspace from './routes/workspace/Workspace.svelte'
 
@@ -126,10 +128,12 @@
   const inView = $derived(chatOf(route) === null ? null : chat)
   const viewed = $derived(openedTerminal(route, current))
   const split = $derived(splits(layout.wide, router.base.name, layout.full && viewed !== undefined))
-  const barred = $derived(!split && (route.name === 'home' || chatty))
   const selected = $derived(split && pane !== null && owner === current.machine ? pane : null)
   const rooted = $derived(split && router.below?.name === 'home')
   const steered = $derived(menuable(split, route.name))
+  const picking = $derived(pickable(split, route.name))
+  const barred = $derived(!split && (steered || chatty))
+  const entry = $derived(entryOf(router.over?.name ?? null))
   const keyboard = new Keyboard(globalThis)
   const toastsBelow = $derived(viewed !== undefined ? terminalHead : barred ? barHeight : 0)
   const editing = $derived(route.name === 'machine' ? machines.find((machine) => machine.id === route.id) : undefined)
@@ -202,6 +206,7 @@
   const shown = $derived(router.latest('issue'))
   const issue = $derived(shown === null ? null : new IssueState(shown.machine, shown, commands))
   const usage = $derived(shownMachine === null ? null : new UsageState(shownMachine, commands))
+  const recap = $derived(shownMachine === null ? null : new RecapState(shownMachine, commands))
   const metered = $derived(covers.shown === 'menu' || route.name === 'start')
 
   $effect(() => {
@@ -360,6 +365,18 @@
   const enter = (workspace: number, title: string, boot: string, tab: WorkspaceTab = 'changes') => {
     if (current.machine !== null) {
       router.go({ name: 'workspace', machine: current.machine, workspace, boot, title, tab })
+    }
+  }
+
+  const pickEntry = (id: EntryId) => {
+    covers.shut()
+    if (id === entry) {
+      return
+    }
+    if (id === 'agents') {
+      router.root()
+    } else {
+      router.settle({ name: id })
     }
   }
 
@@ -576,7 +593,7 @@
     bind:height={barHeight}
     menuOpen={covers.shown === 'menu'}
     onmenu={steered ? () => covers.menu() : undefined}
-    onpick={steered ? (from) => covers.picker(from) : undefined}
+    onpick={picking ? (from) => covers.picker(from) : undefined}
     onleave={() => void demoExit.leave().catch(toasts.failed)}
   />
 {/snippet}
@@ -701,6 +718,18 @@
               onback={goBack}
             />
           {/if}
+        {:else if route.name === 'recap'}
+          {#if recap !== null}
+            <Recap
+              {recap}
+              agents={current.agents}
+              machineName={barMachine.name}
+              connected={current.connection.state === 'connected'}
+              below={split ? 0 : barHeight}
+              onagent={open}
+              onpull={(workspace, title, boot) => enter(workspace, title, boot, 'pr')}
+            />
+          {/if}
         {:else if route.name === 'add-machine'}
           <AddMachine
             taken={machines.map((machine) => machine.name)}
@@ -738,9 +767,9 @@
           demo={barMachine.demo}
           connection={current.connection}
           agents={current.agents}
-          current="agents"
+          current={entry}
           onmachines={() => covers.picker()}
-          onentry={() => covers.shut()}
+          onentry={pickEntry}
         />
         {#if usage !== null}
           <UsageFooter {usage} onall={() => goFromCover({ name: 'usage' })} />

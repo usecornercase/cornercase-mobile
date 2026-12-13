@@ -3,7 +3,7 @@ use rstest::rstest;
 use serde_json::json;
 
 use super::*;
-use crate::test_util::{BOOT, Ipc, Studio, connected_to, serving, settle, snapshot};
+use crate::test_util::{Ipc, Studio, answering};
 
 const ACCOUNTS: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -20,10 +20,7 @@ fn shown(fixture: &str) -> Usage {
 }
 
 async fn answered(argv: &[&str], answer: (&str, &str, i32), every: bool, cached: bool) -> Result<Usage, CommandError> {
-    let (stdout, stderr, code) = answer;
-    let (stdout, stderr): (Vec<&str>, Vec<&str>) = (stdout.lines().collect(), stderr.lines().collect());
-    let studio = connected_to(serving(&[snapshot(BOOT, 7, "first")]).answer(argv, &stdout, &stderr, code));
-    settle().await;
+    let studio = answering(argv, answer).await;
     read(&studio.state, every, cached).await
 }
 

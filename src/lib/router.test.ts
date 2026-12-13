@@ -196,6 +196,30 @@ describe('Router.below', () => {
   })
 })
 
+describe('Router.over', () => {
+  const RECAP = { name: 'recap' } as const
+
+  it.each<[string, Route[], Route | null]>([
+    ['nothing on the base alone', [], null],
+    ['the route right over the base', [RECAP], RECAP],
+    ['still that route with more stacked over it', [RECAP, AGENT, WORKSPACE], RECAP],
+  ])('is %s', (_, routes, over) => {
+    const router = new Router(HOME)
+    routes.forEach((route) => router.go(route))
+    expect(router.over).toEqual(over)
+  })
+
+  it('settles the recap over the base, dropping what was open', () => {
+    const router = new Router(HOME)
+    router.go(AGENT)
+    router.go(WORKSPACE)
+    router.settle(RECAP)
+    expect(router.current).toEqual(RECAP)
+    expect(router.below).toEqual(HOME)
+    expect(router.over).toEqual(RECAP)
+  })
+})
+
 describe('Router.base', () => {
   it('is the first route, under every other', () => {
     const router = new Router(HOME)
