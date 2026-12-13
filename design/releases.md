@@ -7,7 +7,7 @@ How a version becomes an Android APK on a GitHub Release and an iPhone build in 
 Topics, in `design/releases/`:
 
 - [The App Store listing](releases/app-store.md) (`store/app-store/`, `scripts/store.test.ts`): one JSON file per group of App Store Connect API resources and the texts in `.txt`, why not fastlane `deliver`, the OpenAPI version, what is left `null`, 4+ and why, the copyright, free everywhere, a machine and not a Mac, guideline 2.3.10, `whatsNew`, the screenshots from the demo on a simulator of their own (English, the Dynamic Island, no alpha, no frames), the recording as a review attachment, the test, and what was applied in App Store Connect, from 0.1.1 on through the API.
-- [The Google Play listing](releases/google-play.md) (`store/google-play/`, `scripts/store.test.ts`): the app on Play and its closed test, Play App Signing with the APK's key, the listing by hand in Play Console, the AAB beside the APK and signed with `jarsigner`, an artifact and not a Release asset, no `leanback`, the texts from the App Store's with the same cornercase version, the screenshots from the demo on the emulator, and the test that holds them to Play's limits.
+- [The Google Play listing](releases/google-play.md) (`store/google-play/`, `scripts/store.test.ts`): the app on Play and its closed test, Play App Signing with the APK's key, the listing by hand in Play Console, the AAB beside the APK and signed with `jarsigner`, an artifact and not a Release asset, no `leanback`, the texts from the App Store's with the same cornercase version, the phone and tablet screenshots from the demo on the emulator and how to take the tablet ones again, and the test that holds them to Play's limits.
 
 ## The version
 
