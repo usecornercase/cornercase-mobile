@@ -11,7 +11,7 @@
         "name": "main",
         "custom_name": null,
         "path": "/Users/demo/src/acme-store",
-        "branch": "main",
+        "branch": "feat/apple-pay",
         "worktree": false,
         "tabs": [
           {
@@ -150,7 +150,7 @@
         "name": "main",
         "custom_name": null,
         "path": "/Users/demo/src/weather-kit",
-        "branch": "main",
+        "branch": "swift-6-cache",
         "worktree": false,
         "tabs": [
           {

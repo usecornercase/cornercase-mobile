@@ -1,0 +1,49 @@
+{
+  "branch": "feat/x",
+  "pull_request": {
+    "all_checks": [
+      {
+        "name": "tests (ubuntu-24.04)",
+        "outcome": "failed",
+        "url": "https://github.com/acme/web-shop/actions/runs/1001/job/2001",
+        "workflow": "CI"
+      },
+      {
+        "name": "tests (macos-15)",
+        "outcome": "pending",
+        "url": "https://github.com/acme/web-shop/actions/runs/1001/job/2002",
+        "workflow": "CI"
+      },
+      {
+        "name": "lint",
+        "outcome": "passed",
+        "url": "https://github.com/acme/web-shop/actions/runs/1001/job/2003",
+        "workflow": "CI"
+      },
+      {
+        "name": "review-bot",
+        "outcome": "passed",
+        "url": "",
+        "workflow": ""
+      },
+      {
+        "name": "deploy",
+        "outcome": "skipped",
+        "url": "https://github.com/acme/web-shop/actions/runs/1001/job/2005",
+        "workflow": "Pages"
+      }
+    ],
+    "base": "main",
+    "checks": "failing",
+    "conflicts": false,
+    "failed": ["tests (ubuntu-24.04)"],
+    "number": 482,
+    "provider": "github",
+    "stack": null,
+    "state": "open",
+    "title": "Returns page crashes on an empty address",
+    "url": "https://github.com/acme/web-shop/pull/482"
+  },
+  "reason": null,
+  "workspace": 4
+}

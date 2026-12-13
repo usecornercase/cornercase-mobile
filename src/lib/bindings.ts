@@ -54,6 +54,7 @@ export const commands = {
 	filesRead: (workspace: number, boot: string, path: string) => typedError<FileShown_Serialize, CommandError>(__TAURI_INVOKE("files_read", { workspace, boot, path })),
 	filesSearch: (workspace: number, boot: string, query: string) => typedError<Searched_Serialize, CommandError>(__TAURI_INVOKE("files_search", { workspace, boot, query })),
 	filesSearchStop: (workspace: number) => __TAURI_INVOKE<void>("files_search_stop", { workspace }),
+	pullRequest: (workspace: number, boot: string) => typedError<PullRead_Serialize, CommandError>(__TAURI_INVOKE("pull_request", { workspace, boot })),
 	issueSources: (project: number, boot: string) => typedError<Sources_Serialize, CommandError>(__TAURI_INVOKE("issue_sources", { project, boot })),
 	issueList: (boot: string, filter: ListFilter_Deserialize) => typedError<Lists_Serialize, CommandError>(__TAURI_INVOKE("issue_list", { boot, filter })),
 	issuePage: (project: number, boot: string, filter: ListFilter_Deserialize, after: string) => typedError<Lists_Serialize, CommandError>(__TAURI_INVOKE("issue_page", { project, boot, filter, after })),
@@ -180,6 +181,7 @@ export type AgentRow_Deserialize = {
 	depth: number,
 	role?: string | null,
 	rank_status?: string | null,
+	pull_request?: PullRequest_Deserialize | null,
 };
 
 export type AgentRow_Serialize = {
@@ -200,6 +202,7 @@ export type AgentRow_Serialize = {
 	depth: number,
 	role: string | null,
 	rank_status: string | null,
+	pull_request: PullRequest_Serialize | null,
 };
 
 export type AgentsChanged = AgentsChanged_Serialize | AgentsChanged_Deserialize;
@@ -1029,6 +1032,90 @@ export type ProjectChoice = {
 	name: string,
 	workspaces: WorkspaceChoice[],
 };
+
+export type PullCheck = PullCheck_Serialize | PullCheck_Deserialize;
+
+export type PullCheck_Deserialize = {
+	name?: string,
+	workflow?: string,
+	outcome?: PullOutcome_Deserialize,
+	url?: string,
+};
+
+export type PullCheck_Serialize = {
+	name: string,
+	workflow: string,
+	outcome: PullOutcome_Serialize,
+	url: string,
+};
+
+export type PullChecks = PullChecks_Serialize | PullChecks_Deserialize;
+
+export type PullChecks_Deserialize = "failing" | "pending" | "passing" | string;
+
+export type PullChecks_Serialize = "failing" | "pending" | "passing" | "other";
+
+export type PullOutcome = PullOutcome_Serialize | PullOutcome_Deserialize;
+
+export type PullOutcome_Deserialize = "failed" | "pending" | "passed" | "skipped" | string;
+
+export type PullOutcome_Serialize = "failed" | "pending" | "passed" | "skipped" | "other";
+
+export type PullProvider = PullProvider_Serialize | PullProvider_Deserialize;
+
+export type PullProvider_Deserialize = "gitlab" | string;
+
+export type PullProvider_Serialize = "gitlab" | "github";
+
+export type PullRead = PullRead_Serialize | PullRead_Deserialize;
+
+export type PullRead_Deserialize = {
+	workspace?: number,
+	branch?: string | null,
+	pull_request?: PullRequest_Deserialize | null,
+	reason?: string | null,
+};
+
+export type PullRead_Serialize = {
+	workspace: number,
+	branch: string | null,
+	pull_request: PullRequest_Serialize | null,
+	reason: string | null,
+};
+
+export type PullRequest = PullRequest_Serialize | PullRequest_Deserialize;
+
+export type PullRequest_Deserialize = {
+	number?: number,
+	title?: string,
+	url?: string,
+	state?: PullState_Deserialize,
+	checks?: PullChecks_Deserialize | null,
+	failed?: string[],
+	conflicts?: boolean,
+	base?: string | null,
+	provider?: PullProvider_Deserialize,
+	all_checks?: PullCheck_Deserialize[] | null,
+};
+
+export type PullRequest_Serialize = {
+	number: number,
+	title: string,
+	url: string,
+	state: PullState_Serialize,
+	checks: PullChecks_Serialize | null,
+	failed: string[],
+	conflicts: boolean,
+	base: string | null,
+	provider: PullProvider_Serialize,
+	all_checks: PullCheck_Serialize[] | null,
+};
+
+export type PullState = PullState_Serialize | PullState_Deserialize;
+
+export type PullState_Deserialize = "open" | "draft" | "merged" | "closed" | string;
+
+export type PullState_Serialize = "open" | "draft" | "merged" | "closed" | "other";
 
 export type QuestionChanged = QuestionChanged_Serialize | QuestionChanged_Deserialize;
 

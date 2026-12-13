@@ -40,6 +40,7 @@ const RUNNING: AgentRow_Serialize[] = [
     depth: 0,
     role: null,
     rank_status: 'working',
+    pull_request: null,
     title: null,
     project_name: 'api',
     workspace_name: 'main',

@@ -34,6 +34,7 @@ const BASE: Agent = {
   depth: 0,
   role: null,
   rank_status: null,
+  pull_request: null,
   project_name: 'shop',
   workspace_name: 'main',
   workspace_count: 1,

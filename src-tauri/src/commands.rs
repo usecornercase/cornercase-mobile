@@ -10,6 +10,7 @@ pub(crate) mod identity;
 pub(crate) mod issues;
 pub(crate) mod machines;
 pub(crate) mod probe;
+pub(crate) mod pull_request;
 pub(crate) mod reach;
 pub(crate) mod routes;
 pub(crate) mod start;

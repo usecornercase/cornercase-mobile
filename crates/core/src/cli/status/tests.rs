@@ -1,6 +1,7 @@
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::*;
+use crate::cli::pull_request::{PullChecks, PullRequest};
 use crate::cli::status::fixtures::{STATUS, STATUS_TREE, VIEW, WATCH};
 
 const SINCE: &str = "2026-11-28T10:46:03.123Z";
@@ -58,6 +59,7 @@ fn expected() -> Snapshot {
         branch: Some("feat/dark-mode".into()),
         worktree: true,
         tabs: vec![tab()],
+        pull_request: None,
     };
     let project = Project {
         id: 1,
@@ -139,6 +141,37 @@ mod reading {
         let snapshot = parsed(line);
         let read: Vec<Option<&str>> = panes(&snapshot).map(|pane| pane.since.as_deref()).collect();
         assert!(!read.is_empty() && read.iter().all(|read| *read == since), "{read:?}");
+    }
+
+    fn with_pull_request(pull_request: Value) -> String {
+        let mut line: Value = serde_json::from_str(WATCH).expect("a status line");
+        line["projects"][0]["workspaces"][0]["pull_request"] = pull_request;
+        line.to_string()
+    }
+
+    #[test]
+    fn reads_the_pull_request_of_a_workspace() {
+        let pull_request = json!({
+            "base": "main", "checks": "pending", "conflicts": false, "failed": [], "number": 41,
+            "provider": "github", "stack": null, "state": "open", "title": "Add Apple Pay", "url": "https://example.com/41",
+        });
+        let snapshot = parsed(&with_pull_request(pull_request));
+        let expected = PullRequest {
+            number: 41,
+            title: "Add Apple Pay".to_owned(),
+            url: "https://example.com/41".to_owned(),
+            checks: Some(PullChecks::Pending),
+            base: Some("main".to_owned()),
+            ..PullRequest::default()
+        };
+        assert_eq!(snapshot.projects[0].workspaces[0].pull_request, Some(expected));
+    }
+
+    #[rstest]
+    #[case::null(&with_pull_request(Value::Null))]
+    #[case::left_out(WATCH)]
+    fn reads_no_pull_request_when_there_is_none(#[case] line: &str) {
+        assert_eq!(parsed(line).projects[0].workspaces[0].pull_request, None);
     }
 
     #[test]
