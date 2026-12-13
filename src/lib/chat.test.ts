@@ -814,6 +814,14 @@ describe('whileShown', () => {
     expect([start.mock.calls.length, stop.mock.calls.length, page.listening]).toEqual([1, 1, 0])
   })
 
+  it('tells the page hid when it stops for that, and nothing when it is left', () => {
+    const { page, stop, leave } = watched('visible')
+    page.turn('hidden')
+    page.turn('visible')
+    leave()
+    expect(stop.mock.calls).toEqual([[true], []])
+  })
+
   it('stops nothing when it is left while the page is hidden', () => {
     const { stop, leave } = watched('hidden')
     leave()

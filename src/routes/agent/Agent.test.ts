@@ -162,7 +162,7 @@ describe('Agent, its subagents', () => {
   })
 
   it('starts folded again for each agent opened, and opens its children like the board', () => {
-    expect(flat(agentSource)).toContain('{#key row.pane} <Subagents {row} agents={agents ?? []} {onopen} /> {/key} <Thread {chat} {now} boxed={seen !== null} {drop} {bar} />')
+    expect(flat(agentSource)).toContain('{#key row.pane} <Subagents {row} agents={agents ?? []} {onopen} /> {/key} <Thread bind:this={thread} {chat} {now} boxed={seen !== null} {drop} {bar} {foot} />')
   })
 
   it("hands the header's bar to the thread, to measure where a message starts", () => {
@@ -341,7 +341,7 @@ describe('Agent, its composer', () => {
     expect(body).toMatch(/<div class="composer svelte-[\w-]+" style="--below: 0px;">/)
     expect(body).toMatch(/<textarea class="area svelte-[\w-]+" rows="1" aria-label="Answer" placeholder="Answer claude"/)
     expect(body).toContain('go on</textarea>')
-    expect(flat(agentSource)).toContain('<Thread {chat} {now} boxed={seen !== null} {drop} {bar} /> <Composer {chat} agent={row.agent} {below} {seen} {drop} {onfailed} {ontoast} />')
+    expect(flat(agentSource)).toContain('<Thread bind:this={thread} {chat} {now} boxed={seen !== null} {drop} {bar} {foot} /> <Composer bind:foot {chat} agent={row.agent} {below} {seen} {drop} {onfailed} {ontoast} onnews={() => thread?.toNew()} />')
   })
 
   it('offers no attaching without its agent, nor once it is gone', () => {
@@ -389,7 +389,7 @@ describe('Agent, with the phone keyboard open', () => {
     expect(source).toContain(
       'const keys = new KeyboardTop() const seen = $derived(keyboard.covered ? keyboard.height : null) const drop = $derived(seen === null ? 0 : dropped(seen, keys.top))',
     )
-    expect(source).toContain('<Composer {chat} agent={row.agent} {below} {seen} {drop} {onfailed} {ontoast} />')
+    expect(source).toContain('<Composer bind:foot {chat} agent={row.agent} {below} {seen} {drop} {onfailed} {ontoast} onnews={() => thread?.toNew()} />')
     expect(source).toContain('$effect(() => keys.watch(globalThis))')
   })
 
@@ -645,9 +645,19 @@ describe('Agent, its keys', () => {
   })
 })
 
+describe('Agent, the new messages after the background', () => {
+  it("hands the composer's element to the thread and the mark's tap to the thread's jump", () => {
+    const source = flat(agentSource)
+    expect(source).toContain('let foot = $state<HTMLElement | null>(null) let thread = $state<Thread>()')
+    expect(source).toContain('{bar} {foot} />')
+    expect(source).toContain('bind:foot')
+    expect(source).toContain('onnews={() => thread?.toNew()}')
+  })
+})
+
 describe('Agent, its live line', () => {
   it('draws the line at the end of the thread, above the composer', () => {
-    expect(flat(agentSource)).toContain('<Thread {chat} {now} boxed={seen !== null} {drop} {bar} /> <Composer {chat} agent={row.agent} {below} {seen} {drop} {onfailed} {ontoast} />')
+    expect(flat(agentSource)).toContain('<Thread bind:this={thread} {chat} {now} boxed={seen !== null} {drop} {bar} {foot} /> <Composer bind:foot {chat} agent={row.agent} {below} {seen} {drop} {onfailed} {ontoast} onnews={() => thread?.toNew()} />')
     expect(flat(threadSource)).toContain('{#if note !== null} <p class="reason">{note}</p> {/if} <AgentLine {chat} {now} /> {#if boxed} <div class="room"></div> {/if} </div> </div>')
   })
 
