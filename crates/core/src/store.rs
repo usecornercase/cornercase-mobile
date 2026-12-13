@@ -19,6 +19,7 @@ use crate::board::{self, AgentRow};
 use crate::cli::contract::Missing;
 use crate::cli::contract::boot::{Boot, BootWatch, Observed};
 use crate::cli::events::Event;
+use crate::cli::queue::{self, Scheduled};
 use crate::cli::status::Snapshot;
 use crate::error::Error;
 use crate::machines::Machine;
@@ -96,6 +97,11 @@ impl Store {
 
     pub fn app(&self) -> Option<Value> {
         self.shared.state().app.clone()
+    }
+
+    pub fn scheduled(&self) -> Option<Vec<Scheduled>> {
+        let state = self.shared.state();
+        state.app.as_ref().map(|app| queue::scheduled(app, state.session.as_ref()))
     }
 
     pub fn queue(&self) -> Option<Queue> {

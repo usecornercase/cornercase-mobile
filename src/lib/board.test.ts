@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentRow_Serialize as AgentRow } from './bindings'
 import * as board from './board'
+import { entry } from './scheduledFakes'
 
 const NOW = Date.parse('2026-11-09T12:00:00.000Z')
 
@@ -299,6 +300,63 @@ describe('items while searching', () => {
   it.each(['', '  '])('lists the board as before the search for %o', (query) => {
     const expanded = new Set([5])
     expect(board.items(TEAM, expanded, query)).toEqual(board.items(TEAM, expanded))
+  })
+})
+
+describe('items with failed scheduled entries', () => {
+  const FAILED = [
+    entry(31, { label: 'Nightly dependency bump', state: 'failed' }),
+    entry(54, { label: 'Bump the lockfile', project: 'weather-kit', state: 'failed' }),
+  ]
+
+  const listed = (rows: AgentRow[], query = '') => board.items(rows, undefined, query, FAILED).map((item) => item.key)
+
+  it('ends Waiting with the failed entries', () => {
+    expect(listed([agent(1, 'done'), agent(2, 'waiting')])).toEqual([
+      'section:Waiting',
+      'pane:2',
+      'scheduled:31',
+      'scheduled:54',
+      'section:Done',
+      'pane:1',
+    ])
+  })
+
+  it('opens Waiting for them when no agent waits', () => {
+    expect(listed([agent(1, 'done')])).toEqual(['section:Waiting', 'scheduled:31', 'scheduled:54', 'section:Done', 'pane:1'])
+    expect(listed([])).toEqual(['section:Waiting', 'scheduled:31', 'scheduled:54'])
+  })
+
+  it('keeps while searching only those whose label or project has every word', () => {
+    expect(listed([agent(1, 'waiting', { title: 'Nightly' })], 'nightly')).toEqual(['section:Waiting', 'pane:1', 'scheduled:31'])
+    expect(listed([], 'WEATHER bump')).toEqual(['section:Waiting', 'scheduled:54'])
+    expect(listed([agent(1, 'done')], 'nothing')).toEqual([])
+  })
+
+  it('carries the entry in its item', () => {
+    expect(board.items([], undefined, '', FAILED)[1]).toEqual({ kind: 'scheduled', key: 'scheduled:31', entry: FAILED[0] })
+  })
+
+  it('leaves the items as they were without failed entries', () => {
+    const rows = [agent(1, 'done'), agent(2, 'waiting')]
+    expect(board.items(rows, undefined, '', [])).toEqual(board.items(rows))
+  })
+})
+
+describe('found', () => {
+  const failed = entry(1, { label: 'Café nightly', project: 'acme-store' })
+
+  it.each([
+    ['the label', 'cafe'],
+    ['the project', 'ACME'],
+    ['both', 'nightly store'],
+    ['nothing asked', ''],
+  ])('finds an entry by %s', (_, query) => {
+    expect(board.found(failed, board.terms(query))).toBe(true)
+  })
+
+  it('needs every word to be somewhere', () => {
+    expect(board.found(failed, board.terms('nightly claude'))).toBe(false)
   })
 })
 

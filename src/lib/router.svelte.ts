@@ -19,6 +19,8 @@ export type Route =
   | { name: 'issues'; machine: number }
   | { name: 'usage' }
   | { name: 'recap' }
+  | { name: 'scheduled' }
+  | { name: 'scheduled-run'; machine: number; id: number; label: string }
   | { name: 'issue'; machine: number; project: number; repository: boolean; key: string; source: string; boot: string }
 
 export type WorkspaceTab = 'changes' | 'files' | 'pr'

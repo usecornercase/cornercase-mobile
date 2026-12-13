@@ -177,16 +177,18 @@ mod missing {
     }
 
     #[test]
-    fn cornercase_0_13_19_lacks_the_cli_its_routes_tls_the_pending_question_the_messages_the_models_the_view_the_pastes_the_issues_and_the_kept_close()
+    fn cornercase_0_13_19_lacks_the_cli_its_routes_tls_the_pending_question_the_messages_the_models_the_view_the_pastes_the_issues_the_kept_close_and_the_queues_results()
      {
         let older = [
             ("read-messages", Kind::Operation, "0.14.5"),
             ("agent-models", Kind::Operation, "0.13.52"),
             ("app-routes", Kind::Operation, "0.13.78"),
             ("pending-question", Kind::Operation, "0.14.2"),
+            ("queue-show", Kind::Operation, "0.13.51"),
             ("cli-endpoint", Kind::Feature, "0.13.78"),
         ];
-        let expected = [&older[..], &SINCE_TLS].concat();
+        let results = [("queue-results", Kind::Feature, "0.13.51")];
+        let expected = [&older[..], &SINCE_TLS, &results].concat();
         assert_eq!(lacking_since(BEFORE_THE_CLI), named(&expected));
     }
 
@@ -268,6 +270,14 @@ mod missing {
         assert_eq!(missing(&descriptor), [one("app-routes", Kind::Operation, Some("the phone app is off"))]);
     }
 
+    #[rstest]
+    #[case::the_queue("queue")]
+    #[case::a_runs_result("queue-show")]
+    fn reports_a_server_that_cannot_read_the_queue(#[case] name: &str) {
+        let descriptor = real_but(|value| without(value, "operations", name));
+        assert_eq!(missing(&descriptor), [one(name, Kind::Operation, None)]);
+    }
+
     #[test]
     fn reports_a_server_that_cannot_read_the_usage() {
         let descriptor = real_but(|value| without(value, "operations", "usage"));
@@ -301,6 +311,8 @@ mod missing {
     #[case::close_agent_bound("close-agent-bound")]
     #[case::status_since("status-since")]
     #[case::machine_usage("machine-usage")]
+    #[case::queue_routines("queue-routines")]
+    #[case::queue_results("queue-results")]
     #[case::recap("recap")]
     fn reports_a_feature_the_server_lacks(#[case] name: &str) {
         let descriptor = real_but(|value| without(value, "features", name));

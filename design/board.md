@@ -27,6 +27,12 @@ Topics, in `design/board/`:
 - **Waiting** (`waiting`, `failed`), **Done** (`done`, `pending`), **Working** (`working`, `shell`) and **Idle** (`idle`, no status, an unknown one), in that order; an empty one is not drawn. They cut the rank in four, so the rows' order inside each is the core's (`src/lib/board.ts`). The names are in English, like the rest of the UI; the task's were Spanish.
 - **Idle has its own section, last.** Rejected: idle inside Done, which dilutes "what finished and you have not seen", and hiding it, since an idle agent is still someone to write to from the phone.
 
+## Failed scheduled entries
+
+- **At the end of `Waiting`** (#106, `Main.png`; `src/routes/board/ScheduledRow.svelte`, which draws the Scheduled screen's `EntryRow` in its `dense` form: the agent row's 14 px dot column, title size and one-line 13 px time, so the board keeps one look and the two screens share one row): each failed or missed entry of cornercase's queue that still stands ([Scheduled work](scheduled.md) › Where an entry shows) is a row after the agents of `Waiting`, under a `Waiting` header of its own when no agent waits: the red ✕, its label, `Scheduled · failed at 03:00` (`missed at`, or the day when not today), and how long ago. A tap opens the Scheduled screen; it has no swipe, long press or fold, since it is no agent.
+- **Not counted in the Agents badge**: the menu says `N failed` beside `Scheduled` instead (`Drawer.png`).
+- **Searched by its label and its project**, as an agent's row by its names; `No agents running.` shows only when there are no agents and no failed entries.
+
 ## Tree and folding
 
 - **The parent is the pane's `parent` only when it is listed**, a pane of the snapshot with an agent; otherwise the row is a root. A `parent` naming the pane itself counts as none. With A → B → C and B closed, C is a root and does not climb to A, as upstream. A child in another project or workspace (`start --worktree`) still hangs from its parent and keeps its own place on its second line.

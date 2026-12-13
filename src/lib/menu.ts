@@ -3,14 +3,17 @@ import { sectionOf } from './board'
 import type { Route } from './router.svelte'
 import type { IconName } from './ui/icons/shapes'
 
-export type EntryId = 'agents' | 'recap'
+export type EntryId = 'agents' | 'recap' | 'scheduled'
 
 export type Entry = { id: EntryId; label: string; icon: IconName }
 
 export const ENTRIES: Entry[] = [
   { id: 'agents', label: 'Agents', icon: 'layout-grid' },
   { id: 'recap', label: 'Recap', icon: 'recap' },
+  { id: 'scheduled', label: 'Scheduled', icon: 'clock' },
 ]
+
+const SCREENS: Partial<Record<Route['name'], EntryId>> = { recap: 'recap', scheduled: 'scheduled' }
 
 export const needing = (agents: AgentRow[] | null) =>
   (agents ?? []).filter((agent) => sectionOf(agent.status) === 'Waiting').length
@@ -19,8 +22,8 @@ export const needingText = (count: number) => `${count} ${count === 1 ? 'needs' 
 
 export const pickable = (split: boolean, top: Route['name']) => split || top === 'home'
 
-export const menued = (top: Route['name']) => top === 'home' || top === 'recap'
+export const menued = (top: Route['name']) => top === 'home' || SCREENS[top] !== undefined
 
 export const menuable = (split: boolean, top: Route['name']) => split || menued(top)
 
-export const entryOf = (over: Route['name'] | null): EntryId => (over === 'recap' ? 'recap' : 'agents')
+export const entryOf = (over: Route['name'] | null): EntryId => (over === null ? 'agents' : (SCREENS[over] ?? 'agents'))

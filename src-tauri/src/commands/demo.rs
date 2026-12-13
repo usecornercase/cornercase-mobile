@@ -15,8 +15,8 @@ use crate::view::ConnectionView;
 #[tauri::command(async)]
 #[specta::specta]
 #[expect(clippy::needless_pass_by_value, reason = "tauri hands a command its arguments by value")]
-pub(crate) fn demo_start<R: Runtime>(app: AppHandle<R>, state: State<'_, AppState>) {
-    enter(&state, app, async_runtime::spawn);
+pub(crate) fn demo_start<R: Runtime>(app: AppHandle<R>, state: State<'_, AppState>, offset: i32) {
+    enter(&state, app, async_runtime::spawn, offset);
 }
 
 #[tauri::command(async)]
@@ -26,13 +26,13 @@ pub(crate) fn demo_leave<R: Runtime>(app: AppHandle<R>, state: State<'_, AppStat
     leave(&state, app, &Launcher::default())
 }
 
-pub(crate) fn enter(state: &AppState, emit: impl Emit, spawn: fn(Task) -> JoinHandle<()>) {
+pub(crate) fn enter(state: &AppState, emit: impl Emit, spawn: fn(Task) -> JoinHandle<()>, offset: i32) {
     let mut active = state.active();
     if active.as_ref().is_some_and(Active::is_demo) {
         return;
     }
     state.entered_demo(active.as_ref().map(Active::machine));
-    *active = Some(launched(state, emit, &launcher(spawn), demo::machine(DEMO)));
+    *active = Some(launched(state, emit, &launcher(spawn, offset), demo::machine(DEMO)));
 }
 
 pub(crate) fn leave(state: &AppState, emit: impl Emit, launcher: &Launcher) -> Result<(), CommandError> {
@@ -52,8 +52,8 @@ pub(crate) fn leave(state: &AppState, emit: impl Emit, launcher: &Launcher) -> R
     }
 }
 
-fn launcher(spawn: fn(Task) -> JoinHandle<()>) -> Launcher {
-    let transport = DemoTransport::new();
+fn launcher(spawn: fn(Task) -> JoinHandle<()>, offset: i32) -> Launcher {
+    let transport = DemoTransport::local(offset);
     Launcher::new(move |_: &Route| Ok(Arc::new(transport.clone()) as Arc<dyn Transport>), spawn)
 }
 

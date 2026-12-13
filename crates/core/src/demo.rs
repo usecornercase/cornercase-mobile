@@ -24,6 +24,7 @@ mod pull_request;
 mod question;
 mod queue;
 mod recap;
+mod scheduled;
 mod start;
 mod status;
 mod surface;
@@ -48,6 +49,10 @@ pub struct DemoTransport {
 impl DemoTransport {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    pub fn local(offset_minutes: i32) -> Self {
+        Self { world: Arc::new(Mutex::new(World::local(i64::from(offset_minutes) * 60))) }
     }
 }
 

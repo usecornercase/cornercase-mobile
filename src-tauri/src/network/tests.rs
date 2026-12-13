@@ -191,7 +191,7 @@ mod the_demo {
     async fn stays_connected_whatever_the_network_does(#[case] decisions: &[Decision], #[case] down: bool) {
         let studio = Studio::new();
         let recorder = Recorder::default();
-        enter(&studio.state, recorder.clone(), spawned);
+        enter(&studio.state, recorder.clone(), spawned, 0);
         settle().await;
         let before = recorder.connections();
 

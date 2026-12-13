@@ -430,7 +430,7 @@ mod the_demo {
     #[tokio::test(start_paused = true)]
     async fn answers_with_no_address_and_asks_no_transport() {
         let studio = Studio::new();
-        enter(&studio.state, Recorder::default(), spawned);
+        enter(&studio.state, Recorder::default(), spawned, 0);
         let (launcher, asked) = counting_refusals();
 
         let probed = probe(&studio.state, &launcher, DEMO).await.expect("the demo is probed");
@@ -442,7 +442,7 @@ mod the_demo {
     #[tokio::test(start_paused = true)]
     async fn still_asks_the_other_machines() {
         let studio = Studio::new();
-        enter(&studio.state, Recorder::default(), spawned);
+        enter(&studio.state, Recorder::default(), spawned, 0);
         let (launcher, asked) = counting_refusals();
 
         let probed = probe(&studio.state, &launcher, studio.id).await.expect("the studio is probed");

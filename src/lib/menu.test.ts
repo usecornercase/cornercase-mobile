@@ -39,6 +39,8 @@ describe('menuable', () => {
     ['in two panes, whatever is open', true, 'agent', true],
     ['on the recap in one pane', false, 'recap', true],
     ['over the usage in one pane', false, 'usage', false],
+    ['on the scheduled work in one pane', false, 'scheduled', true],
+    ['over a scheduled run in one pane', false, 'scheduled-run', false],
   ] as const)('%s', (_, split, top, shown) => {
     expect(menuable(split, top)).toBe(shown)
   })
@@ -48,6 +50,8 @@ describe('menued', () => {
   it.each([
     ['home', true],
     ['recap', true],
+    ['scheduled', true],
+    ['scheduled-run', false],
     ['agent', false],
     ['usage', false],
     ['no-machines', false],
@@ -62,6 +66,7 @@ describe('pickable', () => {
     ['on the recap in one pane, whose bar names the machine without a picker', false, 'recap', false],
     ['over a chat in one pane', false, 'agent', false],
     ['in two panes, whatever is open', true, 'recap', true],
+    ['on the scheduled work in one pane', false, 'scheduled', false],
   ] as const)('%s', (_, split, top, shown) => {
     expect(pickable(split, top)).toBe(shown)
   })
@@ -73,6 +78,7 @@ describe('entryOf', () => {
     ['agent', 'agents'],
     ['usage', 'agents'],
     ['recap', 'recap'],
+    ['scheduled', 'scheduled'],
   ] as const)('reads %s over the base as the entry %s', (over, entry) => {
     expect(entryOf(over)).toBe(entry)
   })
@@ -84,7 +90,11 @@ describe('ENTRIES', () => {
   })
 
   it('lists the recap after the agents, with its icon', () => {
-    expect(ENTRIES.map((entry) => entry.id)).toEqual(['agents', 'recap'])
+    expect(ENTRIES.map((entry) => entry.id)).toEqual(['agents', 'recap', 'scheduled'])
     expect(ENTRIES[1]).toEqual({ id: 'recap', label: 'Recap', icon: 'recap' })
+  })
+
+  it('goes on with the scheduled work and its clock', () => {
+    expect(ENTRIES[2]).toEqual({ id: 'scheduled', label: 'Scheduled', icon: 'clock' })
   })
 })

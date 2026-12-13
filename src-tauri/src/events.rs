@@ -6,6 +6,7 @@ use std::sync::Arc;
 use cornercase_core::board::AgentRow;
 use cornercase_core::cli::changes::{Mode, Summary};
 use cornercase_core::cli::events::{Event as CliEvent, What};
+use cornercase_core::cli::queue::Scheduled;
 use cornercase_core::cli::surface::{Colours, Cursor, Modes, Size};
 use cornercase_core::error::Error;
 use cornercase_core::machines::MachineId;
@@ -36,6 +37,13 @@ pub(crate) struct AgentsChanged {
     #[specta(type = u32)]
     pub(crate) machine: u64,
     pub(crate) agents: Option<Vec<AgentRow>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type, Event)]
+pub(crate) struct ScheduledChanged {
+    #[specta(type = u32)]
+    pub(crate) machine: u64,
+    pub(crate) entries: Option<Vec<Scheduled>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type, Event)]
@@ -115,6 +123,7 @@ pub(crate) enum ToastLevel {
 pub(crate) enum Emitted {
     Connection(ConnectionChanged),
     Agents(AgentsChanged),
+    Scheduled(ScheduledChanged),
     PaneStatus(PaneStatusChanged),
     LastMessage(LastMessageChanged),
     Terminal(TerminalChanged),
@@ -132,6 +141,7 @@ impl<R: Runtime> Emit for AppHandle<R> {
         let sent = match event {
             Emitted::Connection(changed) => changed.emit(self),
             Emitted::Agents(changed) => changed.emit(self),
+            Emitted::Scheduled(changed) => changed.emit(self),
             Emitted::PaneStatus(changed) => changed.emit(self),
             Emitted::LastMessage(changed) => changed.emit(self),
             Emitted::Terminal(changed) => changed.emit(self),
@@ -160,7 +170,7 @@ pub(crate) async fn forward(
     machines: SharedMachines,
     emit: impl Emit,
 ) {
-    let mut sent = None;
+    let mut sent = Sent::default();
     let mut learning = None;
     loop {
         let change = tokio::select! {
@@ -174,11 +184,24 @@ pub(crate) async fn forward(
             return;
         };
         learning = asking_routes(machine, &store, &machines, &change).or(learning);
-        let agents = if touches_agents(&change) { agents_changed(machine, &store, &mut sent) } else { None };
-        for event in translated(machine, &machines, change).into_iter().chain(agents) {
+        let refreshed = refreshed(machine, &store, &change, &mut sent);
+        for event in translated(machine, &machines, change).into_iter().chain(refreshed) {
             emit.emit(event);
         }
     }
+}
+
+#[derive(Default)]
+struct Sent {
+    agents: Option<Vec<AgentRow>>,
+    scheduled: Option<Vec<Scheduled>>,
+}
+
+fn refreshed(machine: MachineId, store: &Store, change: &Change, sent: &mut Sent) -> Vec<Emitted> {
+    let agents = if touches_agents(change) { agents_changed(machine, store, &mut sent.agents) } else { None };
+    let scheduled =
+        if touches_scheduled(change) { scheduled_changed(machine, store, &mut sent.scheduled) } else { None };
+    agents.into_iter().chain(scheduled).collect()
 }
 
 type Learning = Pin<Box<dyn Future<Output = ()> + Send>>;
@@ -237,6 +260,22 @@ fn agents_changed(machine: MachineId, store: &Store, sent: &mut Option<Vec<Agent
     }
     sent.clone_from(&agents);
     Some(Emitted::Agents(AgentsChanged { machine: machine.0, agents }))
+}
+
+fn touches_scheduled(change: &Change) -> bool {
+    match change {
+        Change::Session | Change::App => true,
+        Change::Event(_) | Change::Connection(_) | Change::Reopened | Change::Warning(_) => false,
+    }
+}
+
+fn scheduled_changed(machine: MachineId, store: &Store, sent: &mut Option<Vec<Scheduled>>) -> Option<Emitted> {
+    let entries = store.scheduled();
+    if entries == *sent {
+        return None;
+    }
+    sent.clone_from(&entries);
+    Some(Emitted::Scheduled(ScheduledChanged { machine: machine.0, entries }))
 }
 
 fn translated(machine: MachineId, machines: &SharedMachines, change: Change) -> Vec<Emitted> {

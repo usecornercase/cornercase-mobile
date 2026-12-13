@@ -31,6 +31,8 @@ const TITLES: Titles = {
   issues: () => 'Issues',
   recap: () => 'Recap',
   issue: (route) => route.key,
+  scheduled: () => 'Scheduled',
+  'scheduled-run': (route) => route.label,
 }
 
 export const titleOf = (route: Route | null, lookups: Lookups): string | null => {
