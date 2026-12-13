@@ -144,7 +144,7 @@ describe('MachineForm', () => {
   const body = render(MachineForm, { props: { onadded: () => {}, onrouted: () => {}, oncancel: () => {} } }).body
 
   it('is a form', () => {
-    expect(body).toMatch(/^(<!--[^>]*-->| )*<form class="form svelte-[\w-]+">/)
+    expect(body).toMatch(/^(<!--[^>]*-->| )*<form class="form svelte-[\w-]+" tabindex="-1">/)
   })
 
   it('puts its heading above it when given one', () => {
@@ -204,7 +204,7 @@ describe('MachineForm', () => {
     )
     expect(script).toContain('const fill = (url: string) => void form.fill(url, taken)')
     expect(script).toContain(
-      '<Field label="Name" bind:value={form.name} error={form.nameError} placeholder={placeholderName(form.url, taken)} disabled={form.held} />',
+      '<Field label="Name" bind:value={form.name} error={form.nameError} placeholder={placeholderName(form.url, taken)} disabled={form.held} note={form.answered === null ? null : `${id}-note`} />',
     )
     expect(script).toContain('<Button tone="plain" resting={form.busy} onclick={oncancel}>Cancel</Button>')
     expect(script).toContain('<Button type="submit" busy={form.busy}>{label}</Button>')
@@ -226,10 +226,17 @@ describe('MachineForm', () => {
   })
 
   it('notes under the name where it came from once a scan answered', () => {
-    expect(script).toContain('{#if form.answered !== null} <p class="note">{note}</p> {/if}')
+    expect(script).toContain('{#if form.answered !== null} <p class="note" id="{id}-note">{note}</p> {/if}')
     expect(script).toContain(
       "const note = $derived(givenName(form.url, taken) ? 'The name cornercase gave it. Change it if you like.' : 'Change it if you like.')",
     )
+  })
+
+  it('gives the focus back to the form when it comes back from the panel, and never on opening', () => {
+    expect(script).toContain('$effect(() => { if (form.unreachable) { panelled = true } })')
+    expect(script).toContain('const focusBack = (node: HTMLElement) => { if (panelled) { node.focus() } }')
+    expect(script).toContain('<form class="form" tabindex="-1" onsubmit={submit} {@attach focusBack}>')
+    expect(script).toContain('.form:focus { outline: none; }')
   })
 
   it('gives its place, heading included, to the panel when the machine did not answer, with the notices of the camera', () => {

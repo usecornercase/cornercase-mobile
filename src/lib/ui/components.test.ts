@@ -386,6 +386,14 @@ describe('Field', () => {
     expect(input(body)).toContain(`aria-invalid="true" aria-describedby="${id}"`)
   })
 
+  it('points its input at a note under it too, after the error', () => {
+    const noted = input(render(Field, { props: { label: 'Name', note: 'name-note' } }).body)
+    expect(noted).toContain('aria-describedby="name-note"')
+    const both = render(Field, { props: { label: 'Name', error: 'the name is empty', note: 'name-note' } }).body
+    const id = both.match(/<p class="error svelte-[\w-]+" id="([\w-]+)">the name is empty<\/p>/)?.[1]
+    expect(input(both)).toContain(`aria-describedby="${id} name-note"`)
+  })
+
   it('passes input attributes on', () => {
     expect(input(render(Field, { props: { label: 'Name', placeholder: 'studio', disabled: true } }).body)).toMatch(
       /placeholder="studio" disabled=""/,
@@ -626,7 +634,7 @@ describe('Emblem', () => {
     'gap: 10px;',
     'padding: 40px var(--inset-card) var(--inset-card);',
     'max-width: 470px;',
-    'color: var(--muted);',
+    'color: var(--soft);',
   ])('holds %s', (text) => {
     expect(flat(emblemSource)).toContain(text)
   })
@@ -637,6 +645,13 @@ describe('Emblem', () => {
   ] as const)('marks the disc of the %s tone, its icon at %i px', (tone, icon, size) => {
     const toned = render(Emblem, { props: { icon, title: 'Studio', lines: [], tone } }).body
     expect(toned).toMatch(new RegExp(`<div class="disc svelte-[\\w-]+ ${tone}"><svg [^>]*width="${size}" height="${size}"`))
+  })
+
+  it('sits closer to the top of its card when snug', () => {
+    const snug = render(Emblem, { props: { icon: 'wifi-off', title: 'Studio', lines: [], snug: true } }).body
+    expect(snug).toMatch(/<div class="page svelte-[\w-]+ snug">/)
+    expect(body).toMatch(/<div class="page svelte-[\w-]+">/)
+    expect(flat(emblemSource)).toContain('.snug { padding-top: var(--inset-card); }')
   })
 
   it.each([

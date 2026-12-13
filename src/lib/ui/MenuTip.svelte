@@ -23,7 +23,7 @@
     display: flex;
     align-items: flex-start;
     width: max-content;
-    max-width: min(280px, calc(100vw - env(safe-area-inset-left) - 2 * var(--inset)));
+    max-width: min(280px, calc(100vw - env(safe-area-inset-left) - 2 * var(--inset) - 88px));
     border: 1px solid var(--border);
     border-radius: var(--radius-card);
     background: var(--raised);

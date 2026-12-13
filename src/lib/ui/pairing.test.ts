@@ -71,6 +71,7 @@ describe('Answered', () => {
   })
 
   it.each([
+    '.answered { display: flex; align-items: center;',
     'border: 1px solid color-mix(in srgb, var(--done) 35%, transparent);',
     'background: color-mix(in srgb, var(--done) 10%, transparent);',
     '.icon { display: flex; color: var(--done); }',
@@ -94,7 +95,7 @@ describe('Unreachable', () => {
 
   it('says the machine did not answer, as an alert, and lists the three things to check in order', () => {
     const body = draw(false)
-    expect(body).toMatch(/^(<!--[^>]*-->)*<div class="unreachable" role="alert">/)
+    expect(body).toMatch(/^(<!--[^>]*-->)*<div class="unreachable svelte-[\w-]+" role="alert" tabindex="-1">/)
     expect(body).toMatch(/<div class="disc svelte-[\w-]+ waiting">/)
     expect(words(body)).toBe(
       [
@@ -132,8 +133,18 @@ describe('Unreachable', () => {
     )
   })
 
+  it('takes the focus as it replaces the form, without a ring', () => {
+    expect(flat(unreachableSource)).toContain('const focused = (node: HTMLElement) => node.focus()')
+    expect(flat(unreachableSource)).toContain('{@attach focused}')
+    expect(flat(unreachableSource)).toContain('.unreachable:focus { outline: none; }')
+  })
+
+  it('draws no rule under the last check', () => {
+    expect(unreachableSource).not.toContain('border-bottom')
+  })
+
   it.each([
-    '<Emblem icon="wifi-off" tone="waiting" title="{name} did not answer" lines={[LINE]} />',
+    '<Emblem icon="wifi-off" tone="waiting" title="{name} did not answer" lines={[LINE]} snug />',
     '.check { display: flex; align-items: flex-start; gap: var(--inset); padding: 14px 0; border-top: 1px solid var(--border); }',
     '.icon { display: flex; flex: none; color: var(--accent); }',
   ])('holds %s', (text) => {
@@ -160,7 +171,7 @@ describe('MenuTip', () => {
     'top: calc(env(safe-area-inset-top) + var(--below) + 6px);',
     'left: calc(env(safe-area-inset-left) + var(--inset));',
     'z-index: 6;',
-    'max-width: min(280px, calc(100vw - env(safe-area-inset-left) - 2 * var(--inset)));',
+    'max-width: min(280px, calc(100vw - env(safe-area-inset-left) - 2 * var(--inset) - 88px));',
     'background: var(--raised);',
     'box-shadow: 0 12px 32px rgb(0 0 0 / 0.45);',
     'in:dropIn out:fadeOut',

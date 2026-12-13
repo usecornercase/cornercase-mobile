@@ -57,6 +57,22 @@
 
   const label = $derived(form.checking ? 'Checking…' : form.busy ? 'Adding…' : 'Add')
   const note = $derived(givenName(form.url, taken) ? 'The name cornercase gave it. Change it if you like.' : 'Change it if you like.')
+
+  const id = $props.id()
+
+  let panelled = false
+
+  $effect(() => {
+    if (form.unreachable) {
+      panelled = true
+    }
+  })
+
+  const focusBack = (node: HTMLElement) => {
+    if (panelled) {
+      node.focus()
+    }
+  }
 </script>
 
 {#if form.unreachable}
@@ -73,7 +89,7 @@
   {#if heading !== undefined}
     <h2 class="heading">{heading}</h2>
   {/if}
-  <form class="form" onsubmit={submit}>
+  <form class="form" tabindex="-1" onsubmit={submit} {@attach focusBack}>
     {#if form.answered !== null}
       <Answered name={form.answered.name} line={reachText(form.answered.reach)} />
       <Field label="Machine code" value={codeLine(form.url)} readonly />
@@ -86,9 +102,10 @@
       error={form.nameError}
       placeholder={placeholderName(form.url, taken)}
       disabled={form.held}
+      note={form.answered === null ? null : `${id}-note`}
     />
     {#if form.answered !== null}
-      <p class="note">{note}</p>
+      <p class="note" id="{id}-note">{note}</p>
     {/if}
     {#if form.formError !== null}
       <p class="problem" role="alert">{form.formError}</p>
@@ -124,6 +141,10 @@
     flex-direction: column;
     gap: var(--gap);
     padding: 0 var(--inset-card) var(--inset-card);
+  }
+
+  .form:focus {
+    outline: none;
   }
 
   .note {

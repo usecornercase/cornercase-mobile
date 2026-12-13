@@ -179,7 +179,7 @@ fn same(studio: &Studio, why: SameWhy) -> MatchFound {
     MatchFound::Same { machine: studio.id.0, name: "studio".to_owned(), why }
 }
 
-fn unreached(found: MatchFound, checked: bool) -> MatchView {
+fn by_host_names(found: MatchFound, checked: bool) -> MatchView {
     MatchView { found, checked, reach: ReachView::default() }
 }
 
@@ -202,7 +202,7 @@ mod matching_a_url {
     async fn finds_the_same_machine(#[case] url: &str, #[case] name: &str, #[case] why: SameWhy) {
         let studio = Studio::new();
         let view = matched(&studio, &answering(contracted(BOOT), Ok(contracted(PROBED))), url, name).await;
-        assert_eq!(view, unreached(same(&studio, why), true));
+        assert_eq!(view, by_host_names(same(&studio, why), true));
     }
 
     #[tokio::test(start_paused = true)]
@@ -211,7 +211,7 @@ mod matching_a_url {
         let launcher = answering(contracted(PROBED), Ok(contracted(PROBED)));
         probe(&studio.state, &launcher, studio.id).await.expect("probed");
         let view = matched(&studio, &launcher, LAPTOP, "desk").await;
-        assert_eq!(view, unreached(same(&studio, SameWhy::Boot), true));
+        assert_eq!(view, by_host_names(same(&studio, SameWhy::Boot), true));
     }
 
     #[tokio::test(start_paused = true)]
@@ -221,7 +221,7 @@ mod matching_a_url {
         start(&studio.state, Recorder::default(), &active, studio.id).expect("connecting");
         settle().await;
         let view = matched(&studio, &answering(contracted(PROBED), Ok(contracted(BOOT))), LAPTOP, "desk").await;
-        assert_eq!(view, unreached(same(&studio, SameWhy::Boot), true));
+        assert_eq!(view, by_host_names(same(&studio, SameWhy::Boot), true));
     }
 
     #[tokio::test(start_paused = true)]
@@ -230,14 +230,14 @@ mod matching_a_url {
         let launcher = answering(contracted(PROBED), Err(asleep()));
         probe(&studio.state, &launcher, studio.id).await.expect("probed");
         let view = matched(&studio, &launcher, LAPTOP, "desk").await;
-        assert_eq!(view, unreached(MatchFound::None, false));
+        assert_eq!(view, by_host_names(MatchFound::None, false));
     }
 
     #[tokio::test(start_paused = true)]
     async fn finds_none_when_nothing_matches() {
         let studio = Studio::new();
         let view = matched(&studio, &answering(contracted(BOOT), Ok(contracted(PROBED))), LAPTOP, "desk").await;
-        assert_eq!(view, unreached(MatchFound::None, true));
+        assert_eq!(view, by_host_names(MatchFound::None, true));
     }
 
     #[tokio::test(start_paused = true)]
@@ -262,7 +262,7 @@ mod matching_a_url {
     async fn answers_an_address_without_asking_the_url() {
         let studio = Studio::new();
         let view = matched(&studio, &answering(refusing(asleep()), Err(asleep())), STUDIO, "desk").await;
-        assert_eq!(view, unreached(same(&studio, SameWhy::Address), true));
+        assert_eq!(view, by_host_names(same(&studio, SameWhy::Address), true));
     }
 
     #[rstest]
@@ -294,7 +294,7 @@ mod matching_a_url {
     async fn still_asks_the_url_after_a_name_match() {
         let studio = Studio::new();
         let view = matched(&studio, &answering(contracted(BOOT), Err(asleep())), LAPTOP, "Studio").await;
-        assert_eq!(view, unreached(same(&studio, SameWhy::Name), false));
+        assert_eq!(view, by_host_names(same(&studio, SameWhy::Name), false));
     }
 
     #[tokio::test(start_paused = true)]
@@ -343,7 +343,7 @@ mod matching_a_pairing_code {
         let (launcher, asked) = asking(contracted(PROBED));
         let (launcher, pairings) = pairing(launcher, Ok(SECRET));
         let view = matched(&studio, &launcher, DESK, "desk").await;
-        assert_eq!(view, unreached(MatchFound::None, true));
+        assert_eq!(view, by_host_names(MatchFound::None, true));
         assert_eq!(pairings.load(Ordering::SeqCst), 1);
         assert_eq!(*asked.lock().unwrap_or_else(PoisonError::into_inner), paired_routes(DESK));
     }

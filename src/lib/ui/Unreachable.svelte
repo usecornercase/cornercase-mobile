@@ -32,10 +32,12 @@
   ]
 
   const LINE = 'The code is fine, but the phone could not reach the computer at any of its addresses.'
+
+  const focused = (node: HTMLElement) => node.focus()
 </script>
 
-<div class="unreachable" role="alert">
-  <Emblem icon="wifi-off" tone="waiting" title="{name} did not answer" lines={[LINE]} />
+<div class="unreachable" role="alert" tabindex="-1" {@attach focused}>
+  <Emblem icon="wifi-off" tone="waiting" title="{name} did not answer" lines={[LINE]} snug />
   <div class="body">
     <ul class="checks">
       {#each CHECKS as check (check.title)}
@@ -58,6 +60,10 @@
 </div>
 
 <style>
+  .unreachable:focus {
+    outline: none;
+  }
+
   .body {
     display: flex;
     flex-direction: column;
@@ -77,10 +83,6 @@
     gap: var(--inset);
     padding: 14px 0;
     border-top: 1px solid var(--border);
-  }
-
-  .check:last-child {
-    border-bottom: 1px solid var(--border);
   }
 
   .icon {

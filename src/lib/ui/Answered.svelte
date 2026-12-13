@@ -17,7 +17,7 @@
 <style>
   .answered {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: var(--inset);
     padding: var(--inset);
     border: 1px solid color-mix(in srgb, var(--done) 35%, transparent);

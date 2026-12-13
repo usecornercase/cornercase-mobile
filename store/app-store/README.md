@@ -111,7 +111,8 @@ With other simulators booted, give `simctl` the UDID, never `booted`.
 3. **The app** with `dist/` embedded and no Vite server: `pnpm build && LANG=en_US.UTF-8 pnpm tauri ios dev "cornercase
    store 6.9" --no-watch --features tauri/custom-protocol --config '{"build":{"beforeDevCommand":"","devUrl":null}}'`,
    on a clean install with no machines. It ends once the app is deployed. Afterwards `git checkout
-   src-tauri/gen/apple`, which `ios dev` rewrites. The demo is not kept: each launch opens on `No machines yet`.
+   src-tauri/gen/apple`, which `ios dev` rewrites. The demo is not kept: each launch opens on the empty screen,
+   `Pair your computer`.
 4. **The status bar**, again after every boot: `xcrun simctl status_bar <UDID> override --time 9:41 --batteryState
    charged --batteryLevel 100 --wifiBars 3 --cellularBars 4`.
 5. **Moving through the app** with no Simulator.app: a throwaway XCUITest target, outside the repository, that
@@ -146,7 +147,7 @@ With other simulators booted, give `simctl` the UDID, never `booted`.
    only `IHDR`, `sRGB`, `IDAT` and `IEND`: no `tRNS`, no EXIF. Dropping the alpha loses nothing, which `sips` cannot do
    without going through JPEG. A few lines with Python's `zlib` and `struct` do it.
 8. **The recording**, `review/demo.mp4`:
-   - Relaunch the app so that it opens on `No machines yet`.
+   - Relaunch the app so that it opens on the empty screen, `Pair your computer`.
    - `xcrun simctl io <UDID> recordVideo --codec=h264 raw.mp4` in the background, waiting for `Recording started` on
      its stderr.
    - The XCUITest goes through the script: `Try a demo`, the board, the waiting agent, the answer `Round the total`,

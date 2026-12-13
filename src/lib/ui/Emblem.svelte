@@ -7,10 +7,17 @@
     title,
     lines,
     tone = 'accent',
-  }: { icon: IconName; title: string; lines: string[]; tone?: 'accent' | 'waiting' | 'brand' } = $props()
+    snug = false,
+  }: {
+    icon: IconName
+    title: string
+    lines: string[]
+    tone?: 'accent' | 'waiting' | 'brand'
+    snug?: boolean
+  } = $props()
 </script>
 
-<div class="page">
+<div class="page" class:snug>
   <div class="disc" class:waiting={tone === 'waiting'} class:brand={tone === 'brand'}>
     <Icon name={icon} size={tone === 'brand' ? 28 : 24} />
   </div>
@@ -28,6 +35,10 @@
     gap: 10px;
     padding: 40px var(--inset-card) var(--inset-card);
     text-align: center;
+  }
+
+  .snug {
+    padding-top: var(--inset-card);
   }
 
   .disc {
@@ -68,7 +79,7 @@
   .line {
     max-width: 470px;
     margin: 0;
-    color: var(--muted);
+    color: var(--soft);
     font-size: 16px;
     line-height: 1.4;
     text-wrap: pretty;
