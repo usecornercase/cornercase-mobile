@@ -608,6 +608,7 @@ describe('Closing an agent from the board', () => {
     expect(source).toContain('.esc:active { background: linear-gradient(var(--selected), var(--selected)), var(--raised); }')
     expect(source).toContain('.close { background: var(--brand); color: var(--on-brand); }')
     expect(source).toContain('.close:active { background: var(--brand-hover); }')
+    expect(source).toContain('.act:focus-visible { outline-offset: -3px; }')
   })
 
   it.each<[string, Agent[], boolean, ConnectionView_Serialize]>([

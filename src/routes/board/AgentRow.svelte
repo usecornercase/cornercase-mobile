@@ -206,6 +206,10 @@
     font-weight: 600;
   }
 
+  .act:focus-visible {
+    outline-offset: -3px;
+  }
+
   .esc {
     background: linear-gradient(var(--hover), var(--hover)), var(--raised);
     color: var(--waiting);
