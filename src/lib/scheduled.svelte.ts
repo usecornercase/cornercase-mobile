@@ -11,7 +11,7 @@ type Call = () => Promise<Answer<null>>
 
 export class Scheduling {
   #busy = new SvelteSet<number>()
-  #answered = new Set<number>()
+  #answered = new SvelteSet<number>()
   #lists = 0
   #calls: QueueCalls
   #toast: (toast: Told) => void

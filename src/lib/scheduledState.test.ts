@@ -19,9 +19,9 @@ const later = <T>() => {
 }
 
 const calls = (run = () => ok(null)) => ({
-  queueRun: vi.fn((_id: number) => run()),
-  queuePause: vi.fn((_id: number) => ok(null)),
-  queueResume: vi.fn((_id: number) => ok(null)),
+  queueRun: vi.fn(() => run()),
+  queuePause: vi.fn(() => ok(null)),
+  queueResume: vi.fn(() => ok(null)),
 })
 
 const scheduling = (made = calls()) => {
@@ -113,7 +113,7 @@ const SHOWN: Shown = { started: seconds(13, 9), result: null, note: 'gone' }
 
 describe('RunState', () => {
   it('reads the run once however often it loads', async () => {
-    const queueShow = vi.fn((_id: number) => ok(SHOWN))
+    const queueShow = vi.fn(() => ok(SHOWN))
     const state = new RunState(1, 37, { queueShow })
     expect(state.shown).toEqual({ run: null, reading: false, error: null })
     await state.load()
@@ -134,7 +134,7 @@ describe('RunState', () => {
 
   it('shows that it reads while the answer is on its way, and asks once', async () => {
     const pending = later<Shown>()
-    const queueShow = vi.fn((_id: number) => pending.answer)
+    const queueShow = vi.fn(() => pending.answer)
     const state = new RunState(1, 37, { queueShow })
     const loading = state.load()
     expect(state.shown.reading).toBe(true)
