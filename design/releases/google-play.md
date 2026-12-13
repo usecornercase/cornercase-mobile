@@ -45,5 +45,10 @@ Code: `store/google-play/` (the texts, the icon, the feature graphic and its HTM
 - **The screenshots come from the demo** on the `cornercase_api37` emulator, like the iPhone ones from the
   simulator: six JPEGs of 1080 × 1920, the same screens in the same order. Since 0.2.0 the emulator is set with `adb shell wm size 1080x1920` and `wm density 360` (about 853 dp tall, like a phone in a 9:16 frame; at the Pixel 8's 420 the chat's question and keys covered its header), the status bar in System UI's demo mode at 9:41, the app driven with `adb shell input tap`, and each PNG from `adb exec-out screencap -p` saved as JPEG by ffmpeg (`-q:v 2`). The icon is the app's at 512 × 512; the
   feature graphic, 1024 × 500, is `feature.html` rendered in a browser.
+- **A tablet set since 0.2.0** (`screenshots/tablet/`, asked by the user on 2026-12-13): six JPEGs of 2560 × 1440 in
+  landscape from the demo on the `cornercase_tablet` emulator (a Pixel Tablet, density 320), the iPad's six screens:
+  the sidebar beside the board and an agent, the waiting chat, the pull request, the changes, Recap and Usage. One set
+  serves both of Play's tablet slots, 7" and 10", since 16:9 at 2560 px is within both. Rejected: none, as until 0.1.1,
+  now that the app has a tablet layout (062) and the screens to show in it.
 - **The test holds them to Play's limits**: 30, 80 and 4,000 characters, 2 to 8 screenshots of 320 to 3,840 pixels a
   side with the long one at most twice the short one, the icon of 512 × 512 under 1 MB and the feature graphic's size.
