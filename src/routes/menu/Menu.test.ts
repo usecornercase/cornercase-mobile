@@ -87,6 +87,7 @@ describe('Menu', () => {
     '.entries { margin-top: var(--inset-wide); }',
     'min-height: 48px; padding: 0 var(--inset);',
     '.entry.current { background: var(--selected); color: var(--text); }',
+    ':global(html.pointing) .entry:not(.current):hover { background: var(--hover); }',
     'min-width: 22px; height: 22px;',
     'background: var(--waiting); color: var(--glass); font-size: 13px; font-weight: 700;',
   ])('holds %s', (text) => {

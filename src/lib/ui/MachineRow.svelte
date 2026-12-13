@@ -127,6 +127,8 @@
     display: flex;
     flex: none;
     align-items: center;
+    justify-content: center;
+    width: 12px;
   }
 
   .lines {
@@ -190,7 +192,7 @@
   }
 
   .failures {
-    padding: 0 0 var(--gap) calc(8px + var(--inset));
+    padding: 0 0 var(--gap) calc(12px + var(--inset));
   }
 
   .summary {

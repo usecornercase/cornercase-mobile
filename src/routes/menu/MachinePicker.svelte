@@ -88,6 +88,7 @@
       </button>
     {/if}
   </div>
+  <button class="spoken" type="button" onclick={oncancel}>Close</button>
 </Sheet>
 
 <style>

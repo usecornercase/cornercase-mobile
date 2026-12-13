@@ -166,7 +166,7 @@
     background: var(--hover);
   }
 
-  :global(html.pointing) .entry:hover {
+  :global(html.pointing) .entry:not(.current):hover {
     background: var(--hover);
   }
 

@@ -165,6 +165,11 @@ describe('MachinePicker', () => {
     )
   })
 
+  it('ends with a Close that only readers and switches see, so the sheet can be left without acting', async () => {
+    expect(await picker()).toMatch(/Try the demo<\/button><!--\]--><\/div> <button class="spoken" type="button">Close<\/button>/)
+    expect(flat(pickerSource)).toContain('<button class="spoken" type="button" onclick={oncancel}>Close</button>')
+  })
+
   it('offers no demo while the demo is listed', async () => {
     const body = await picker({ state: 'connected', route: '' }, probed(), [DEMO, ...MACHINES])
     expect(body).toContain('Add machine')
@@ -190,6 +195,8 @@ describe('MachinePicker', () => {
     '.quiet { color: var(--muted); }',
     '.working { color: var(--soft); }',
     '.check { display: flex; flex: none; color: var(--accent); }',
+    '.mark { display: flex; flex: none; align-items: center; justify-content: center; width: 12px; }',
+    '.failures { padding: 0 0 var(--gap) calc(12px + var(--inset)); }',
   ])('draws a row with %s', (text) => {
     expect(flat(rowSource)).toContain(text)
   })
