@@ -86,24 +86,13 @@ mod acting {
 }
 
 mod adding {
-    use cornercase_core::cli::queue::add::When;
-    use cornercase_core::cli::start::Place;
-
     use super::*;
 
     fn form() -> QueueAdd {
-        QueueAdd {
-            when: When::At { at: "in 2h".to_owned() },
-            place: Place::Workspace { workspace: 12 },
-            agent: "claude".to_owned(),
-            flow: String::new(),
-            prompt: "fix the login".to_owned(),
-            key: String::new(),
-            source: String::new(),
-            issue_branch: String::new(),
-            accounts: vec![],
-            boot: Some(BOOT.to_owned()),
-        }
+        let form = json!({ "when": { "kind": "at", "at": "in 2h" }, "place": { "kind": "workspace", "workspace": 12 },
+            "agent": "claude", "flow": "", "prompt": "fix the login", "key": "", "source": "", "issue_branch": "",
+            "accounts": [], "boot": BOOT });
+        serde_json::from_value(form).expect("a form the webview sends")
     }
 
     async fn added(answer: Option<Value>) -> (Result<(), CommandError>, Vec<Value>) {
