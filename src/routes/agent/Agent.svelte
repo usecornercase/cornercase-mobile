@@ -4,6 +4,7 @@
   import { label } from '../../lib/board'
   import { whileShown, type Chat } from '../../lib/chat.svelte'
   import type { CloseAgent } from '../../lib/closeAgent.svelte'
+  import { contextLine } from '../../lib/contextUse'
   import type { ContextState } from '../../lib/contextUse.svelte'
   import type { WorkspaceTab } from '../../lib/router.svelte'
   import CloseConfirm from '../../lib/ui/CloseConfirm.svelte'
@@ -154,6 +155,8 @@
         {below}
         {seen}
         {drop}
+        line={contextLine(row)}
+        oncontext={measure}
         {onfailed}
         {ontoast}
         onnews={() => thread?.toNew()}

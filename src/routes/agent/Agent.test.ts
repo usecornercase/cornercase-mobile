@@ -269,9 +269,13 @@ describe('Agent, its sticky header', () => {
 
   it('leaves the compact line the room its icon buttons of 44 by 44 px do not take, centred and cut at the end', () => {
     const source = flat(chatHeaderSource)
-    expect(source.match(/<ToolButton label="[\w ]+" icon="[\w-]+"(?: disabled=\{!sendable\})? onclick=\{.*?\} \/>/g)).toHaveLength(3)
+    expect(
+      source.match(
+        /<ToolButton label=(?:"[\w ]+"|\{entry\.label\}) icon="[\w-]+"(?: disabled=\{!sendable\}| dot=\{entry\.dot\})? onclick=\{.*?\} \/>/g,
+      ),
+    ).toHaveLength(3)
     expect(source).toContain('{#snippet right()} <ToolButton label="Terminal"')
-    expect(flat(toolButtonSource)).toContain('.tool { display: flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px;')
+    expect(flat(toolButtonSource)).toContain('.tool { position: relative; display: flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px;')
     expect(source).toContain('.short { display: inline-flex; align-items: center; max-width: 0; overflow: hidden; vertical-align: middle;')
     expect(source.slice(source.indexOf('<NavBar'), source.indexOf('</NavBar>'))).not.toContain('<Button')
   })
@@ -339,7 +343,7 @@ describe('Agent, its composer', () => {
     expect(body).toMatch(/<div class="composer svelte-[\w-]+" style="--below: 0px;">/)
     expect(body).toMatch(/<textarea class="area svelte-[\w-]+" rows="1" aria-label="Answer" placeholder="Answer claude"/)
     expect(body).toContain('go on</textarea>')
-    expect(flat(agentSource)).toContain('<Thread bind:this={thread} {chat} {now} boxed={seen !== null} {drop} {bar} {foot}> {#snippet tail()} <AgentLine {chat} {now} /> {/snippet} </Thread> <Composer bind:foot {chat} agent={row.agent} {below} {seen} {drop} {onfailed} {ontoast} onnews={() => thread?.toNew()} />')
+    expect(flat(agentSource)).toContain('<Thread bind:this={thread} {chat} {now} boxed={seen !== null} {drop} {bar} {foot}> {#snippet tail()} <AgentLine {chat} {now} /> {/snippet} </Thread> <Composer bind:foot {chat} agent={row.agent} {below} {seen} {drop} line={contextLine(row)} oncontext={measure} {onfailed} {ontoast} onnews={() => thread?.toNew()} />')
   })
 
   it('offers no attaching without its agent, nor once it is gone', () => {
@@ -349,6 +353,13 @@ describe('Agent, its composer', () => {
     expect(draw(chatWith(null))).not.toContain('aria-label="Attach image"')
     expect(draw(gone)).not.toContain('aria-label="Attach image"')
     expect(draw(gone)).not.toContain('Attached images')
+  })
+
+  it('draws the context line by the composer only from 75 %', () => {
+    const line = 'aria-label="Context 84% used, near its end"'
+    expect(draw(chatWith({ ...ROW, status: 'done', context: 84 }))).toContain(line)
+    expect(draw(chatWith({ ...ROW, status: 'done', context: 74 }))).not.toContain('near its end')
+    expect(draw(chatWith({ ...ROW, status: 'done' }))).not.toContain('near its end')
   })
 })
 
@@ -370,7 +381,7 @@ describe('Agent, with the phone keyboard open', () => {
     )
     expect(source).toContain('{@render children(seen, drop)}')
     expect(flat(agentSource)).toContain('<ChatPane {below} {topmost}> {#snippet children(seen, drop)}')
-    expect(flat(agentSource)).toContain('<Composer bind:foot {chat} agent={row.agent} {below} {seen} {drop} {onfailed} {ontoast} onnews={() => thread?.toNew()} />')
+    expect(flat(agentSource)).toContain('<Composer bind:foot {chat} agent={row.agent} {below} {seen} {drop} line={contextLine(row)} oncontext={measure} {onfailed} {ontoast} onnews={() => thread?.toNew()} />')
     expect(source).toContain('$effect(() => keys.watch(globalThis))')
   })
 
@@ -487,7 +498,10 @@ describe('Agent, without its row', () => {
     )
     const source = flat(chatHeaderSource)
     expect(source).toContain('label="Terminal" icon="square-terminal" onclick={() => onterminal(row)}')
-    expect(source).toContain('label="Workspace" icon="folder" onclick={() => onworkspace(row.workspace, where(row), row.boot)}')
+    expect(source).toContain(
+      '<ToolButton label={entry.label} icon="folder" dot={entry.dot} onclick={() => onworkspace(row.workspace, where(row), row.boot, entry.tab)} />',
+    )
+    expect(source).toContain('const entry = $derived(workspaceEntry(row.pull_request))')
   })
 
   it("offers its agent's workspace after its terminal, titled as the chat's place, and no Changes nor Files of their own", () => {
@@ -632,7 +646,7 @@ describe('Agent, the new messages after the background', () => {
 
 describe('Agent, its live line', () => {
   it('draws the line at the end of the thread, above the composer', () => {
-    expect(flat(agentSource)).toContain('<Thread bind:this={thread} {chat} {now} boxed={seen !== null} {drop} {bar} {foot}> {#snippet tail()} <AgentLine {chat} {now} /> {/snippet} </Thread> <Composer bind:foot {chat} agent={row.agent} {below} {seen} {drop} {onfailed} {ontoast} onnews={() => thread?.toNew()} />')
+    expect(flat(agentSource)).toContain('<Thread bind:this={thread} {chat} {now} boxed={seen !== null} {drop} {bar} {foot}> {#snippet tail()} <AgentLine {chat} {now} /> {/snippet} </Thread> <Composer bind:foot {chat} agent={row.agent} {below} {seen} {drop} line={contextLine(row)} oncontext={measure} {onfailed} {ontoast} onnews={() => thread?.toNew()} />')
     expect(flat(threadSource)).toContain('{#if note !== null} <p class="reason">{note}</p> {/if} {@render tail()} {#if boxed} <div class="room"></div> {/if} </div> </div>')
   })
 
@@ -767,6 +781,16 @@ describe('ChatHeader, with a pull request', () => {
 
   it('takes the chips out of sight with the large header', () => {
     expect(header(true, opened)).toMatch(/<div class="chips svelte-[\w-]+ spoken">/)
+  })
+
+  it('puts a dot of its standing on Workspace, named for it, and none without one', () => {
+    const tagged = header(false, opened)
+    const button = tagged.match(/<button class="tool svelte-[\w-]+" type="button" aria-label="Workspace, pull request 41, checks running">(.*?)<\/button>/)
+    expect(button?.[1]).toMatch(/<span class="dot svelte-[\w-]+" style="background: var\(--working\);"><\/span>/)
+    const plain = header(false)
+    const end = plain.slice(plain.indexOf('<div class="end'), plain.indexOf('<header'))
+    expect(end).toMatch(WORKSPACE)
+    expect(end).not.toContain('class="dot')
   })
 
   it('opens the workspace on its PR tab', () => {

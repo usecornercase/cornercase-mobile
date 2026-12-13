@@ -5,12 +5,17 @@ import type {
   ContextUse_Serialize as ContextUse,
 } from './bindings'
 import { ago } from './pullRequest'
-import { near } from './usage'
 
-export type ContextChip = { value: string; near: boolean; spoken: string }
+export type Severity = 'normal' | 'warning' | 'critical'
+
+export type ContextChip = { value: string; severity: Severity; spoken: string }
+
+export type ContextLine = { percent: number; text: string; severity: 'warning' | 'critical'; spoken: string }
 
 export type CategoryRow = { name: string; tokens: string; share: string; quiet: boolean }
 
+const WARNING_FROM = 75
+const CRITICAL_FROM = 90
 const THOUSAND = 1_000
 const MILLION = 1_000_000
 const DEFERRED = / \(deferred\)$/
@@ -20,11 +25,24 @@ const QUIET_BY_KIND = new Map([
   ['buffer', true],
 ])
 
+export const severity = (percent: number): Severity => {
+  if (percent >= CRITICAL_FROM) return 'critical'
+  return percent >= WARNING_FROM ? 'warning' : 'normal'
+}
+
 export const contextChip = (row: Pick<AgentRow, 'context' | 'compacted'>): ContextChip | null => {
   if (row.context !== null) {
-    return { value: `${row.context}%`, near: near(row.context), spoken: `Context ${row.context}% used` }
+    return { value: `${row.context}%`, severity: severity(row.context), spoken: `Context ${row.context}% used` }
   }
-  return row.compacted ? { value: 'compacted', near: false, spoken: 'Context compacted' } : null
+  return row.compacted ? { value: 'compacted', severity: 'normal', spoken: 'Context compacted' } : null
+}
+
+export const contextLine = (row: Pick<AgentRow, 'context'>): ContextLine | null => {
+  if (row.context === null) return null
+  const level = severity(row.context)
+  if (level === 'normal') return null
+  const text = `Context ${row.context}%`
+  return { percent: row.context, text, severity: level, spoken: `${text} used, near its end` }
 }
 
 const scaled = (count: number): [number, string] | null => {

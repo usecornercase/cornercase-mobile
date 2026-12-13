@@ -9,7 +9,7 @@
 <HeaderChip label={chip.spoken} {onopen}>
   <span class="gauge"><Icon name="gauge" size={16} /></span>
   <span class="name">Context</span>
-  <span class="value" class:near={chip.near}>{chip.value}</span>
+  <span class="value" class:warning={chip.severity === 'warning'} class:critical={chip.severity === 'critical'}>{chip.value}</span>
 </HeaderChip>
 
 <style>
@@ -27,7 +27,11 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .value.near {
+  .value.warning {
     color: var(--waiting);
+  }
+
+  .value.critical {
+    color: var(--failed);
   }
 </style>

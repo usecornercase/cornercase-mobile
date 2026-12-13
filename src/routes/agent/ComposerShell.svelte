@@ -11,6 +11,7 @@
     canSend,
     sending,
     onsend,
+    brim,
     above,
     lead,
     children,
@@ -22,6 +23,7 @@
     canSend: boolean
     sending: boolean
     onsend: () => void
+    brim?: Snippet
     above?: Snippet
     lead?: Snippet
     children: Snippet
@@ -34,11 +36,15 @@
   class="composer"
   class:keyboard={seen !== null}
   class:leaving={drop > 0}
+  class:brimmed={brim !== undefined}
   style:--below="{below}px"
   style:--seen={seen === null ? undefined : `${seen}px`}
   style:transform={drop > 0 ? `translateY(${drop}px)` : undefined}
   bind:this={foot}
 >
+  {#if brim !== undefined}
+    <div class="brim">{@render brim()}</div>
+  {/if}
   {@render above?.()}
   <div class="capsule">
     {@render lead?.()}
@@ -83,6 +89,18 @@
     padding: var(--gap) var(--gutter) calc(var(--inset-wide) + env(safe-area-inset-bottom));
     background: var(--glass);
     --over-composer: 132px;
+  }
+
+  .brimmed {
+    margin-top: calc(-1 * var(--inset-wide));
+    padding-top: 0;
+  }
+
+  .brim {
+    display: flex;
+    flex: none;
+    height: calc(var(--inset-wide) + var(--gap));
+    margin-bottom: calc(-1 * var(--gap));
   }
 
   .keyboard {
