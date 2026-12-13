@@ -33,6 +33,10 @@ export const icons = {
     { kind: 'rect', x: 7, y: 7, width: 5, height: 5, rx: 1 },
   ],
   'chevron-left': [{ kind: 'path', d: 'm15 18-6-6 6-6' }],
+  'panel-left': [
+    { kind: 'rect', x: 3, y: 3, width: 18, height: 18, rx: 2 },
+    { kind: 'path', d: 'M9 3v18' },
+  ],
   'arrow-up': [
     { kind: 'path', d: 'm5 12 7-7 7 7' },
     { kind: 'path', d: 'M12 19V5' },

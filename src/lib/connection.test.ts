@@ -229,6 +229,23 @@ describe('pairedName', () => {
   })
 })
 
+describe('tells', () => {
+  it.each<[ConnectionView_Serialize, boolean]>([
+    [CONNECTED, false],
+    [{ state: 'connecting' }, true],
+    [{ state: 'offline' }, true],
+    [{ state: 'none' }, true],
+    [RETRYING, true],
+    [MISSING, true],
+  ])('has something to tell while $state: %s', (shown, telling) => {
+    expect(connection.tells(shown, false)).toBe(telling)
+  })
+
+  it('has the demo to leave, even connected', () => {
+    expect(connection.tells(CONNECTED, true)).toBe(true)
+  })
+})
+
 describe('routeAddress', () => {
   it.each([
     ['ws://192.168.1.20:7000/', '192.168.1.20:7000'],

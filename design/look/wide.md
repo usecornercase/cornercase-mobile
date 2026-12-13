@@ -1,7 +1,8 @@
 # Wide windows
 
-A topic of [Look](../look.md): the iPad and Android tablets (task 062, issue 71), two panes, the widths of the
-screens, the wide terminal, a hardware keyboard and a pointer, the close confirmation as a popover.
+A topic of [Look](../look.md): the iPad and Android tablets (task 062, issue 71), two panes, the sidebar and its rail
+(#94), foldables, the widths of the screens, the wide terminal, a hardware keyboard and a pointer, the close
+confirmation as a popover.
 
 ## One pane or two
 
@@ -19,18 +20,27 @@ screens, the wide terminal, a hardware keyboard and a pointer, the close confirm
 - **`html.split`, a class on the root, not a media query**: JavaScript must know the same fact (the routes, the edge
   swipe), and `split` is also false on `no-machines` and under a full-width terminal, which no media query can say.
   `App` toggles it in one effect, as `html.scanning` is toggled for the scanner.
-- **The pane's tokens** (`tokens.css`, ours, not gpui's): `--side` (`clamp(320px, 30vw, 380px)` plus the left safe
-  area), `--pane-left` (`0px`), `--pane-width` (`100vw`) and `--pane-safe-left` (the left safe area), which
-  `html.split` sets to the side, the rest of the window and `0px`, on the root itself so `--gutter` and
-  `--gutter-form`, computed from `--pane-width`, follow. `body` drops its left padding there: the side pads the safe
-  area. Fixed layers that assumed the whole window start at `--pane-left`: the toasts, the terminal's screen and the
-  chat while the keyboard is open.
+- **Room for the sidebar from 1,000 CSS px** (#94, `ROOMY`, `roomy`, `Layout.roomy`, read from the same `innerWidth`
+  as `wide`): 1,000 is the sidebar's 260, the narrowest board's 320 and the detail's 420. `navOf(split, roomy,
+  folded)` gives the menu's form: `drawer` in one pane, `sidebar` in two with room unless the person folded it, `rail`
+  otherwise. `html.sided`, beside `html.split`, marks the sidebar, toggled in the same effect.
+- **The pane's tokens** (`tokens.css`, ours, not gpui's): `--rail` (72 px) and `--sidebar` (260 px), each plus the
+  left safe area; `--nav` (`0px`), the menu column's width; `--side` (`clamp(320px, 36vw, 420px)`), the board's;
+  `--pane-left` (`0px`), `--pane-width` (`100vw`) and `--pane-safe-left` (the left safe area). `html.split` sets
+  `--nav` to the rail, `--pane-left` to the menu column plus the board, `--pane-width` to the rest and
+  `--pane-safe-left` to `0px`; `html.split.sided` sets `--nav` to the sidebar and narrows the board to
+  `clamp(320px, 32vw, 380px)`. On the root itself, so `--gutter` and `--gutter-form`, computed from `--pane-width`,
+  follow. `body` drops its left padding there: the menu column pads the safe area, so `--side` no longer carries it.
+  At 1,180 px these give the board 420 beside the rail and 378 beside the sidebar (the mockups: 420 and 380). Fixed
+  layers that assumed the whole window start at `--pane-left`: the toasts, the terminal's screen and the chat while
+  the keyboard is open.
 
 ## The side and the detail
 
-- **The side**: an `aside`, fixed on the left, full height, its own vertical scroll (`overscroll-behavior: contain`),
-  a 1 px `--border` on its right, holding the connection bar (fixed at its top, as wide as the side,
-  `:global(html.split) .connection`) and the board exactly as on the phone. While a keyboard covers part of the
+- **The side**: an `aside`, fixed right of the menu column (`left: var(--nav)`), full height, its own vertical scroll
+  (`overscroll-behavior: contain`), a 1 px `--border` on its right, holding the connection bar while it tells
+  something (fixed at its top, as wide as the side, `:global(html.split) .connection`) and the board exactly as on the
+  phone. While a keyboard covers part of the
   window it follows the visual viewport (`Keyboard`), so the chat's keyboard does not push it away.
 - **The detail scrolls as the document**, not in a box of its own: the chat's header, thread and composer and every
   `NavBar` depend on the document's scroll (`window.scrollY`, `position: sticky`, the thread's scroll to the end);
@@ -42,10 +52,7 @@ screens, the wide terminal, a hardware keyboard and a pointer, the close confirm
   as on the phone, so a subagent opened from a chat still goes back to its parent. In one pane they push as before.
   So a machine's screen or Add machine opened in two panes no longer returns to the agent under it: its row is one tap
   away.
-- **The menu and the picker in two panes** (#101): the side's bar has the menu button and the machine button on every
-  route, since the board is always in sight there (`menuable`). The drawer opens over the side from the window's
-  left edge by its button only, with no edge swipe; the picker is the popover under the bar's machine button,
-  centred when opened from the drawer's card. #94 makes the menu a sidebar and its rail.
+- **The menu in two panes is a column of its own**: see The sidebar and its rail.
 - **The row on the right is marked**: `--selected` fill and `aria-current="true"` (`Board`'s `selected`, the open
   chat's pane on the shown machine).
 - **No back button straight over the board** (`NavBar`'s `rooted`): the board is in sight, so `‹ Agents` would only
@@ -60,6 +67,75 @@ screens, the wide terminal, a hardware keyboard and a pointer, the close confirm
   height for the toasts (`terminalHead`), since `barHeight` is the side's bar there.
 - **A rotation never remounts the open screen**: `.page` and its route chain are one block in both modes; only the
   board moves between the page and the side (its folds and search are module state, `folds`, `boardSearch`).
+
+## The sidebar and its rail
+
+Issue #94, mockups `Wide.png` and `WideRail.png` (an iPad of 1,180 × 820 pt), measured pixel by pixel.
+
+- **Three columns in two panes**: the menu column, the board, the detail. The menu column is the **sidebar** (260 pt,
+  the drawer's content always in sight) or the **rail** (72 pt, icons and badges); each has a 1 px `--border` on its
+  right and the ground `--menu` (`#15171b`, the drawer's `--panel` over `--glass` as one flat colour, measured on the
+  mockups; a token because the rail's badges ring themselves in it, which the drawer's two-layer gradient cannot
+  give). The board is 380 pt beside the sidebar and 420 beside the rail, as the mockups draw it. On `menuable`
+  routes only, as the drawer was, so not over `no-machines`.
+- **`SideMenu`** (`src/routes/menu/SideMenu.svelte`) holds the menu in its three forms: the column in two panes, and
+  `Drawer` in one pane or over the rail. The column follows the keyboard's visual viewport as the side does. It comes
+  first in `App`'s markup, so first in the tab order.
+- **The column's button** (`panel-left`, 20 px, `--accent`, top right of the sidebar, centred on the rail) and
+  **⌃⌘S** (`src/lib/menuKey.ts`, `togglesMenu`, `watchMenuKey`: a `keydown` on the document in capture, prevented on
+  a match, so the terminal's stray keys never type it) do the same, `menuToggle(steered, foldable, cover)`: from
+  1,000 px they fold the sidebar to the rail and back (`layout.toggleFolded`); from 720 to 999 px, where the sidebar
+  has no room, they open the drawer over the window (the full menu, labels and usage lines, as Mail's sidebar does in
+  portrait) and close it; in one pane they open and close the drawer. Nothing while the picker is open (its anchor
+  may be the card that folding removes). An open drawer shuts when the window widens to the sidebar.
+- **The choice is kept while the app runs** (`Layout.folded`, as `Full width`): narrowing below 1,000 px and widening
+  again brings back what the person chose. Lost when the system ends the app.
+- **The rail** (`src/routes/menu/Rail.svelte`): the machine as an 8 px tone dot in a 32 px `--raised` box with an
+  `--edge` line, a button to the picker named with the machine and its state for readers (`machineLabel`); a 32 px
+  `--border` rule; one 48 px button per entry of `ENTRIES`, 6 px apart, the current one on `--selected`; badges
+  centred on the icon's top right corner, 16 px, ringed 2 px in `--menu`: the count of agents that need the person
+  in `--waiting` on Agents, the failed scheduled entries in `--failed` on Scheduled. No count on TODO (the mockup has
+  none), but readers hear it, as they hear every label. It never folds further.
+- **The ring** (`src/routes/menu/UsageRing.svelte`): at the rail's foot, the highest usage of the machine's accounts
+  (`highest(footerLines(…))`), 28 px, its arc from 12 o'clock, `--accent`, `--waiting` from 80 %, its percentage
+  under it; a button to the Usage screen, since the rail has no `All limits`. Nothing before a read or without
+  limits.
+- **The sidebar** is `Menu` and `UsageFooter` as the drawer draws them. The mockup's entries are 44 pt and its footer
+  has no `All limits ›`; the code keeps 48 and the link, the only way to the Usage screen.
+- **The picker** opens under what opened it: the sidebar's card or the rail's machine (`Menu`'s card hands itself to
+  `onmachines`), centred from the drawer's card.
+- **The connection bar shows over the board only while it tells something** (`tells`: any state but `connected`, or
+  the demo, with `Leave demo`), without the menu button; connected, the card and the dot say it, as the mockups have
+  no bar. The board then moves down under it (`below`), as the bar already grows on a phone.
+- **No tip in two panes**: it points at the bar's menu button, which two panes no longer have, and the menu is in
+  sight.
+- **Entries still settle in the detail** with the board beside them, as two panes did before.
+- Rejected: keeping the fold on disk (`localStorage` would be the app's first web storage, and `machines.json` is the
+  machines', as the tip's note already rejects); a rail that folds away entirely; the rail as a mode of
+  `Menu.svelte` (#92 edits its entries at the same time, and the rail draws whatever `ENTRIES` lists, Bots
+  included); the bar always over the board (it only repeats the card while connected); swapping the board for an
+  entry's screen.
+
+## Foldables
+
+- **Two panes by width, as any window**: an unfolded Galaxy Z Fold or Pixel Fold reaches two panes when its window
+  is 720 px or wider. Chrome DevTools' device list gives a Galaxy Z Fold 5 690 px in its natural orientation, so it
+  stays one pane until rotated; the newer ones are listed at 744 and up. None was measured on a device. `WIDE` stays
+  720 (320 + 400).
+- **`density` in the activity's `configChanges`** (`AndroidManifest.xml`): the cover and inner screens may differ in
+  density, and Android's foldables guide says to declare it; `screenSize`, `smallestScreenSize`, `screenLayout` and
+  `orientation` were there. So folding and unfolding never recreates the activity, and the page, with every state,
+  lives on.
+- **No hinge avoidance**: the web's two ways to know about a hinge, the Viewport Segments API
+  (`horizontal-viewport-segments`, `env(viewport-segment-*)`, `viewport.segments`) and the Device Posture API, are
+  both switched off in Android's WebView, which Tauri uses: Chromium's `android_webview/browser/aw_field_trials.cc`
+  disables `kDevicePosture` and `kViewportSegments` (read on `main` and at the tags 138.0.7204.63 and 160.0.8195.35,
+  2026-12-13). MDN's table says WebView has Viewport Segments; the source contradicts it. Chromium reports a fold only
+  when it separates the window (a book half-open, a dual-screen phone); a flat unfolded phone has no hinge to avoid.
+  iOS has no foldable.
+- **The native route, for a follow-up**: Jetpack WindowManager (`androidx.window:window` 1.5.1, `WindowInfoTracker`)
+  in a Kotlin plugin of our own that dispatches the fold's bounds as an event, as `keyboard` does. It waits because
+  nothing compiles that Kotlin in CI (`design/architecture/plugins.md`) and it needs a foldable emulator to try.
 
 ## Widths
 
@@ -145,9 +221,18 @@ screens, the wide terminal, a hardware keyboard and a pointer, the close confirm
   `stty size`, typing with a hardware keyboard into the terminal and Cmd+Return in the chat, the pointer's hover,
   the popover and `Esc`, an iPhone in landscape, and an Android tablet (`pixel_tablet` emulator). Unit tests cover
   their logic; these need a person at the simulator or the device.
+- **Not checked live, the sidebar and its rail** (#94): iPad landscape (1,180 and 1,376) against `Wide.png`, the
+  button and ⌃⌘S folding to `WideRail.png` and back, the picker under the card and under the dot; iPad portrait (744,
+  820, 1,024): the rail below 1,000 and the drawer from its button, the sidebar at 1,024, the detail's width at 744
+  (352 px); Split View and Stage Manager across 720 and 1,000, the choice coming back and an open drawer closing when
+  the sidebar appears; a phone in landscape, the rail beside the notch, scrolling when short; a lost connection and
+  the demo in two panes, the bar over the board; the ring against the footer's top line; VoiceOver on the rail; ⌃⌘S
+  in the chat's field and over the terminal (whether iPadOS hands the key to the page); a foldable folding and
+  unfolding with a chat open.
 
 ## Limits
 
 - Closing an agent from the board with a pointer: the swipe is touch-only and the long press Android's; `Close agent`
   on the agent's screen covers it.
-- No resizable side, no third pane, no keyboard shortcuts to navigate, no right-click menus.
+- No resizable side or sidebar, no fourth column, no keyboard shortcuts to navigate but ⌃⌘S for the menu, no
+  right-click menus.
