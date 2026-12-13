@@ -8,13 +8,15 @@ use super::clock::iso;
 use super::*;
 use crate::board::AgentRow;
 use crate::cli::contract::{self, Descriptor};
+use crate::error::Error;
 use crate::machines::MachineId;
 use crate::machines::pick::PickConfig;
 use crate::machines::route::{Address, Route};
+use crate::queue::Outcome;
 use crate::store::{Change, Connection, Store};
 use crate::transport::{self, Output};
 
-fn owned(argv: &[&str]) -> Vec<String> {
+pub(super) fn owned(argv: &[&str]) -> Vec<String> {
     argv.iter().map(|&word| word.to_owned()).collect()
 }
 
@@ -31,6 +33,13 @@ pub(super) async fn entered() -> (Store, Vec<Change>) {
     time::sleep(Duration::from_secs(60)).await;
     let seen = std::iter::from_fn(|| changes.next().now_or_never().flatten()).collect();
     (store, seen)
+}
+
+pub(super) async fn asked(store: &Store, argv: Vec<String>) -> Result<String, Error> {
+    let queue = store.queue().expect("the demo has a queue");
+    let Outcome::Done(text) = queue.ask(argv, None).await? else { panic!("the demo skipped the request") };
+    time::sleep(Duration::from_secs(1)).await;
+    Ok(text)
 }
 
 pub(super) fn status(store: &Store, pane: u64) -> Option<String> {

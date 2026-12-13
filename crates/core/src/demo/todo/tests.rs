@@ -1,29 +1,13 @@
-use std::time::Duration;
-
 use rstest::rstest;
-use tokio::time;
 
 use crate::cli::todo::{self, TodoItem};
 use crate::demo::DemoTransport;
-use crate::demo::tests::entered;
-use crate::error::Error;
-use crate::queue::Outcome;
+use crate::demo::tests::{asked, entered, owned};
 use crate::store::Store;
 use crate::transport::{self, Output};
 
 const PENDING: usize = 5;
 const CHECKED: usize = 3;
-
-fn owned(argv: &[&str]) -> Vec<String> {
-    argv.iter().map(|&word| word.to_owned()).collect()
-}
-
-async fn asked(store: &Store, argv: Vec<String>) -> Result<String, Error> {
-    let queue = store.queue().expect("the demo has a queue");
-    let Outcome::Done(text) = queue.ask(argv, None).await? else { panic!("the demo skipped the request") };
-    time::sleep(Duration::from_secs(1)).await;
-    Ok(text)
-}
 
 fn listed(store: &Store) -> Vec<TodoItem> {
     store.todos().expect("the demo follows the app")
