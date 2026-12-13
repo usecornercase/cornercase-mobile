@@ -252,7 +252,7 @@ describe('App wiring', () => {
     )
     expect(source).toContain('{:else} <NoMachines onadded={added} ondemo={() => void tryDemo().catch(toasts.failed)} /> {/if}')
     expect(source).toContain(
-      "{#snippet board()} <Board machine={current.machine} agents={current.agents} connection={current.connection} {closer} {selected} below={barHeight} {failed} onopen={choose} onstart={start} onmachines={() => covers.picker()} onscheduled={() => router.settle({ name: 'scheduled' })} /> {/snippet}",
+      "{#snippet board()} <Board machine={current.machine} agents={current.agents} connection={current.connection} {closer} {selected} below={barHeight} {failed} onopen={choose} onstart={start} onmachines={() => covers.picker()} onscheduled={() => router.settle({ name: 'scheduled' })} press={commands.keys} onfailed={(message) => toasts.push({ level: 'error', message })} /> {/snippet}",
     )
     expect(source).toContain(
       'const toastsBelow = $derived(viewed !== undefined ? terminalHead : barred ? barHeight : 0)',

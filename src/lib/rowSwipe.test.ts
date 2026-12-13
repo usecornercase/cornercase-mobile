@@ -98,6 +98,10 @@ describe('RowSwipe', () => {
   })
 
   describe('opening', () => {
+    it('opens as wide as two actions of 76 px, Esc and Close', () => {
+      expect([OPEN_WIDTH, OPEN_WIDTH / 2]).toEqual([152, 76])
+    })
+
     it('follows the finger to the left', () => {
       expect(dragged(-OPEN_WIDTH / 2).move(1, [X - OPEN_WIDTH / 2, Y])).toEqual({
         state: 'claimed',
@@ -105,7 +109,7 @@ describe('RowSwipe', () => {
       })
     })
 
-    it('stops at the width of the button', () => {
+    it('stops at the width of the two actions', () => {
       expect(dragged(-OPEN_WIDTH * 3).move(1, [X - OPEN_WIDTH * 3, Y])).toEqual({ state: 'claimed', offset: OPEN })
     })
 
