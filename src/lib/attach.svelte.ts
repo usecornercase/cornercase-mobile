@@ -3,13 +3,24 @@ import { messageOf } from './toasts'
 
 export type AttachImage = typeof commands.attach
 
+export type AttachPasted = typeof commands.attachPasted
+
+export type AcceptPastes = typeof commands.acceptPastes
+
 export type PasteAttached = typeof commands.pasteAttached
 
 export type Unpaste = typeof commands.unpaste
 
 export type Discard = typeof commands.discard
 
-export type Images = { attach: AttachImage; paste: PasteAttached; unpaste: Unpaste; discard: Discard }
+export type Images = {
+  attach: AttachImage
+  attachPasted: AttachPasted
+  acceptPastes: AcceptPastes
+  paste: PasteAttached
+  unpaste: Unpaste
+  discard: Discard
+}
 
 export type Placed = { paste: number; path: string }
 
@@ -104,9 +115,26 @@ export class Attachments {
     if (this.attaching || this.full) {
       return null
     }
+    return this.#attached(this.#images.attach)
+  }
+
+  async attachPasted(): Promise<string | null> {
+    if (this.attaching) {
+      return null
+    }
+    return this.#attached(this.#images.attachPasted)
+  }
+
+  async accept(on: boolean): Promise<void> {
+    await Promise.resolve()
+      .then(() => this.#images.acceptPastes(on))
+      .catch(() => null)
+  }
+
+  async #attached(asked: AttachImage): Promise<string | null> {
     this.attaching = true
     try {
-      const answer = await this.#images.attach(this.pane)
+      const answer = await asked(this.pane)
       if (answer.status === 'error') {
         return answer.error.message
       }

@@ -8,6 +8,7 @@ import {
   staysOnTheMachine,
   stillOnTheMachine,
   toldOf,
+  type AcceptPastes,
   type AttachImage,
   type Discard,
   type Images,
@@ -46,8 +47,12 @@ const unpasted: Unpaste = (pane, path) => Promise.resolve({ status: 'ok', data: 
 
 const discarded: Discard = () => Promise.resolve()
 
+const accepted: AcceptPastes = () => Promise.resolve({ status: 'ok', data: null })
+
 const images = (changes: Partial<Images> = {}): Images => ({
   attach: stored,
+  attachPasted: stored,
+  acceptPastes: accepted,
   paste: pasted,
   unpaste: unpasted,
   discard: discarded,
@@ -141,7 +146,7 @@ describe('Attachments, attaching', () => {
   it.each<[string, Answer]>([
     ['a photo over the most cornercase pastes', refused('the image is over 32 MiB, the most cornercase pastes', 'image_too_large')],
     ['an empty photo', refused('the image is empty: there is nothing to paste', 'image_empty')],
-    ['a photo that cannot be read', refused('cannot pick a photo: the photo cannot be read: gone', 'picker')],
+    ['a photo that cannot be read', refused('cannot pick a photo: the image cannot be read: gone', 'picker')],
     ['a full pane', refused('at most 4 images can wait to be sent', 'attached_full')],
     ['images taking too much memory', refused('the images waiting to be sent take too much memory', 'attached_full')],
     ['no machine', refused('no machine is connected', 'not_connected')],
@@ -158,6 +163,91 @@ describe('Attachments, attaching', () => {
     expect(attachments.attaching).toBe(false)
     await attachments.attach()
     expect(attachments.chips.length).toBe(1)
+  })
+})
+
+describe('Attachments, pasting from the clipboard', () => {
+  it('asks for the image pasted in its pane and shows it as a chip', async () => {
+    const attachPasted = vi.fn(stored)
+    const attach = vi.fn(stored)
+    const attachments = new Attachments(PANE, images({ attach, attachPasted }))
+    expect(await attachments.attachPasted()).toBeNull()
+    expect([attachPasted.mock.calls, attach.mock.calls]).toEqual([[[PANE]], []])
+    expect(attachments.chips).toEqual([{ id: 1, name: 'IMG_0042.jpg', size: '47 KiB', thumbnail: THUMBNAIL, pasted: null }])
+  })
+
+  it('shows no chip and tells nothing when the app holds no pasted image', async () => {
+    const attachments = new Attachments(PANE, images({ attachPasted: answered({ status: 'ok', data: null }) }))
+    expect(await attachments.attachPasted()).toBeNull()
+    expect([attachments.attaching, attachments.chips]).toEqual([false, []])
+  })
+
+  it.each<[string, Answer]>([
+    ['an image that cannot be read', refused('cannot paste the image: the image cannot be decoded', 'clipboard')],
+    ['an image over the most cornercase pastes', refused('the image is over 32 MiB, the most cornercase pastes', 'image_too_large')],
+  ])('gives the reason of %s, and shows no chip', async (_, answer) => {
+    const attachments = new Attachments(PANE, images({ attachPasted: answered(answer) }))
+    expect(await attachments.attachPasted()).toBe(answer.status === 'error' ? answer.error.message : null)
+    expect([attachments.attaching, attachments.chips]).toEqual([false, []])
+  })
+
+  it('gives the message of a rejected call', async () => {
+    const attachments = new Attachments(PANE, images({ attachPasted: () => Promise.reject(new Error('no window')) }))
+    expect(await attachments.attachPasted()).toBe('no window')
+    expect(attachments.attaching).toBe(false)
+  })
+
+  it('is attaching until the answer, and ignores a second paste meanwhile', async () => {
+    let open: (answer: Answer) => void = () => {}
+    const attachPasted = vi.fn<AttachImage>(() => new Promise((resolve) => (open = resolve)))
+    const attachments = new Attachments(PANE, images({ attachPasted }))
+    const attached = attachments.attachPasted()
+    expect(attachments.attaching).toBe(true)
+    expect(await attachments.attachPasted()).toBeNull()
+    open({ status: 'ok', data: image(1) })
+    await attached
+    expect(attachPasted).toHaveBeenCalledTimes(1)
+    expect([attachments.attaching, attachments.chips.length]).toEqual([false, 1])
+  })
+
+  it('ignores a paste while the picker is open', async () => {
+    let open: (answer: Answer) => void = () => {}
+    const attachPasted = vi.fn(stored)
+    const attachments = new Attachments(PANE, images({ attach: () => new Promise((resolve) => (open = resolve)), attachPasted }))
+    const picked = attachments.attach()
+    expect(await attachments.attachPasted()).toBeNull()
+    open({ status: 'ok', data: image(1) })
+    await picked
+    expect([attachPasted.mock.calls.length, attachments.chips.length]).toEqual([0, 1])
+  })
+
+  it(`still asks with ${MAX_ATTACHED} images kept, to tell why no more are taken`, async () => {
+    const full = refused('at most 4 images can wait to be sent', 'attached_full')
+    const attachPasted = vi.fn(answered(full))
+    const attachments = await holding(MAX_ATTACHED, { attachPasted })
+    expect(await attachments.attachPasted()).toBe('at most 4 images can wait to be sent')
+    expect([attachPasted.mock.calls.length, attachments.chips.length]).toEqual([1, MAX_ATTACHED])
+  })
+})
+
+describe('Attachments, accepting pastes', () => {
+  it.each([true, false])('tells the app to accept pasted images: %s', async (on) => {
+    const acceptPastes = vi.fn(accepted)
+    await new Attachments(PANE, images({ acceptPastes })).accept(on)
+    expect(acceptPastes.mock.calls).toEqual([[on]])
+  })
+
+  it.each<[string, AcceptPastes]>([
+    ['refused', () => Promise.resolve({ status: 'error', error: { code: 'clipboard', message: 'no plugin' } })],
+    ['rejected', () => Promise.reject(new Error('IPC is gone'))],
+    [
+      'thrown',
+      () => {
+        throw new Error('no bridge')
+      },
+    ],
+  ])('says nothing when the app %s it', async (_, acceptPastes) => {
+    await expect(new Attachments(PANE, images({ acceptPastes })).accept(true)).resolves.toBeUndefined()
   })
 })
 

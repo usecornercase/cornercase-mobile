@@ -4,6 +4,7 @@ import PhotosUI
 import Tauri
 import UIKit
 import UniformTypeIdentifiers
+import WebKit
 
 struct Picked: Encodable {
   let path: String
@@ -20,16 +21,32 @@ struct Failure: Error {
   let message: String
 }
 
+struct AcceptArgs: Decodable {
+  let on: Bool
+}
+
 enum Shrinking {
   static let maxSide = 2048
   static let jpegQuality = 0.85
   static let thumbnailSide = 192
   static let thumbnailQuality = 0.7
 
-  static func shrink(_ url: URL, named name: String?) throws -> Picked {
-    guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
-      throw Failure(message: "the photo cannot be read")
+  static func source(at url: URL) throws -> CGImageSource {
+    try readable(CGImageSourceCreateWithURL(url as CFURL, nil))
+  }
+
+  static func source(of data: Data) throws -> CGImageSource {
+    try readable(CGImageSourceCreateWithData(data as CFData, nil))
+  }
+
+  static func readable(_ source: CGImageSource?) throws -> CGImageSource {
+    guard let source else {
+      throw Failure(message: "the image cannot be read")
     }
+    return source
+  }
+
+  static func shrink(_ source: CGImageSource, named name: String?) throws -> Picked {
     let png = CGImageSourceGetType(source).map { $0 as String == UTType.png.identifier } ?? false
     let image = try thumbnail(of: source, side: maxSide)
     let target = temporary(png ? "png" : "jpg")
@@ -61,7 +78,7 @@ enum Shrinking {
       kCGImageSourceCreateThumbnailFromImageAlways: true,
     ]
     guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
-      throw Failure(message: "the photo cannot be decoded")
+      throw Failure(message: "the image cannot be decoded")
     }
     return image
   }
@@ -78,20 +95,72 @@ enum Shrinking {
       let destination = CGImageDestinationCreateWithURL(
         target as CFURL, type.identifier as CFString, 1, nil)
     else {
-      throw Failure(message: "the photo cannot be written")
+      throw Failure(message: "the image cannot be written")
     }
     let properties: [CFString: Any] =
       type == .png ? [:] : [kCGImageDestinationLossyCompressionQuality: quality]
     CGImageDestinationAddImage(destination, image, properties as CFDictionary)
     guard CGImageDestinationFinalize(destination) else {
       try? FileManager.default.removeItem(at: target)
-      throw Failure(message: "the photo cannot be written")
+      throw Failure(message: "the image cannot be written")
     }
   }
 }
 
 class PhotosPlugin: Plugin, PHPickerViewControllerDelegate, UIAdaptivePresentationControllerDelegate {
+  static let pastedEvent = "imagepaste"
+
   private var pending: Invoke?
+  private weak var webview: WKWebView?
+  private var accepts = false
+  private var held: Copied?
+
+  override func load(webview: WKWebView) {
+    self.webview = webview
+    PasteHook.install(
+      on: webview,
+      offered: { [weak self] in self?.offersPaste ?? false },
+      taken: { [weak self] in self?.tookPaste() ?? false })
+  }
+
+  @objc public func accept(_ invoke: Invoke) throws {
+    let args = try invoke.parseArgs(AcceptArgs.self)
+    DispatchQueue.main.async {
+      self.accepts = args.on
+      if !args.on {
+        self.held = nil
+      }
+      invoke.resolve()
+    }
+  }
+
+  @objc public func pasted(_ invoke: Invoke) {
+    DispatchQueue.main.async {
+      guard let copied = self.held else {
+        invoke.resolve(Cancelled())
+        return
+      }
+      self.held = nil
+      DispatchQueue.global(qos: .userInitiated).async {
+        Self.answer(invoke) {
+          try Shrinking.shrink(Shrinking.source(of: copied.data), named: copied.name)
+        }
+      }
+    }
+  }
+
+  private var offersPaste: Bool {
+    accepts && Clipboard.offered
+  }
+
+  private func tookPaste() -> Bool {
+    guard accepts, let copied = Clipboard.taken() else {
+      return false
+    }
+    held = copied
+    webview?.evaluateJavaScript("dispatchEvent(new CustomEvent('\(Self.pastedEvent)'))")
+    return true
+  }
 
   @objc public func pick(_ invoke: Invoke) {
     DispatchQueue.main.async {
@@ -147,13 +216,17 @@ class PhotosPlugin: Plugin, PHPickerViewControllerDelegate, UIAdaptivePresentati
         invoke.reject("the photo cannot be loaded: \(error?.localizedDescription ?? "no file")")
         return
       }
-      do {
-        invoke.resolve(try Shrinking.shrink(url, named: name))
-      } catch let failure as Failure {
-        invoke.reject(failure.message)
-      } catch {
-        invoke.reject("\(error)")
-      }
+      Self.answer(invoke) { try Shrinking.shrink(Shrinking.source(at: url), named: name) }
+    }
+  }
+
+  private static func answer(_ invoke: Invoke, with shrinking: () throws -> Picked) {
+    do {
+      invoke.resolve(try shrinking())
+    } catch let failure as Failure {
+      invoke.reject(failure.message)
+    } catch {
+      invoke.reject("\(error)")
     }
   }
 }

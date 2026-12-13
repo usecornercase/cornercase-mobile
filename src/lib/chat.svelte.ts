@@ -470,10 +470,18 @@ export class Chat {
   }
 
   async attach(): Promise<string | null> {
+    return this.#attaching(() => this.attachments.attach())
+  }
+
+  async attachPasted(): Promise<string | null> {
+    return this.#attaching(() => this.attachments.attachPasted())
+  }
+
+  async #attaching(attached: () => Promise<string | null>): Promise<string | null> {
     if (!this.canPress) {
       return null
     }
-    const failed = await this.attachments.attach()
+    const failed = await attached()
     if (this.gone) {
       void this.attachments.release()
     }

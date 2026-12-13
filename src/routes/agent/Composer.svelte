@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Toast } from '../../lib/bindings'
   import type { Chat } from '../../lib/chat.svelte'
+  import { onImagePaste } from '../../lib/imagePaste'
   import { sendOnKey } from '../../lib/keys'
   import Icon from '../../lib/ui/Icon.svelte'
   import Spinner from '../../lib/ui/Spinner.svelte'
@@ -36,6 +37,20 @@
       onfailed(failed)
     }
   }
+
+  const pasteImage = async () => {
+    const failed = await chat.attachPasted()
+    if (failed !== null) {
+      onfailed(failed)
+    }
+  }
+
+  $effect(() => onImagePaste(globalThis, () => void pasteImage()))
+
+  $effect(() => {
+    const { attachments } = chat
+    return () => void attachments.accept(false)
+  })
 
   const remove = async (id: number) => {
     const told = await chat.remove(id)
@@ -115,7 +130,15 @@
       <Icon name="keyboard" size={22} />
     </button>
     <div class="field">
-      <TextArea bare label="Answer" placeholder="Answer {agent}" bind:value={chat.draft} onkeydown={(event) => sendOnKey(event, chat)} />
+      <TextArea
+        bare
+        label="Answer"
+        placeholder="Answer {agent}"
+        bind:value={chat.draft}
+        onkeydown={(event) => sendOnKey(event, chat)}
+        onfocus={() => void chat.attachments.accept(true)}
+        onblur={() => void chat.attachments.accept(false)}
+      />
     </div>
     <button
       class="send"
