@@ -6,8 +6,10 @@ export type KeyName = 'esc' | 'tab' | 'up' | 'down' | 'left' | 'right' | 'enter'
 
 export type KeyButton = { label: string; name: string; key: KeyName; icon?: IconName }
 
+export const ESC: KeyButton = { label: 'Esc', name: 'Escape', key: 'esc' }
+
 export const ROW: readonly KeyButton[] = [
-  { label: 'Esc', name: 'Escape', key: 'esc' },
+  ESC,
   { label: 'Tab', name: 'Tab', key: 'tab' },
   { label: '↑', name: 'Up', key: 'up', icon: 'arrow-up' },
   { label: '↓', name: 'Down', key: 'down', icon: 'arrow-down' },
