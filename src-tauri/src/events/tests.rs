@@ -11,8 +11,8 @@ use cornercase_core::machines::pick::PickConfig;
 use cornercase_core::machines::route::Route;
 use cornercase_core::protocol::{APP_ROUTES, USAGE_EXIT};
 use cornercase_core::terminal::question::Choice;
-use cornercase_core::transport::Transport;
 use cornercase_core::transport::fake::FakeTransport;
+use cornercase_core::transport::{Exit, Transport};
 use rstest::rstest;
 use serde_json::{Value, json};
 use tokio::time;
@@ -72,6 +72,17 @@ fn one_by_one(snapshots: &[String]) -> FakeTransport {
         snapshots.iter().map(|snapshot| FakeTransport::default().answer(STATUS, &[snapshot], &[], 0)).collect();
     watches.push(FakeTransport::default().open(STATUS, &[]));
     by_call(serving(&[]), STATUS, watches)
+}
+
+fn app_with(revision: u64, todos: &Value) -> String {
+    json!({ "boot": BOOT, "revision": revision, "version": "app", "todos": todos }).to_string()
+}
+
+fn apps_one_by_one(fake: FakeTransport, lines: &[String]) -> FakeTransport {
+    let mut apps: Vec<FakeTransport> =
+        lines.iter().map(|line| FakeTransport::default().answer(APP, &[line], &[], 0)).collect();
+    apps.push(FakeTransport::default().open(APP, &[]));
+    by_call(fake, APP, apps)
 }
 
 fn with_claude(revision: u64, status: &str) -> String {
@@ -229,14 +240,16 @@ mod the_forwarder {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn sends_only_the_connection_and_the_agents() {
+    async fn sends_only_the_connection_the_agents_and_the_todos() {
         let studio = Studio::new();
         let recorder = watched(studio.id, serving(&[snapshot(BOOT, 7, "first")]), studio.state.shared_machines());
         settle().await;
         assert!(recorder.toasts().is_empty(), "{:?}", recorder.toasts());
         let agents = AgentsChanged { machine: studio.id.0, agents: Some(Vec::new()) };
         assert_eq!(recorder.agents(), [agents]);
-        assert_eq!(recorder.all().len(), recorder.connections().len() + recorder.agents().len());
+        assert_eq!(recorder.todos(), [TodosChanged { machine: studio.id.0, todos: Some(Vec::new()) }]);
+        let forwarded = recorder.connections().len() + recorder.agents().len() + recorder.todos().len();
+        assert_eq!(recorder.all().len(), forwarded);
     }
 
     #[tokio::test(start_paused = true)]
@@ -342,7 +355,8 @@ mod learning_the_routes {
         let studio = Studio::new();
         let recorder = watched(studio.id, fake, studio.state.shared_machines());
         settle().await;
-        assert_eq!(recorder.all().len(), recorder.connections().len() + recorder.agents().len());
+        let forwarded = recorder.connections().len() + recorder.agents().len() + recorder.todos().len();
+        assert_eq!(recorder.all().len(), forwarded);
         assert_eq!(
             recorder.connections(),
             [changed(studio.id, ConnectionView::Connecting), changed(studio.id, connected())]
@@ -425,6 +439,76 @@ mod the_agents {
         let recorder = watched(studio.id, restarting(), studio.state.shared_machines());
         settle().await;
         assert_eq!(rows(&recorder), [Some(Vec::new()), None]);
+    }
+}
+
+mod the_todos {
+    use super::*;
+
+    fn item(id: u64, text: &str, done: bool) -> TodoItem {
+        TodoItem { id, text: text.to_owned(), done }
+    }
+
+    fn pending() -> Value {
+        json!([{ "id": 1, "text": "Clean the old worktrees", "done": false }])
+    }
+
+    fn texts(recorder: &Recorder) -> Vec<Option<Vec<TodoItem>>> {
+        recorder.todos().into_iter().map(|changed| changed.todos).collect()
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn are_sent_when_the_app_line_comes() {
+        let studio = Studio::new();
+        let fake = apps_one_by_one(serving(&[snapshot(BOOT, 7, "first")]), &[app_with(1, &pending())]);
+        let recorder = watched(studio.id, fake, studio.state.shared_machines());
+        settle().await;
+        let todos = TodosChanged { machine: studio.id.0, todos: Some(vec![item(1, "Clean the old worktrees", false)]) };
+        assert_eq!(recorder.todos(), [todos]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn are_sent_once_while_the_app_lines_keep_the_same_items() {
+        let studio = Studio::new();
+        let lines = [app_with(1, &pending()), app_with(2, &pending())];
+        let fake = apps_one_by_one(serving(&[snapshot(BOOT, 7, "first")]), &lines);
+        let (store, recorder) = watching(studio.id, fake, studio.state.shared_machines());
+        settle().await;
+        assert_eq!(store.app().map(|app| app["revision"].clone()), Some(json!(2)));
+        assert_eq!(texts(&recorder), [Some(vec![item(1, "Clean the old worktrees", false)])]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn are_sent_again_when_an_item_changes() {
+        let studio = Studio::new();
+        let checked = json!([{ "id": 1, "text": "Clean the old worktrees", "done": true }]);
+        let lines = [app_with(1, &pending()), app_with(2, &checked)];
+        let fake = apps_one_by_one(serving(&[snapshot(BOOT, 7, "first")]), &lines);
+        let recorder = watched(studio.id, fake, studio.state.shared_machines());
+        settle().await;
+        let expected = [
+            Some(vec![item(1, "Clean the old worktrees", false)]),
+            Some(vec![item(1, "Clean the old worktrees", true)]),
+        ];
+        assert_eq!(texts(&recorder), expected);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn are_sent_as_none_after_a_restart() {
+        let studio = Studio::new();
+        let ending = FakeTransport::default().script(STATUS, |_, _| async {
+            time::sleep(Duration::from_secs(5)).await;
+            Ok(Exit { code: 0, stderr: String::new() })
+        });
+        let watches = vec![ending, FakeTransport::default().open(STATUS, &[])];
+        let apps = vec![
+            FakeTransport::default().open(APP, &[&app_with(1, &pending())]),
+            FakeTransport::default().open(APP, &[]),
+        ];
+        let fake = by_call(by_call(restarting(), STATUS, watches), APP, apps);
+        let recorder = watched(studio.id, fake, studio.state.shared_machines());
+        settle().await;
+        assert_eq!(texts(&recorder), [Some(vec![item(1, "Clean the old worktrees", false)]), None]);
     }
 }
 
@@ -534,6 +618,10 @@ mod an_event {
         Emitted::Agents(AgentsChanged { machine: 7, agents: None }),
         json!({ "machine": 7, "agents": null })
     )]
+    #[case::todos_changed(
+        Emitted::Todos(TodosChanged { machine: 7, todos: Some(vec![TodoItem { id: 3, text: "ship".to_owned(), done: true }]) }),
+        json!({ "machine": 7, "todos": [{ "id": 3, "text": "ship", "done": true }] })
+    )]
     #[case::pane_status_changed_after_a_drop(
         Emitted::PaneStatus(PaneStatusChanged { machine: 7, pane: None }),
         json!({ "machine": 7, "pane": null })
@@ -557,6 +645,7 @@ mod an_event {
         let json = match event {
             Emitted::Connection(changed) => serde_json::to_value(changed),
             Emitted::Agents(changed) => serde_json::to_value(changed),
+            Emitted::Todos(changed) => serde_json::to_value(changed),
             Emitted::PaneStatus(changed) => serde_json::to_value(changed),
             Emitted::LastMessage(changed) => serde_json::to_value(changed),
             Emitted::Terminal(changed) => serde_json::to_value(changed),
@@ -572,6 +661,7 @@ mod an_event {
         let names = [
             ConnectionChanged::NAME,
             AgentsChanged::NAME,
+            TodosChanged::NAME,
             PaneStatusChanged::NAME,
             LastMessageChanged::NAME,
             TerminalChanged::NAME,
@@ -582,6 +672,7 @@ mod an_event {
         let kebab = [
             "connection-changed",
             "agents-changed",
+            "todos-changed",
             "pane-status-changed",
             "last-message-changed",
             "terminal-changed",
@@ -606,6 +697,11 @@ mod the_app {
         Emitted::Agents(AgentsChanged { machine: 7, agents: Some(Vec::new()) }),
         "agents-changed",
         json!({ "machine": 7, "agents": [] })
+    )]
+    #[case::todos_changed(
+        Emitted::Todos(TodosChanged { machine: 7, todos: None }),
+        "todos-changed",
+        json!({ "machine": 7, "todos": null })
     )]
     #[case::pane_status_changed(
         Emitted::PaneStatus(PaneStatusChanged { machine: 7, pane: Some(4) }),
@@ -655,5 +751,16 @@ mod a_change {
     #[case::reopened(Change::Reopened, false)]
     fn touches_the_agents_only_when_a_row_may_change(#[case] change: Change, #[case] touches: bool) {
         assert_eq!(touches_agents(&change), touches);
+    }
+
+    #[rstest]
+    #[case::app(Change::App, true)]
+    #[case::session(Change::Session, false)]
+    #[case::status(event(What::Status { agent: "claude".into(), from: None, to: Some("waiting".into()) }), false)]
+    #[case::connection(Change::Connection(Connection::Connecting), false)]
+    #[case::reopened(Change::Reopened, false)]
+    #[case::warning(Change::Warning(Error::Dropped), false)]
+    fn touches_the_todos_only_with_an_app_line(#[case] change: Change, #[case] touches: bool) {
+        assert_eq!(touches_todos(&change), touches);
     }
 }

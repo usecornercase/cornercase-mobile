@@ -75,6 +75,7 @@ pub const REQUIRED: Required = Required {
         "pull-request",
         "usage",
         "recap",
+        "todo",
     ],
     features: &[
         "boot",
@@ -105,6 +106,7 @@ pub const REQUIRED: Required = Required {
         "status-since",
         "machine-usage",
         "recap",
+        "todo-panel",
     ],
     streams: &[("events", 1), ("watch", 1), ("app", 1), ("surface", 1), ("view", 1), ("changes", 1), ("files", 1)],
 };

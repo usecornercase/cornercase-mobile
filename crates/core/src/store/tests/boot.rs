@@ -119,6 +119,7 @@ mod a_restart {
         assert_eq!(connections(&changes), expected);
         assert!(changes.contains(&Change::Session) && changes.contains(&Change::App));
         assert_eq!((store.session(), store.agents(), store.app()), (None, None, None));
+        assert_eq!(store.todos(), None);
         let replies = (hung.now_or_never(), queued.now_or_never());
         assert_eq!(replies, (Some(Err(Error::Unanswered)), Some(Ok(Outcome::Skipped))));
         assert_eq!(contracts(&asked), 2);

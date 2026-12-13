@@ -1,0 +1,10 @@
+[
+  { "text": "Show the order number on the confirmation page", "done": false },
+  { "text": "Try the recap at Monday's stand-up", "done": false },
+  { "text": "Cache the forecast for offline use", "done": false },
+  { "text": "Ask about Apple Pay in the EU", "done": false },
+  { "text": "Clean the old worktrees", "done": false },
+  { "text": "Move the forecast cache to Swift 6", "done": true },
+  { "text": "Round the cart totals to the cent", "done": true },
+  { "text": "Write the copy for the empty cart", "done": true }
+]

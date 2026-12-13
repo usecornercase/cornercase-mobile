@@ -26,7 +26,7 @@ impl World {
 
     pub(super) fn app(&self) -> String {
         let session = &self.session;
-        json!({ "revision": session.revision, "version": session.version, "boot": session.boot, "todos": [], "queue": [] })
+        json!({ "revision": session.revision, "version": session.version, "boot": session.boot, "todos": self.todos, "queue": [] })
             .to_string()
     }
 

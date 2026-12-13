@@ -63,6 +63,9 @@ export const commands = {
 	startFlow: (form: StartFlow) => typedError<FlowStarted_Serialize, CommandError>(__TAURI_INVOKE("start_flow", { form })),
 	usage: (every: boolean, cached: boolean) => typedError<Usage_Serialize, CommandError>(__TAURI_INVOKE("usage", { every, cached })),
 	recap: (range: Range, fresh: boolean) => typedError<Recap_Serialize, CommandError>(__TAURI_INVOKE("recap", { range, fresh })),
+	todos: () => __TAURI_INVOKE<TodoItem_Serialize[] | null>("todos"),
+	todoAdd: (text: string) => typedError<null, CommandError>(__TAURI_INVOKE("todo_add", { text })),
+	todoCheck: (id: number, done: boolean) => typedError<null, CommandError>(__TAURI_INVOKE("todo_check", { id, done })),
 };
 
 /** Events */
@@ -75,6 +78,7 @@ export const events = {
 	questionChanged: makeEvent<QuestionChanged_Serialize, QuestionChanged_Deserialize>("question-changed"),
 	terminalChanged: makeEvent<TerminalChanged_Serialize, TerminalChanged_Deserialize>("terminal-changed"),
 	toast: makeEvent<Toast, Toast>("toast"),
+	todosChanged: makeEvent<TodosChanged_Serialize, TodosChanged_Deserialize>("todos-changed"),
 };
 
 /* Constants */
@@ -1612,6 +1616,32 @@ export type Toast = {
 };
 
 export type ToastLevel = "info" | "error";
+
+export type TodoItem = TodoItem_Serialize | TodoItem_Deserialize;
+
+export type TodoItem_Deserialize = {
+	id?: number,
+	text?: string,
+	done?: boolean,
+};
+
+export type TodoItem_Serialize = {
+	id: number,
+	text: string,
+	done: boolean,
+};
+
+export type TodosChanged = TodosChanged_Serialize | TodosChanged_Deserialize;
+
+export type TodosChanged_Deserialize = {
+	machine: number,
+	todos?: TodoItem_Deserialize[] | null,
+};
+
+export type TodosChanged_Serialize = {
+	machine: number,
+	todos: TodoItem_Serialize[] | null,
+};
 
 export type UnderlineKind = UnderlineKind_Serialize | UnderlineKind_Deserialize;
 

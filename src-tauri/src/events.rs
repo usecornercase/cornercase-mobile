@@ -7,6 +7,7 @@ use cornercase_core::board::AgentRow;
 use cornercase_core::cli::changes::{Mode, Summary};
 use cornercase_core::cli::events::{Event as CliEvent, What};
 use cornercase_core::cli::surface::{Colours, Cursor, Modes, Size};
+use cornercase_core::cli::todo::TodoItem;
 use cornercase_core::error::Error;
 use cornercase_core::machines::MachineId;
 use cornercase_core::machines::learned::ask_routes;
@@ -36,6 +37,13 @@ pub(crate) struct AgentsChanged {
     #[specta(type = u32)]
     pub(crate) machine: u64,
     pub(crate) agents: Option<Vec<AgentRow>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type, Event)]
+pub(crate) struct TodosChanged {
+    #[specta(type = u32)]
+    pub(crate) machine: u64,
+    pub(crate) todos: Option<Vec<TodoItem>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type, Event)]
@@ -115,6 +123,7 @@ pub(crate) enum ToastLevel {
 pub(crate) enum Emitted {
     Connection(ConnectionChanged),
     Agents(AgentsChanged),
+    Todos(TodosChanged),
     PaneStatus(PaneStatusChanged),
     LastMessage(LastMessageChanged),
     Terminal(TerminalChanged),
@@ -132,6 +141,7 @@ impl<R: Runtime> Emit for AppHandle<R> {
         let sent = match event {
             Emitted::Connection(changed) => changed.emit(self),
             Emitted::Agents(changed) => changed.emit(self),
+            Emitted::Todos(changed) => changed.emit(self),
             Emitted::PaneStatus(changed) => changed.emit(self),
             Emitted::LastMessage(changed) => changed.emit(self),
             Emitted::Terminal(changed) => changed.emit(self),
@@ -161,6 +171,7 @@ pub(crate) async fn forward(
     emit: impl Emit,
 ) {
     let mut sent = None;
+    let mut sent_todos = None;
     let mut learning = None;
     loop {
         let change = tokio::select! {
@@ -175,7 +186,8 @@ pub(crate) async fn forward(
         };
         learning = asking_routes(machine, &store, &machines, &change).or(learning);
         let agents = if touches_agents(&change) { agents_changed(machine, &store, &mut sent) } else { None };
-        for event in translated(machine, &machines, change).into_iter().chain(agents) {
+        let todos = if touches_todos(&change) { todos_changed(machine, &store, &mut sent_todos) } else { None };
+        for event in translated(machine, &machines, change).into_iter().chain(agents).chain(todos) {
             emit.emit(event);
         }
     }
@@ -237,6 +249,22 @@ fn agents_changed(machine: MachineId, store: &Store, sent: &mut Option<Vec<Agent
     }
     sent.clone_from(&agents);
     Some(Emitted::Agents(AgentsChanged { machine: machine.0, agents }))
+}
+
+fn touches_todos(change: &Change) -> bool {
+    match change {
+        Change::App => true,
+        Change::Event(_) | Change::Connection(_) | Change::Session | Change::Reopened | Change::Warning(_) => false,
+    }
+}
+
+fn todos_changed(machine: MachineId, store: &Store, sent: &mut Option<Vec<TodoItem>>) -> Option<Emitted> {
+    let todos = store.todos();
+    if todos == *sent {
+        return None;
+    }
+    sent.clone_from(&todos);
+    Some(Emitted::Todos(TodosChanged { machine: machine.0, todos }))
 }
 
 fn translated(machine: MachineId, machines: &SharedMachines, change: Change) -> Vec<Emitted> {

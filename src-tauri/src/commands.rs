@@ -16,4 +16,5 @@ pub(crate) mod recap;
 pub(crate) mod routes;
 pub(crate) mod start;
 pub(crate) mod terminal;
+pub(crate) mod todo;
 pub(crate) mod usage;

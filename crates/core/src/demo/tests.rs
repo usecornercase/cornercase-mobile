@@ -83,6 +83,11 @@ mod the_streams {
         let (store, _) = entered().await;
         let app = store.app().expect("the demo follows the app");
         assert_eq!(app["boot"], "demo");
+        let todos = store.todos().expect("the demo lists its todos");
+        assert_eq!(
+            todos.first().map(|item| item.text.as_str()),
+            Some("Show the order number on the confirmation page")
+        );
     }
 }
 
@@ -140,6 +145,7 @@ mod anything_else {
     #[case::a_read_without_messages(&["read", "--pane", "4", "--json"])]
     #[case::a_close_without_json(&["close", "--agent", "--pane", "4", "--boot", "demo"])]
     #[case::the_usage_without_json(&["usage"])]
+    #[case::a_todo_without_an_action(&["todo"])]
     #[tokio::test]
     async fn fails_naming_what_was_asked(#[case] argv: &[&str]) {
         let answer = transport::output(&DemoTransport::new(), owned(argv)).await.expect("the demo answers");
