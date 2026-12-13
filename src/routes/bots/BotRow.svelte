@@ -18,13 +18,11 @@
           <span class="time">{listTime(bot.last.at, now)}</span>
         {/if}
       </span>
-      <span class="summary">
-        <span class="preview">{preview(bot)}</span>
-        {#if fresh}
-          <span class="dot"></span>
-        {/if}
-      </span>
+      <span class="preview">{preview(bot)}</span>
     </span>
+    {#if fresh}
+      <span class="dot"></span>
+    {/if}
   </button>
 </li>
 
@@ -40,8 +38,8 @@
     align-items: center;
     gap: 12px;
     width: 100%;
-    min-height: 64px;
-    padding: 10px var(--gutter);
+    min-height: 68px;
+    padding: 12px var(--gutter);
     border: 0;
     background: none;
     color: inherit;
@@ -65,8 +63,7 @@
     min-width: 0;
   }
 
-  .headline,
-  .summary {
+  .headline {
     display: flex;
     align-items: center;
     gap: var(--gap);
@@ -91,7 +88,6 @@
   }
 
   .preview {
-    flex: 1;
     min-width: 0;
     overflow: hidden;
     color: var(--muted);

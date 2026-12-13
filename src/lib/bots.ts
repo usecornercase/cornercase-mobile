@@ -62,7 +62,9 @@ export const preview = (bot: Bot) => {
   return (bot.last === null ? null : lineOf(bot.last)) ?? NOTHING
 }
 
-export const rowName = (bot: Bot) => `${bot.name}, ${preview(bot)}${bot.unread > 0 ? ', new messages' : ''}`
+const working = (bot: Bot) => (thinking(bot) && bot.unread > 0 ? ', working' : '')
+
+export const rowName = (bot: Bot) => `${bot.name}${working(bot)}, ${preview(bot)}${bot.unread > 0 ? ', new messages' : ''}`
 
 export const unreadBots = (bots: Bot[] | null) => (bots ?? []).filter((bot) => bot.unread > 0).length
 

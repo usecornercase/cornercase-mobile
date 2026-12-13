@@ -72,14 +72,14 @@ describe('BotRow', () => {
   it('is one button across the row, named by the bot, its preview and its news', () => {
     const body = row(LIST[0])
     expect(body).toMatch(
-      /<button class="row svelte-[\w-]+ fresh" type="button" aria-label="Reviewer, Left three comments on #41, new messages">/,
+      /<button class="row svelte-[\w-]+ fresh" type="button" aria-label="Reviewer, working, Left three comments on #41, new messages">/,
     )
     expect(row(LIST[1])).toContain('aria-label="Standup, Yesterday: 4 PRs merged"')
   })
 
-  it('is at least 64 px tall, with a rule under it', () => {
+  it('is at least 68 px tall, the face 12 px from its top and bottom, with a rule under it', () => {
     const source = flat(rowSource)
-    expect(source).toContain('min-height: 64px;')
+    expect(source).toContain('min-height: 68px; padding: 12px var(--gutter);')
     expect(source).toContain('.item { margin: 0 calc(-1 * var(--gutter)); border-bottom: 1px solid var(--border); }')
   })
 
@@ -102,10 +102,10 @@ describe('BotRow', () => {
     expect(body).toMatch(/<span class="preview svelte-[\w-]+">No messages yet<\/span>/)
   })
 
-  it('shows a muted preview, in the text colour with a blue dot when the bot has news', () => {
+  it('shows a muted preview, in the text colour with a blue dot at the row\'s end when the bot has news', () => {
     expect(row(LIST[1])).toMatch(/<span class="preview svelte-[\w-]+">Yesterday: 4 PRs merged<\/span>/)
     expect(row(LIST[1])).not.toContain('class="dot')
-    expect(row(LIST[0])).toMatch(/<span class="dot svelte-[\w-]+"><\/span>/)
+    expect(row(LIST[0]).replace(/<!--[^>]*-->/g, '')).toMatch(/<\/span><\/span> <span class="dot svelte-[\w-]+"><\/span><\/button>/)
     const source = flat(rowSource)
     expect(source).toContain('color: var(--muted); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }')
     expect(source).toContain('.fresh .preview { color: var(--text); }')

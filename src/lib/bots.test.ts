@@ -56,6 +56,11 @@ describe('rowName', () => {
     expect(rowName(bot('prs'))).toBe('Prs, prs answered')
     expect(rowName(bot('prs', { unread: 2 }))).toBe('Prs, prs answered, new messages')
   })
+
+  it('says a bot is working when its preview shows an answer instead of Thinking…', () => {
+    expect(rowName(bot('prs', { state: 'thinking', unread: 1 }))).toBe('Prs, working, prs answered, new messages')
+    expect(rowName(bot('prs', { state: 'thinking' }))).toBe('Prs, Thinking…')
+  })
 })
 
 describe('unreadBots', () => {
