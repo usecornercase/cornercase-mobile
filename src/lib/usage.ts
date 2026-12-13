@@ -2,10 +2,9 @@ import type {
   AccountUsage_Serialize as AccountUsage,
   Limit_Serialize as Limit,
   MachineUsage_Serialize as MachineUsage,
+  Severity,
 } from './bindings'
 import { elapsed } from './board'
-
-export type Severity = Limit['severity']
 
 export type UsageTone = 'done' | 'waiting' | 'failed'
 

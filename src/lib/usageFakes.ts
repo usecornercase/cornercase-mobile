@@ -2,9 +2,9 @@ import type {
   AccountUsage_Serialize as AccountUsage,
   Limit_Serialize as Limit,
   MachineUsage_Serialize as MachineUsage,
+  Severity,
   Usage_Serialize as Usage,
 } from './bindings'
-import type { Severity } from './usage'
 import { UsageState, type UsageCalls } from './usage.svelte'
 
 export const NOW = Date.parse('2026-12-13T12:00:00.000Z')
