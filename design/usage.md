@@ -12,10 +12,10 @@ rail's ring (#94), the `Usage` screen and a line under Start's account. Code: `c
   `--machine all` also `"machines"` (left out when none is linked). Upstream: `src/control/usage.rs`,
   `src/cli/usage.rs`, `design/plan-usage.md`. `/cli` lets it through (`cli/reach.rs` refuses only `--remote`,
   `--remote-command`, no command and `start-server`).
-- **Read from a row**: `agent`, `title`, `loading`, `read_at`, `plan`, `limits` (`label`, `percent`, `resets_at`),
+- **Read from a row**: `agent`, `title`, `loading`, `read_at`, `plan`, `limits` (`label`, `percent`, `severity`, `resets_at`),
   `extra`, `notice`, `error`, and, present only with a value, `account` (absent for the agent's own login, which the
   app names `""`, as `AccountChoice`), `label` (else the account's name, else `""`), `active` (absent when false)
-  and `identity`. **Not read**: `age`, `limited`, and a limit's `kind`, `scope` and `severity`. Read leniently, as
+  and `identity`. **Not read**: `age`, `limited`, and a limit's `kind` and `scope`. Read leniently, as
   the other answers (`#[serde(default)]`, unknown keys ignored, a machine's `state` kept as text).
 - **The ages come from `read_at` and the phone's clock**, as the board's `since` does (Board › Since when), not
   from `age`: `age` is right only when the answer is printed, and the screen keeps showing the answer for minutes. A
@@ -53,9 +53,28 @@ rail's ring (#94), the `Usage` screen and a line under Start's account. Code: `c
 
 ## How it shows
 
-- **Orange from 80 %**, the text and the bar, by the percentage alone, as the issue says. Rejected: cornercase's
-  `severity`, the agent's own, which turns at 75 and 90 upstream, so the three places would disagree with the
-  issue's rule.
+- **Colours by each window's severity, as cornercase-terminal** (2026-12-13, #161, decided by the user; its
+  `severity_color` in `src/ui/theme.rs`): `normal` in `--done` (green), `warning` in `--waiting` (orange),
+  `critical` in `--failed` (red). `--accent` colours no usage bar or ring any more.
+  - **The severity is the window's own `severity`** when it is one of the three names, else it comes from the
+    percentage at upstream's thresholds (`Severity::of` in its `src/agents/usage/mod.rs`): `warning` from 75 %,
+    `critical` from 90 %. A missing key, `null` or another word take the percentage. The core decides it
+    (`Severity` in `cli/usage.rs`, read from a private `Window`), so the WebView gets a closed set (`normal`,
+    `warning`, `critical`) and holds no threshold: a window whose severity disagrees with its percentage (50 %
+    `critical`, 95 % `normal`) is coloured by its severity.
+  - **This reverses the earlier rejection of `severity`**, which kept the three places on #85's "orange from 80 %".
+    Now the rule itself is the terminal's, and reading each window's own severity is what makes the phone and the
+    terminal agree on the same window.
+  - **`critical` is taken by its name**, where upstream's `Severity::parse` names only `normal` and `warning` and
+    leaves the rest to the percentage. cornercase prints `critical` only from 90 %, so both agree on every real
+    answer, and the phone still follows if upstream ever trusts the agent's `critical`.
+  - **Bars and the ring are always in the colour; text only from `warning`**: a value at `normal` keeps its line's
+    colour (`--soft`, or muted in Start's line), as the mockups colour text only near the cap. Rejected: upstream's
+    green percentage at `normal`, which would turn most of the Usage screen's text green.
+  - **A line that shows one window** (the footer's line, the ring, Start's others) takes the window with the highest
+    percentage, as before, and that window's severity.
+  - The demo prints no `severity`, so its limits take the percentage's (work's week at 81 % is `warning`).
+  - `NEAR` / `near` (80 %) stay in `src/lib/usage.ts` only for the context chip and sheet (`design/context-use.md`).
 - **The footer** (`Drawer.png`): `Usage` and `All limits ›`, then one line per account with limits: the agent's id
   with a capital and its label (`Claude · work`), the limit closest to its cap (`81% week`, `22% 5 h`: `session
   (5h)` shortened to `5 h`) and a `Meter`. A green dot marks the account agents start with (`active`), read by
@@ -69,8 +88,8 @@ rail's ring (#94), the `Usage` screen and a line under Start's account. Code: `c
   auto`) and the panel still scrolls when its content is taller.
 - **The ring** (#94, `WideRail.png`, `UsageRing`): at the foot of the rail, the highest usage of the machine's
   accounts (`highest` over the footer's lines: the largest `percent`, the first on a tie), a 28 px ring with a 3.5 px
-  stroke, its track `--selected` as the `Meter`'s, its arc from 12 o'clock clockwise, `--accent`, `--waiting` from
-  80 %, and its percentage under it at 11 px / 700. A button to the Usage screen, the rail's only way there, named
+  stroke, its track `--selected` as the `Meter`'s, its arc from 12 o'clock clockwise, in the severity's colour of
+  the highest line's window, and its percentage, in that colour too, under it at 11 px / 700. A button to the Usage screen, the rail's only way there, named
   `Usage, <account> <percent>% <limit>`. Nothing before a read or with no account with limits.
 - **The screen** (`Usage.png`, `src/routes/usage/`): `‹ Agents`, `Usage`, the `Segmented` control (`<machine>` /
   `Every machine`), a card per account (`AccountCard`: dot, `Claude Code · work`, the plan with a capital by CSS,
@@ -105,14 +124,16 @@ rail's ring (#94), the `Usage` screen and a line under Start's account. Code: `c
   count one plan twice.
 - **Start's line** (`StartLater.png`, `UsageNote` under the account picker of the agent's and the issue's form):
   `personal: 8% of 5 h, 19% of the week · work is at 81% of its week`, the chosen account's limits, then each other
-  account of the same agent at 80 % or more, the near percentages in orange. It also shows for an agent without added
+  account of the same agent whose closest limit is at `warning` or more, the percentages at `warning` in orange and
+  at `critical` in red, the others muted as the sentence. It also shows for an agent without added
   accounts (Codex), where the picker hides, named by its title. Nothing shows while nothing is known. Worded by what
   is used, as the mockup, not by what is left. It keeps a field's rhythm (Look › Forms): when the line under the
   last picker is empty (the account picker's error line, or the agent picker's while it has no error, and no
   signed-out note under the account), the note takes its place, about 6 px under the box
   (`StartForm.pickersLeaveRoom`, `margin-top: calc(-16px - var(--gap))`), and it always leaves 22 px under itself
   before the next label. Its others are keyed by their place, since two accounts may share a label. It reads the machine's scope, so the footer's read serves it too.
-- **`Meter`** (`src/lib/ui/Meter.svelte`): a 4 px track in `--selected`, its fill `--accent` or `--waiting`, capped
+- **`Meter`** (`src/lib/ui/Meter.svelte`): a 4 px track in `--selected`, its fill a `tone` (`accent`, the default,
+  `done`, `waiting` or `failed`): usage passes its severity's, the context sheet `accent` or `waiting`; capped
   at 100 %, hidden from VoiceOver since the text beside it says the number.
 
 ## Left out
@@ -126,5 +147,6 @@ rail's ring (#94), the `Usage` screen and a line under Start's account. Code: `c
 
 This task ran no simulator or emulator (the machine was shared): the footer at the bottom of the drawer with a short
 and a tall menu and the safe area under it, the screen in one pane and two, `Every machine` against a cornercase with
-a linked machine, VoiceOver on the cards and the footer, the demo's three places. Whether a signed-out Claude account
+a linked machine, VoiceOver on the cards and the footer, the demo's three places. The severity's three colours
+(#161) were not seen on a device either: they were checked in the rendered markup of the tests. Whether a signed-out Claude account
 answers with an `error` or a `notice` was not seen live (both accounts at hand were signed in); both show.

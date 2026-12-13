@@ -20,10 +20,15 @@ describe('UsageNote', () => {
     expect(text(note('claude', 'personal'))).toBe('personal: 8% of 5 h, 19% of the week · work is at 81% of its week')
   })
 
-  it('colours only the percentages near the cap', () => {
+  it('colours only the percentages from a warning', () => {
     const body = note('claude', 'personal')
-    expect(body).toMatch(/<span class="svelte-[\w-]+ near">81%<\/span>/)
-    expect(body).toMatch(/<span class="svelte-[\w-]+">19%<\/span>/)
+    expect(body).toMatch(/<span class="waiting svelte-[\w-]+">81%<\/span>/)
+    expect(body).toMatch(/<span class="done svelte-[\w-]+">19%<\/span>/)
+  })
+
+  it('turns a critical percentage red', () => {
+    const body = note('claude', '', [account({ limits: [limit('week', 50, null, 'critical')] })])
+    expect(body).toMatch(/<span class="failed svelte-[\w-]+">50%<\/span>/)
   })
 
   it('names an agent without accounts by its title', () => {
@@ -35,7 +40,7 @@ describe('UsageNote', () => {
   })
 
   it('tells apart two accounts near their cap with the same label', () => {
-    const twin = (name: string) => account({ account: name, label: 'work', limits: [limit('week', 90)] })
+    const twin = (name: string) => account({ account: name, label: 'work', limits: [limit('week', 90, null, 'critical')] })
     expect(text(note('claude', '', [twin('a'), twin('b')]))).toBe('work is at 90% of its week · work is at 90% of its week')
   })
 
@@ -52,7 +57,8 @@ describe('UsageNote', () => {
   it.each([
     'margin: 0; padding-bottom: 22px; color: var(--muted); font-size: 13px;',
     '.note.raised { margin-top: calc(-16px - var(--gap)); }',
-    '.near { color: var(--waiting); }',
+    '.waiting { color: var(--waiting); }',
+    '.failed { color: var(--failed); }',
   ])(
     'holds %s',
     (piece) => {

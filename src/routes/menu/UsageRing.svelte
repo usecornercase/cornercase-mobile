@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { footerLines, highest } from '../../lib/usage'
+  import { footerLines, highest, severityTone } from '../../lib/usage'
   import type { UsageState } from '../../lib/usage.svelte'
 
   let { usage, onall }: { usage: UsageState; onall: () => void } = $props()
@@ -9,8 +9,7 @@
 
 {#if top !== null}
   <button
-    class="ring"
-    class:near={top.near}
+    class="ring {severityTone(top.severity)}"
     type="button"
     aria-label="Usage, {top.name} {top.percent}% {top.label}"
     onclick={onall}
@@ -46,11 +45,18 @@
     padding: 0;
     border: 0;
     background: none;
-    color: var(--accent);
   }
 
-  .ring.near {
+  .ring.done {
+    color: var(--done);
+  }
+
+  .ring.waiting {
     color: var(--waiting);
+  }
+
+  .ring.failed {
+    color: var(--failed);
   }
 
   .ring:active {

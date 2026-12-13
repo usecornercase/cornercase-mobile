@@ -924,14 +924,16 @@ export type LastMessageChanged = {
 export type Limit = Limit_Serialize | Limit_Deserialize;
 
 export type Limit_Deserialize = {
-	label?: string,
-	percent?: number,
+	label: string,
+	percent: number,
+	severity: Severity,
 	resets_at?: string | null,
 };
 
 export type Limit_Serialize = {
 	label: string,
 	percent: number,
+	severity: Severity,
 	resets_at: string | null,
 };
 
@@ -1684,6 +1686,8 @@ export type SearchedBy_Serialize = "tracker" | "local" | "other";
 export type Searched_Deserialize = { searched: "found"; found: Found_Deserialize } | { searched: "cancelled" };
 
 export type Searched_Serialize = { searched: "found"; found: Found_Serialize } | { searched: "cancelled" };
+
+export type Severity = "normal" | "warning" | "critical";
 
 export type Shape = Shape_Serialize | Shape_Deserialize;
 

@@ -47,7 +47,7 @@
       <p class="line">{sum}</p>
     {/if}
     {#if percent !== null}
-      <Meter {percent} near={near(percent)} />
+      <Meter {percent} tone={near(percent) ? 'waiting' : 'accent'} />
     {/if}
   {/if}
   {#if breakdown !== null}

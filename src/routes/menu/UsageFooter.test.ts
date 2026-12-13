@@ -1,7 +1,7 @@
 import { render } from 'svelte/server'
 import { describe, expect, it } from 'vitest'
 import { UsageState } from '../../lib/usage.svelte'
-import { MOCKUP, account, answer, never, refusal, stateOf, usage } from '../../lib/usageFakes'
+import { MOCKUP, account, answer, limit, never, refusal, stateOf, usage } from '../../lib/usageFakes'
 import UsageFooter from './UsageFooter.svelte'
 import footerSource from './UsageFooter.svelte?raw'
 
@@ -28,13 +28,22 @@ describe('UsageFooter', () => {
     expect(body.match(/<span class="meter svelte-[\w-]+" aria-hidden="true">/g)).toHaveLength(3)
   })
 
-  it('marks the active account with the green dot and says so, and the near one in orange', async () => {
+  it('marks the active account with the green dot and says so, and colours each line by its severity', async () => {
     const body = footer(await read())
     expect(body).toMatch(
-      /<li class="line svelte-[\w-]+ near"><span class="row svelte-[\w-]+"><span class="name svelte-[\w-]+"><!--\[0?--><span class="dot done svelte-[\w-]+"><\/span><!--\]--> Claude · work <!--\[0?--><span class="spoken">, agents start with it<\/span>/,
+      /<li class="line waiting svelte-[\w-]+"><span class="row svelte-[\w-]+"><span class="name svelte-[\w-]+"><!--\[0?--><span class="dot done svelte-[\w-]+"><\/span><!--\]--> Claude · work <!--\[0?--><span class="spoken">, agents start with it<\/span>/,
     )
     expect(body.match(/class="dot done/g)).toHaveLength(1)
-    expect(body.match(/class="line svelte-[\w-]+ near"/g)).toHaveLength(1)
+    expect(body.match(/class="line waiting svelte-[\w-]+"/g)).toHaveLength(1)
+    expect(body.match(/class="line done svelte-[\w-]+"/g)).toHaveLength(2)
+    expect(body.match(/<span class="fill svelte-[\w-]+ waiting"/g)).toHaveLength(1)
+    expect(body.match(/<span class="fill svelte-[\w-]+ done"/g)).toHaveLength(2)
+  })
+
+  it('turns a critical line red, its value and its meter', async () => {
+    const body = footer(await read([account({ limits: [limit('week', 50, null, 'critical')] })]))
+    expect(body).toMatch(/<li class="line failed svelte-[\w-]+">/)
+    expect(body).toMatch(/<span class="fill svelte-[\w-]+ failed"/)
   })
 
   it('leaves out the accounts without limits', async () => {
@@ -69,7 +78,8 @@ describe('UsageFooter', () => {
     ':global(html.pointing) .all:hover:not(:active) { opacity: 0.85; }',
     'gap: 12px;',
     'margin-bottom: 6px; color: var(--soft); font-size: 14px;',
-    '.near .value { color: var(--waiting); }',
+    '.waiting .value { color: var(--waiting); }',
+    '.failed .value { color: var(--failed); }',
   ])('holds %s', (piece) => {
     expect(flat(footerSource)).toContain(piece)
   })

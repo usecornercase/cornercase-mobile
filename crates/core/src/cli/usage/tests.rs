@@ -12,8 +12,17 @@ fn of(value: &Value) -> Usage {
     shown(&value.to_string())
 }
 
-fn limit(label: &str, percent: u16, resets_at: Option<&str>) -> Limit {
-    Limit { label: label.to_owned(), percent, resets_at: resets_at.map(str::to_owned) }
+fn limit(label: &str, percent: u16, severity: Severity, resets_at: Option<&str>) -> Limit {
+    Limit { label: label.to_owned(), percent, severity, resets_at: resets_at.map(str::to_owned) }
+}
+
+fn severities(account: &AccountUsage) -> Vec<Severity> {
+    account.limits.iter().map(|limit| limit.severity).collect()
+}
+
+fn read_window(window: &Value) -> Limit {
+    let mut accounts = of(&json!({ "agents": [{ "agent": "claude", "limits": [window] }] })).accounts;
+    accounts.remove(0).limits.remove(0)
 }
 
 fn percents(account: &AccountUsage) -> Vec<u16> {
@@ -75,9 +84,9 @@ mod reading {
         assert_eq!(work.title, "Claude Code");
         assert_eq!(work.plan.as_deref(), Some("max"));
         assert_eq!(work.read_at.as_deref(), Some("2026-12-13T11:46:00.000Z"));
-        assert_eq!(work.limits[0], limit("session (5h)", 34, Some("2026-12-13T14:00:00.000Z")));
-        assert_eq!(work.limits[2], limit("week · Opus", 12, Some("2026-12-16T15:00:00.000Z")));
-        assert_eq!(usage.accounts[1].limits[0], limit("session (5h)", 8, None));
+        assert_eq!(work.limits[0], limit("session (5h)", 34, Severity::Normal, Some("2026-12-13T14:00:00.000Z")));
+        assert_eq!(work.limits[2], limit("week · Opus", 12, Severity::Normal, Some("2026-12-16T15:00:00.000Z")));
+        assert_eq!(usage.accounts[1].limits[0], limit("session (5h)", 8, Severity::Normal, None));
         assert_eq!(percents(&usage.accounts[2]), [22, 9]);
     }
 
@@ -147,6 +156,58 @@ mod reading {
     }
 }
 
+mod severity {
+    use super::*;
+
+    #[test]
+    fn reads_the_severity_cornercase_gives_each_window() {
+        assert_eq!(severities(&shown(ACCOUNTS).accounts[0]), [Severity::Normal, Severity::Warning, Severity::Normal]);
+    }
+
+    #[rstest]
+    #[case::normal("normal", 95, Severity::Normal)]
+    #[case::warning("warning", 10, Severity::Warning)]
+    #[case::critical("critical", 10, Severity::Critical)]
+    fn takes_the_named_severity_over_the_percentage(
+        #[case] named: &str,
+        #[case] percent: u16,
+        #[case] expected: Severity,
+    ) {
+        let window = json!({ "label": "week", "percent": percent, "severity": named });
+        assert_eq!(read_window(&window).severity, expected);
+    }
+
+    #[rstest]
+    #[case::nothing_used(0, Severity::Normal)]
+    #[case::under_the_warning(74, Severity::Normal)]
+    #[case::at_the_warning(75, Severity::Warning)]
+    #[case::under_the_critical(89, Severity::Warning)]
+    #[case::at_the_critical(90, Severity::Critical)]
+    #[case::all_used(100, Severity::Critical)]
+    #[case::past_the_cap(999, Severity::Critical)]
+    fn works_it_out_of_the_percentage_without_one(#[case] percent: u16, #[case] expected: Severity) {
+        assert_eq!(read_window(&json!({ "label": "week", "percent": percent })).severity, expected);
+    }
+
+    #[rstest]
+    #[case::null(Value::Null)]
+    #[case::an_unknown_word(json!("dire"))]
+    #[case::an_empty_word(json!(""))]
+    fn works_it_out_of_the_percentage_when_it_does_not_know_the_name(#[case] named: Value) {
+        let window = json!({ "label": "week", "percent": 80, "severity": named });
+        assert_eq!(read_window(&window).severity, Severity::Warning);
+    }
+
+    #[rstest]
+    #[case::normal(Severity::Normal, "normal")]
+    #[case::warning(Severity::Warning, "warning")]
+    #[case::critical(Severity::Critical, "critical")]
+    fn sends_it_by_its_lowercase_name(#[case] severity: Severity, #[case] expected: &str) {
+        let sent = serde_json::to_value(limit("week", 50, severity, None)).expect("serializes");
+        assert_eq!(sent["severity"], expected);
+    }
+}
+
 mod every_machine {
     use super::*;
 
@@ -158,6 +219,7 @@ mod every_machine {
         assert_eq!((work.label.as_str(), work.account.as_str(), work.active), ("work", "", true));
         assert_eq!(work.also_on, ["vps"]);
         assert_eq!(percents(work), [40, 83]);
+        assert_eq!(severities(work), [Severity::Normal, Severity::Warning]);
         assert_eq!(work.read_at.as_deref(), Some("2026-12-13T11:47:30.000Z"));
     }
 

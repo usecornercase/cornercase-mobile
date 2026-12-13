@@ -64,13 +64,21 @@ describe('Usage', () => {
       expect(body).toContain('Codex plus just now session (5h) 22% · resets in 3h 41m week 9% · resets in 4d 10h')
     })
 
-    it('names each card, marks the active one with the green dot and the near limits in orange', async () => {
+    it('names each card, marks the active one with the green dot and each limit by its severity', async () => {
       const body = screen(await shownWith(usage()))
       expect(body).toMatch(/<section aria-label="Claude Code · work"><div class="glass/)
       expect(body).toMatch(/<span class="dot done svelte-[\w-]+"><\/span><!--\]--> <!---->\s*<h2 class="name svelte-[\w-]+">Claude Code · work/)
       expect(body.match(/class="dot done/g)).toHaveLength(1)
-      expect(body.match(/<li class="svelte-[\w-]+ near">/g)).toHaveLength(1)
+      expect(body.match(/<li class="waiting svelte-[\w-]+">/g)).toHaveLength(1)
+      expect(body.match(/<li class="done svelte-[\w-]+">/g)).toHaveLength(6)
+      expect(body.match(/<span class="fill svelte-[\w-]+ waiting"/g)).toHaveLength(1)
       expect(body.match(/<span class="meter svelte-[\w-]+" aria-hidden="true">/g)).toHaveLength(7)
+    })
+
+    it('turns a critical limit red, its value and its meter', async () => {
+      const body = screen(await shownWith(usage([account({ limits: [limit('week', 50, null, 'critical')] })])))
+      expect(body).toMatch(/<li class="failed svelte-[\w-]+">/)
+      expect(body).toMatch(/<span class="fill svelte-[\w-]+ failed"/)
     })
 
     it('ends with the note on the dot and on what was asked', async () => {
@@ -185,7 +193,8 @@ describe('Usage', () => {
     'font-size: 16px; font-weight: 600;',
     '.plan::first-letter { text-transform: uppercase; }',
     'margin-left: auto; color: var(--muted); font-size: 13px;',
-    '.near .value { color: var(--waiting); }',
+    '.waiting .value { color: var(--waiting); }',
+    '.failed .value { color: var(--failed); }',
     '.error { color: var(--failed);',
   ])('its card holds %s', (piece) => {
     expect(flat(cardSource)).toContain(piece)

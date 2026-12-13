@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { AccountUsage_Serialize as AccountUsage } from '../../lib/bindings'
-  import { startNote, type Share } from '../../lib/usage'
+  import { severityTone, startNote, type Share } from '../../lib/usage'
 
   let {
     accounts,
@@ -13,7 +13,7 @@
 </script>
 
 {#snippet percent(share: Share)}
-  <span class:near={share.near}>{share.percent}%</span>
+  <span class={severityTone(share.severity)}>{share.percent}%</span>
 {/snippet}
 
 {#if note !== null}
@@ -43,7 +43,11 @@
     margin-top: calc(-16px - var(--gap));
   }
 
-  .near {
+  .waiting {
     color: var(--waiting);
+  }
+
+  .failed {
+    color: var(--failed);
   }
 </style>

@@ -18,18 +18,22 @@ describe('UsageRing', () => {
     expect(ring(await read([account({ error: 'could not run claude' })]))).not.toContain('<button')
   })
 
-  it('is a button with the highest usage of the mockup, in orange from 80 %, named for readers', async () => {
+  it('is a button with the highest usage of the mockup, in the colour of its severity, named for readers', async () => {
     const body = ring(await read())
     expect(body).toMatch(
-      /<button class="ring svelte-[\w-]+ near" type="button" aria-label="Usage, Claude · work 81% week"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">/,
+      /<button class="ring waiting svelte-[\w-]+" type="button" aria-label="Usage, Claude · work 81% week"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">/,
     )
     expect(body).toContain('stroke-dasharray="81 100" transform="rotate(-90 14 14)"')
     expect(body).toMatch(/<span class="value svelte-[\w-]+">81%<\/span>/)
   })
 
-  it('is not near under 80 %', async () => {
-    expect(ring(await read([account({ limits: [limit('week', 79)] })]))).toMatch(
-      /<button class="ring svelte-[\w-]+" type="button" aria-label="Usage, Claude 79% week">/,
+  it.each([
+    ['normal', 95, 'done'],
+    ['warning', 10, 'waiting'],
+    ['critical', 79, 'failed'],
+  ] as const)('is coloured by a %s window at %i %%, never by its percentage', async (severity, percent, tone) => {
+    expect(ring(await read([account({ limits: [limit('week', percent, null, severity)] })]))).toMatch(
+      new RegExp(`<button class="ring ${tone} svelte-[\\w-]+" type="button" aria-label="Usage, Claude ${percent}% week">`),
     )
   })
 
@@ -41,10 +45,15 @@ describe('UsageRing', () => {
     expect(flat(ringSource)).toContain('onclick={onall} ontouchstart={() => {}}')
   })
 
+  it('is never blue', () => {
+    expect(flat(ringSource)).not.toContain('var(--accent)')
+  })
+
   it.each([
     'gap: 6px; min-width: 48px; min-height: 48px; margin-top: auto;',
-    'color: var(--accent);',
-    '.ring.near { color: var(--waiting); }',
+    '.ring.done { color: var(--done); }',
+    '.ring.waiting { color: var(--waiting); }',
+    '.ring.failed { color: var(--failed); }',
     '.ring:active { opacity: 0.7; }',
     ':global(html.pointing) .ring:hover:not(:active) { opacity: 0.85; }',
     'circle { fill: none; stroke-width: 3.5; }',

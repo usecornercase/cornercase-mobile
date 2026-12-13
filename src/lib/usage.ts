@@ -5,11 +5,22 @@ import type {
 } from './bindings'
 import { elapsed } from './board'
 
-export type FooterLine = { key: string; name: string; active: boolean; percent: number; label: string; near: boolean }
+export type Severity = Limit['severity']
+
+export type UsageTone = 'done' | 'waiting' | 'failed'
+
+export type FooterLine = {
+  key: string
+  name: string
+  active: boolean
+  percent: number
+  label: string
+  severity: Severity
+}
 
 export type MachineNote = { beside: string; under: string | null; hidden: boolean }
 
-export type Share = { percent: number; of: string; near: boolean }
+export type Share = { percent: number; of: string; severity: Severity }
 
 export type StartNote = { name: string; shares: Share[]; others: { name: string; share: Share }[] }
 
@@ -20,8 +31,11 @@ const MINUTES_IN_DAY = 1_440
 const MINUTE = 60_000
 const SESSION = /^session \((\d+)h\)$/
 const NOT_SEEN = 'not seen yet'
+const TONES: Record<Severity, UsageTone> = { normal: 'done', warning: 'waiting', critical: 'failed' }
 
 export const near = (percent: number) => percent >= NEAR
+
+export const severityTone = (severity: Severity) => TONES[severity]
 
 export const closest = (account: AccountUsage): Limit | null =>
   account.limits.reduce<Limit | null>((best, limit) => (best === null || limit.percent > best.percent ? limit : best), null)
@@ -44,9 +58,9 @@ const footerLine = (account: AccountUsage): FooterLine[] => {
   if (limit === null) {
     return []
   }
-  const { percent } = limit
+  const { percent, severity } = limit
   const key = `${account.agent}/${account.account}`
-  return [{ key, name: footerName(account), active: account.active, percent, label: shortLabel(limit.label), near: near(percent) }]
+  return [{ key, name: footerName(account), active: account.active, percent, label: shortLabel(limit.label), severity }]
 }
 
 export const footerLines = (accounts: AccountUsage[]) => accounts.flatMap(footerLine)
@@ -110,17 +124,18 @@ export const asked = (accounts: AccountUsage[]) => listed([...new Set(accounts.m
 
 const shareOf = (limit: Limit): Share => {
   const short = shortLabel(limit.label)
-  return { percent: limit.percent, of: short === limit.label ? `the ${limit.label}` : short, near: near(limit.percent) }
+  return { percent: limit.percent, of: short === limit.label ? `the ${limit.label}` : short, severity: limit.severity }
 }
 
 const nameOf = (account: AccountUsage) => account.label || account.title
 
 const nearOther = (account: AccountUsage) => {
   const limit = closest(account)
-  if (limit === null || !near(limit.percent)) {
+  if (limit === null || limit.severity === 'normal') {
     return []
   }
-  return [{ name: nameOf(account), share: { percent: limit.percent, of: shortLabel(limit.label), near: true } }]
+  const share = { percent: limit.percent, of: shortLabel(limit.label), severity: limit.severity }
+  return [{ name: nameOf(account), share }]
 }
 
 export const startNote = (accounts: AccountUsage[], agent: string, chosen: string): StartNote | null => {

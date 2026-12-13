@@ -3,7 +3,7 @@
   import Glass from '../../lib/ui/Glass.svelte'
   import Meter from '../../lib/ui/Meter.svelte'
   import ToneDot from '../../lib/ui/ToneDot.svelte'
-  import { ago, cardName, near, resets } from '../../lib/usage'
+  import { ago, cardName, resets, severityTone } from '../../lib/usage'
 
   let {
     account,
@@ -37,12 +37,13 @@
       {#if account.limits.length > 0}
         <ul class="limits">
           {#each account.limits as limit (limit.label)}
-            <li class:near={near(limit.percent)}>
+            {@const tone = severityTone(limit.severity)}
+            <li class={tone}>
               <span class="row">
                 <span class="label">{limit.label}</span>
                 <span class="value">{value(limit)}</span>
               </span>
-              <Meter percent={limit.percent} near={near(limit.percent)} />
+              <Meter percent={limit.percent} {tone} />
             </li>
           {/each}
         </ul>
@@ -120,8 +121,12 @@
     flex: none;
   }
 
-  .near .value {
+  .waiting .value {
     color: var(--waiting);
+  }
+
+  .failed .value {
+    color: var(--failed);
   }
 
   .note,
