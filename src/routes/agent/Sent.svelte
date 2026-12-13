@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { Chat, Outgoing } from '../../lib/chat.svelte'
-  import { sendNews } from '../../lib/thread'
+  import type { Outgoing } from '../../lib/chat.svelte'
+  import { sendNews, type Resendable } from '../../lib/thread'
   import Button from '../../lib/ui/Button.svelte'
   import Icon from '../../lib/ui/Icon.svelte'
   import Spinner from '../../lib/ui/Spinner.svelte'
@@ -19,7 +19,7 @@
     state,
     reason,
     chat,
-  }: { text: string; chips: string[]; state: State | null; reason: string | null; chat: Chat | null } = $props()
+  }: { text: string; chips: string[]; state: State | null; reason: string | null; chat: Resendable | null } = $props()
 
   const label = $derived(state === null ? 'Your message' : `Your message, ${NAMES[state]}`)
 </script>

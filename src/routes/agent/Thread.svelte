@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { tick, untrack } from 'svelte'
+  import { tick, untrack, type Snippet } from 'svelte'
   import type { Message_Serialize as Message } from '../../lib/bindings'
   import { elapsed } from '../../lib/board'
-  import type { Chat, Earlier, Outgoing } from '../../lib/chat.svelte'
+  import type { Earlier, Outgoing } from '../../lib/chat.svelte'
   import { fromEnd, keepFromEnd } from '../../lib/fromEnd'
   import { said } from '../../lib/history'
   import { under } from '../../lib/reveal'
@@ -20,12 +20,12 @@
     startTop,
     threadOf,
     type Landing,
+    type Threaded,
   } from '../../lib/thread'
   import Button from '../../lib/ui/Button.svelte'
   import Icon from '../../lib/ui/Icon.svelte'
   import Markdown from '../../lib/ui/Markdown.svelte'
   import Spinner from '../../lib/ui/Spinner.svelte'
-  import AgentLine from './AgentLine.svelte'
   import Sent from './Sent.svelte'
 
   let {
@@ -35,13 +35,15 @@
     drop = 0,
     bar = null,
     foot = null,
+    tail,
   }: {
-    chat: Chat
+    chat: Threaded
     now: number
     boxed?: boolean
     drop?: number
     bar?: HTMLElement | null
     foot?: HTMLElement | null
+    tail: Snippet
   } = $props()
 
   const bubbles = $derived(threadOf(chat.conversation.messages, chat.shownSend))
@@ -205,18 +207,23 @@
         <Sent text={bubble.message.text} chips={[]} state={null} reason={null} chat={null} />
       {:else}
         {@const written = elapsed(bubble.message.written, now)}
+        {@const tone = bubble.message.tone}
         <article class="message" bind:this={messages[bubble.message.id]}>
-          {#if written !== ''}
-            <p class="written">{written}</p>
+          {#if tone !== undefined}
+            <p class="said {tone}">{bubble.message.text}</p>
+          {:else}
+            {#if written !== ''}
+              <p class="written">{written}</p>
+            {/if}
+            <Markdown text={bubble.message.text} />
           {/if}
-          <Markdown text={bubble.message.text} />
         </article>
       {/if}
     {/each}
     {#if note !== null}
       <p class="reason">{note}</p>
     {/if}
-    <AgentLine {chat} {now} />
+    {@render tail()}
     {#if boxed}
       <div class="room"></div>
     {/if}
@@ -271,6 +278,20 @@
   .reason {
     margin: 0;
     color: var(--muted);
+  }
+
+  .said {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .notice {
+    color: var(--muted);
+  }
+
+  .failed {
+    color: var(--failed);
   }
 
   .earlier {
