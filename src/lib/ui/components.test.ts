@@ -387,9 +387,9 @@ describe('Field', () => {
   })
 
   it('points its input at a note under it too, after the error', () => {
-    const noted = input(render(Field, { props: { label: 'Name', note: 'name-note' } }).body)
+    const noted = input(render(Field, { props: { label: 'Name', noteId: 'name-note' } }).body)
     expect(noted).toContain('aria-describedby="name-note"')
-    const both = render(Field, { props: { label: 'Name', error: 'the name is empty', note: 'name-note' } }).body
+    const both = render(Field, { props: { label: 'Name', error: 'the name is empty', noteId: 'name-note' } }).body
     const id = both.match(/<p class="error svelte-[\w-]+" id="([\w-]+)">the name is empty<\/p>/)?.[1]
     expect(input(both)).toContain(`aria-describedby="${id} name-note"`)
   })

@@ -204,7 +204,7 @@ describe('MachineForm', () => {
     )
     expect(script).toContain('const fill = (url: string) => void form.fill(url, taken)')
     expect(script).toContain(
-      '<Field label="Name" bind:value={form.name} error={form.nameError} placeholder={placeholderName(form.url, taken)} disabled={form.held} note={form.answered === null ? null : `${id}-note`} />',
+      '<Field label="Name" bind:value={form.name} error={form.nameError} placeholder={placeholderName(form.url, taken)} disabled={form.held} noteId={form.answered === null ? null : `${id}-note`} />',
     )
     expect(script).toContain('<Button tone="plain" resting={form.busy} onclick={oncancel}>Cancel</Button>')
     expect(script).toContain('<Button type="submit" busy={form.busy}>{label}</Button>')

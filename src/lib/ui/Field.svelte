@@ -14,19 +14,19 @@
     value = $bindable(''),
     error = null,
     url = false,
-    note = null,
+    noteId = null,
     ...rest
   }: {
     label: string
     value?: string
     error?: string | null
     url?: boolean
-    note?: string | null
+    noteId?: string | null
   } & Omit<HTMLInputAttributes, 'value'> = $props()
 
   const id = $props.id()
 
-  const described = $derived([error === null ? null : `${id}-error`, note].filter((part) => part !== null).join(' '))
+  const described = $derived([error === null ? null : `${id}-error`, noteId].filter((part) => part !== null).join(' '))
 </script>
 
 <Labelled {id} {label} {error}>

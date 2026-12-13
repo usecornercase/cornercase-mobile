@@ -102,7 +102,7 @@
       error={form.nameError}
       placeholder={placeholderName(form.url, taken)}
       disabled={form.held}
-      note={form.answered === null ? null : `${id}-note`}
+      noteId={form.answered === null ? null : `${id}-note`}
     />
     {#if form.answered !== null}
       <p class="note" id="{id}-note">{note}</p>
