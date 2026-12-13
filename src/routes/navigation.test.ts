@@ -43,20 +43,18 @@ describe('the screens of src/routes', () => {
     expect(withBar.filter((path) => /<NavBar [^>]*\stopmost[\s/>]/.test(screens[path])).sort()).toEqual([
       '/src/routes/AddMachine.svelte',
       '/src/routes/Machine.svelte',
-      '/src/routes/changes/Changes.svelte',
       '/src/routes/changes/Diff.svelte',
       '/src/routes/files/File.svelte',
-      '/src/routes/files/Files.svelte',
       '/src/routes/issues/Issue.svelte',
       '/src/routes/issues/Issues.svelte',
       '/src/routes/start/Start.svelte',
       '/src/routes/usage/Usage.svelte',
+      '/src/routes/workspace/Workspace.svelte',
     ])
   })
 
   it.each([
-    ['/src/routes/changes/Changes.svelte', 'column', 'var(--gutter)'],
-    ['/src/routes/files/Files.svelte', 'column', 'var(--gutter)'],
+    ['/src/routes/workspace/Workspace.svelte', 'column', 'var(--gutter)'],
     ['/src/routes/issues/Issues.svelte', 'column', 'var(--gutter)'],
     ['/src/routes/issues/Issue.svelte', 'column', 'var(--gutter)'],
     ['/src/routes/usage/Usage.svelte', 'column', 'var(--gutter)'],
@@ -82,15 +80,14 @@ describe('the screens of src/routes', () => {
       '/src/routes/Machine.svelte',
       '/src/routes/agent/Agent.svelte',
       '/src/routes/agent/ChatHeader.svelte',
-      '/src/routes/changes/Changes.svelte',
       '/src/routes/changes/Diff.svelte',
       '/src/routes/files/File.svelte',
-      '/src/routes/files/Files.svelte',
       '/src/routes/issues/Issue.svelte',
       '/src/routes/issues/Issues.svelte',
       '/src/routes/start/Start.svelte',
       '/src/routes/terminal/Terminal.svelte',
       '/src/routes/usage/Usage.svelte',
+      '/src/routes/workspace/Workspace.svelte',
     ])
   })
 })

@@ -108,7 +108,7 @@ const browsing = async (list: Calls['list'] = fromTree(TREE), others: Partial<Ca
   const calls = fakes(list, others)
   const tell = vi.fn<(toast: Toast) => void>()
   const files = new FilesState(MACHINE, WORKSPACE, BOOT, calls, tell)
-  await files.start()
+  await files.refresh()
   return { files, calls, tell }
 }
 
@@ -124,7 +124,7 @@ const shown = (row: Row) => {
 const tree = (files: FilesState) => files.rows.map(shown)
 
 describe('FilesState, its tree', () => {
-  it('lists the root of its workspace when it starts', async () => {
+  it('lists the root of its workspace alone when it is read with no folder open', async () => {
     const { files, calls } = await browsing()
     expect([calls.list.mock.calls, tree(files)]).toEqual([[[WORKSPACE, BOOT, ['']]], ['> src', '> docs', 'notes.txt']])
   })
@@ -330,7 +330,7 @@ describe('FilesState, failing', () => {
     const calls = fakes(() => answer.promise)
     const tell = vi.fn<(toast: Toast) => void>()
     const files = new FilesState(MACHINE, WORKSPACE, BOOT, calls, tell)
-    const starting = files.start()
+    const starting = files.refresh()
     files.stop()
     answer.answer({ status: 'error', error: { code: 'failed', message: 'boom' } })
     await starting

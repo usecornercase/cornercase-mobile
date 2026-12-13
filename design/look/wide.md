@@ -38,7 +38,7 @@ screens, the wide terminal, a hardware keyboard and a pointer, the close confirm
   two scrolling boxes, as Mail's split view.
 - **The side replaces the detail, the detail stacks**: in two panes a row of the board, the board's `Start` and the
   picker's ⓘ, `Scan again` and `Add machine` `settle` their route over the base (`side` in `App`), so tapping rows swaps the agent on the right
-  and the stack never grows behind them; what the detail opens (the terminal, changes, files, a subagent) is pushed
+  and the stack never grows behind them; what the detail opens (the terminal, the workspace, a subagent) is pushed
   as on the phone, so a subagent opened from a chat still goes back to its parent. In one pane they push as before.
   So a machine's screen or Add machine opened in two panes no longer returns to the agent under it: its row is one tap
   away.
@@ -63,7 +63,7 @@ screens, the wide terminal, a hardware keyboard and a pointer, the close confirm
 
 ## Widths
 
-- **Reading screens keep a centred column of at most 760 px** (`--column`): `Changes`, `Files`, `Issues`, `Issue` and
+- **Reading screens keep a centred column of at most 760 px** (`--column`): `Workspace`, `Issues`, `Issue` and
   the agent's chat (header, thread, composer). **Forms keep 520 px** (`--form`): `Start`, `Add machine`, `Machine`.
   Their side padding is `--gutter` or `--gutter-form`, `max(--inset-wide, (pane − measure) / 2)`, so on a phone it is
   the 16 px it was and the screens are pixel-identical.

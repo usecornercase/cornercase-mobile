@@ -13,13 +13,14 @@ export type Route =
   | { name: 'add-machine' }
   | { name: 'machine'; id: number; adding?: boolean }
   | { name: 'start'; machine: number; issue?: StartingIssue; workspace?: number }
-  | { name: 'changes'; machine: number; workspace: number; boot: string; title: string }
+  | { name: 'workspace'; machine: number; workspace: number; boot: string; title: string; tab: WorkspaceTab }
   | { name: 'change'; machine: number; workspace: number; boot: string; path: string }
-  | { name: 'files'; machine: number; workspace: number; boot: string; title: string }
   | { name: 'file'; machine: number; workspace: number; boot: string; path: string }
   | { name: 'issues'; machine: number }
   | { name: 'usage' }
   | { name: 'issue'; machine: number; project: number; repository: boolean; key: string; source: string; boot: string }
+
+export type WorkspaceTab = 'changes' | 'files'
 
 export type Where = { project: number | null; places: PlaceInfo[]; workspace?: number }
 
@@ -44,10 +45,10 @@ export const chatOf = (route: Route): ChatOf | null => {
 
 const overMachine = (route: Route) => route.name === 'machine'
 
-type InWorkspace = Extract<Route, { name: 'changes' | 'change' | 'files' | 'file' }>
+type InWorkspace = Extract<Route, { name: 'workspace' | 'change' | 'file' }>
 
 const inWorkspace = (route: Route): route is InWorkspace =>
-  route.name === 'changes' || route.name === 'change' || route.name === 'files' || route.name === 'file'
+  route.name === 'workspace' || route.name === 'change' || route.name === 'file'
 
 const overChat = (route: Route) => overMachine(route) || inWorkspace(route)
 
@@ -84,26 +85,24 @@ export class Router {
     return under === undefined ? null : chatOf(under)
   }
 
-  get reviewed(): WorkspaceOf | null {
-    return this.#workspaceOf('changes', 'change')
-  }
-
-  get browsed(): WorkspaceOf | null {
-    return this.#workspaceOf('files', 'file')
+  get workspace(): WorkspaceOf | null {
+    const top = this.current
+    return inWorkspace(top) ? { machine: top.machine, workspace: top.workspace, boot: top.boot } : null
   }
 
   latest<N extends Route['name']>(name: N): Named<N> | null {
     return this.#stack.findLast(named(name)) ?? null
   }
 
-  #workspaceOf(...names: InWorkspace['name'][]): WorkspaceOf | null {
-    const above = this.#stack.slice(this.#stack.findLastIndex((route) => !inWorkspace(route)) + 1)
-    const found = above.findLast((route): route is InWorkspace => inWorkspace(route) && names.includes(route.name))
-    return found === undefined ? null : { machine: found.machine, workspace: found.workspace, boot: found.boot }
-  }
-
   go(route: Route) {
     this.#stack = [...this.#stack, route]
+  }
+
+  retab(tab: WorkspaceTab) {
+    const top = this.current
+    if (top.name === 'workspace' && top.tab !== tab) {
+      this.#stack = [...this.#stack.slice(0, -1), { ...top, tab }]
+    }
   }
 
   settle(route: Route) {

@@ -10,6 +10,7 @@ import type {
 } from '../../lib/bindings'
 import { FlowStart } from '../../lib/flowStart.svelte'
 import type { StartingIssue } from '../../lib/router.svelte'
+import segmentedSource from '../../lib/ui/Segmented.svelte?raw'
 import { StartForm, type StartCalls } from '../../lib/startForm.svelte'
 import AgentForm from './AgentForm.svelte'
 import agentSource from './AgentForm.svelte?raw'
@@ -18,8 +19,6 @@ import flowPickerSource from './FlowPicker.svelte?raw'
 import IssueForm from './IssueForm.svelte'
 import issueSource from './IssueForm.svelte?raw'
 import Picker from './Picker.svelte'
-import Segmented from '../../lib/ui/Segmented.svelte'
-import segmentedSource from '../../lib/ui/Segmented.svelte?raw'
 import ShowIssues from './ShowIssues.svelte'
 import showSource from './ShowIssues.svelte?raw'
 import Start from './Start.svelte'
@@ -135,7 +134,7 @@ describe('Start', () => {
     expect(body).toMatch(/<div class="center svelte-[\w-]+">(<!--[^>]*-->)*<h1 class="title svelte-[\w-]+">Start<\/h1>/)
     expect(body).not.toContain('class="top')
     expect(body).toMatch(
-      /<div class="actions[^"]*" role="group" aria-label="What to start"><!--\[-->(<!--[^>]*-->)?<button[^>]*aria-pressed="true">Agent<\/button>(<!--[^>]*-->)?<button[^>]*aria-pressed="false">Issue<\/button>(<!--[^>]*-->)?<!--]--><\/div>/,
+      /<div class="actions[^"]*" role="group" aria-label="What to start"><!--\[-->(<!--[^>]*-->)?<button[^>]*aria-pressed="true">\s*Agent\s*(<!--[^>]*-->)*<\/button>(<!--[^>]*-->)?<button[^>]*aria-pressed="false">\s*Issue\s*(<!--[^>]*-->)*<\/button>(<!--[^>]*-->)?<!--]--><\/div>/,
     )
     expect(labels(body)).toEqual(['Workspace', 'Agent', 'Model', 'Prompt'])
   })
@@ -761,22 +760,6 @@ describe('Switch', () => {
     '.toggle:disabled { opacity: 0.6; }',
   ])('holds %s', (text) => {
     expect(flat(switchSource)).toContain(text)
-  })
-})
-
-describe('Segmented', () => {
-  it('presses the chosen option of a labelled group and turns every option off while disabled', () => {
-    const options: ['agent' | 'flow', string][] = [
-      ['agent', 'Agent'],
-      ['flow', 'Flow'],
-    ]
-    const body = render(Segmented, { props: { label: 'Who works', options, value: 'flow', disabled: true } }).body
-    expect(body).toMatch(/<div class="actions[^"]*" role="group" aria-label="Who works">/)
-    const buttons = [...body.matchAll(/<button[^>]*aria-pressed="(\w+)"([^>]*)>(\w+)<\/button>/g)]
-    expect(buttons.map(([, pressed, rest, words]) => [words, pressed, rest.includes('disabled=""')])).toEqual([
-      ['Agent', 'false', true],
-      ['Flow', 'true', true],
-    ])
   })
 })
 

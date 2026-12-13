@@ -305,7 +305,7 @@ describe('App wiring', () => {
       'const asker: Asker = { open: commands.questionOpen, close: commands.questionClose, listen: (heard) => events.questionChanged.listen((event) => heard(event.payload)), }',
     )
     expect(source).toContain(
-      "<Agent {chat} agents={current.agents} connection={current.connection} {closer} {backTo} below={split ? 0 : barHeight} topmost={split} {rooted} {starting} onback={goBack} onopen={open} onfailed={(message) => toasts.push({ level: 'error', message })} ontoast={(toast) => toasts.push(toast)} onterminal={terminal} onchanges={review} onfiles={browse} onstart={startIn} />",
+      "<Agent {chat} agents={current.agents} connection={current.connection} {closer} {backTo} below={split ? 0 : barHeight} topmost={split} {rooted} {starting} onback={goBack} onopen={open} onfailed={(message) => toasts.push({ level: 'error', message })} ontoast={(toast) => toasts.push(toast)} onterminal={terminal} onworkspace={enter} onstart={startIn} />",
     )
   })
 
@@ -441,13 +441,17 @@ describe('App wiring', () => {
     )
   })
 
-  it("opens the changes of an agent's workspace on top of it, on the active machine, and their diff above them", () => {
+  it("opens the workspace of an agent on top of it, on the active machine, on its Changes tab", () => {
     expect(source).toContain(
-      "const review = (workspace: number, title: string, boot: string) => { if (current.machine !== null) { router.go({ name: 'changes', machine: current.machine, workspace, boot, title }) } }",
+      "const enter = (workspace: number, title: string, boot: string) => { if (current.machine !== null) { router.go({ name: 'workspace', machine: current.machine, workspace, boot, title, tab: 'changes' }) } }",
     )
+  })
+
+  it('draws the workspace with its tab, swapping tabs in place, a diff and a file above it, and the whole file of a diff above the diff', () => {
     expect(source).toContain(
-      "{:else if route.name === 'changes'} {#if changes !== null} <Changes title={route.title} {changes} {backTo} onback={goBack} onopen={change} /> {/if} {:else if route.name === 'change'} {#if changes !== null} <Diff path={route.path} {changes} {backTo} onback={goBack} onfile={whole} /> {/if} {:else if route.name === 'files'}",
+      "{:else if route.name === 'workspace'} {#if changes !== null && files !== null} <Workspace title={route.title} tab={route.tab} {changes} {files} {backTo} onback={goBack} ontab={(tab) => router.retab(tab)} onchange={change} onfile={read} /> {/if} {:else if route.name === 'change'} {#if changes !== null} <Diff path={route.path} {changes} {backTo} onback={goBack} onfile={read} /> {/if} {:else if route.name === 'file'} {#if files !== null} <File path={route.path} {files} {backTo} onback={goBack} /> {/if} {:else if route.name === 'start'}",
     )
+    expect(source).not.toContain('const whole')
   })
 
   it("reads a file of the list and opens its diff in the list's mode", () => {
@@ -456,19 +460,35 @@ describe('App wiring', () => {
     )
   })
 
-  it('goes back through one action that drops the open diff only when leaving it', () => {
+  it('reads a file of the tree, of the search or of a diff each time it opens it', () => {
     expect(source).toContain(
-      "const goBack = () => { const top = router.current.name if (top === 'change') { changes?.closeDiff() }",
+      "const read = (path: string) => { if (files !== null) { void files.open(path) const { machine, workspace, boot } = files router.go({ name: 'file', machine, workspace, boot, path }) } }",
     )
-    expect(source.match(/onback=\{goBack\}/g)).toHaveLength(12)
-    expect(source).not.toContain('onback={() =>')
-    expect(source).not.toContain('leaveDiff')
   })
 
-  it('keeps one state of the reviewed workspace under its list and its diff, following it once it listens and leaving it after', () => {
-    expect(source).toContain('const reviewedMachine = $derived(reviewed?.machine ?? null)')
-    expect(source).toContain('const reviewedWorkspace = $derived(reviewed?.workspace ?? null)')
-    expect(source).toContain('const reviewedBoot = $derived(reviewed?.boot ?? null)')
+  it('goes back through one action that drops the open diff or file only when leaving it, listing nothing itself', () => {
+    expect(source).toContain(
+      "const goBack = () => { const top = router.current.name if (top === 'change') { changes?.closeDiff() } if (top === 'file') { files?.closeFile() } router.back() }",
+    )
+    expect(source.match(/onback=\{goBack\}/g)).toHaveLength(11)
+    expect(source).not.toContain('onback={() =>')
+    expect(source).not.toContain('leaveDiff')
+    expect(source).not.toContain('leaveFile')
+  })
+
+  it('makes both states of the entered workspace together, under either tab, a diff and a file', () => {
+    expect(source).toContain('const entered = $derived(router.workspace)')
+    expect(source).toContain('const enteredMachine = $derived(entered?.machine ?? null)')
+    expect(source).toContain('const enteredWorkspace = $derived(entered?.workspace ?? null)')
+    expect(source).toContain('const enteredBoot = $derived(entered?.boot ?? null)')
+    expect(
+      source.match(
+        /enteredMachine === null \|\| enteredWorkspace === null \|\| enteredBoot === null \? null : new (ChangesState|FilesState)\( enteredMachine, enteredWorkspace, enteredBoot,/g,
+      ),
+    ).toHaveLength(2)
+  })
+
+  it('follows the changes from the moment the workspace opens, once it listens, and leaves them after', () => {
     expect(source).toContain(
       'follow: commands.changesFollow, unfollow: commands.changesUnfollow, read: commands.changesFile, mark: commands.changesViewed, }, (toast) => toasts.push(toast),',
     )
@@ -477,43 +497,14 @@ describe('App wiring', () => {
     )
   })
 
-  it("opens the files of an agent's workspace on top of it, on the active machine, and a file above them", () => {
-    expect(source).toContain(
-      "const browse = (workspace: number, title: string, boot: string) => { if (current.machine !== null) { router.go({ name: 'files', machine: current.machine, workspace, boot, title }) } }",
-    )
-    expect(source).toContain(
-      "{:else if route.name === 'files'} {#if files !== null} <Files title={route.title} {files} {backTo} onback={goBack} onopen={read} /> {/if} {:else if route.name === 'file'} {#if files !== null} <File path={route.path} {files} {backTo} onback={goBack} /> {/if} {:else if route.name === 'start'}",
-    )
-  })
-
-  it('reads a file of the tree each time it opens it', () => {
-    expect(source).toContain(
-      "const read = (path: string) => { if (files !== null) { void files.open(path) const { machine, workspace, boot } = files router.go({ name: 'file', machine, workspace, boot, path }) } }",
-    )
-  })
-
-  it('drops the open file before going back from it, then lists the tree again', () => {
-    expect(source).toContain(
-      "if (top === 'file') { files?.closeFile() } router.back() if (top === 'file') { void files?.refresh() } }",
-    )
-    expect(source).not.toContain('leaveFile')
-  })
-
-  it('opens the whole file of a diff above it, on the same workspace, keeping the diff and its state under it', () => {
-    expect(source).toContain(
-      "const whole = (path: string) => { if (changes !== null) { const { machine, workspace, boot } = changes router.go({ name: 'file', machine, workspace, boot, path }) } }",
-    )
-  })
-
-  it('keeps one state of the browsed workspace under its tree and its file, listing the tree or reading the file it opened on untracked, so its own writes do not stop it, and leaving it after', () => {
-    expect(source).toContain('const browsedMachine = $derived(browsed?.machine ?? null)')
-    expect(source).toContain('const browsedWorkspace = $derived(browsed?.workspace ?? null)')
-    expect(source).toContain('const browsedBoot = $derived(browsed?.boot ?? null)')
+  it('lists the tree each time its tab shows, untracked so its own writes do not stop it, and leaves the files after', () => {
     expect(source).toContain(
       '{ list: commands.filesList, read: commands.filesRead, search: commands.filesSearch, stopSearch: commands.filesSearchStop, }, (toast) => toasts.push(toast),',
     )
+    expect(source).toContain('$effect(() => { const state = files if (state === null) { return } return () => state.stop() })')
+    expect(source).toContain("const treeShown = $derived(route.name === 'workspace' && route.tab === 'files')")
     expect(source).toContain(
-      "untrack(() => { const top = router.current void (top.name === 'file' ? state.open(top.path) : state.start()) }) return () => state.stop()",
+      '$effect(() => { const state = files if (state !== null && treeShown) { untrack(() => void state.refresh()) } })',
     )
   })
 
@@ -548,7 +539,7 @@ describe('App wiring', () => {
 
   it('shows a terminal of another machine as the gone agent', () => {
     expect(source).toContain(
-      "{:else if chatty} {#if chat !== null} <Agent {chat} agents={current.agents} connection={current.connection} {closer} {backTo} below={split ? 0 : barHeight} topmost={split} {rooted} {starting} onback={goBack} onopen={open} onfailed={(message) => toasts.push({ level: 'error', message })} ontoast={(toast) => toasts.push(toast)} onterminal={terminal} onchanges={review} onfiles={browse} onstart={startIn} /> {/if} {:else if route.name === 'changes'}",
+      "{:else if chatty} {#if chat !== null} <Agent {chat} agents={current.agents} connection={current.connection} {closer} {backTo} below={split ? 0 : barHeight} topmost={split} {rooted} {starting} onback={goBack} onopen={open} onfailed={(message) => toasts.push({ level: 'error', message })} ontoast={(toast) => toasts.push(toast)} onterminal={terminal} onworkspace={enter} onstart={startIn} /> {/if} {:else if route.name === 'workspace'}",
     )
   })
 })

@@ -194,7 +194,7 @@ const member = (agent: AgentRow, listed: AgentRow[]) =>
 
 const named = (agent: AgentRow) => agent.title ?? agent.agent
 
-const where = (agent: AgentRow) =>
+export const where = (agent: AgentRow) =>
   agent.workspace_count > 1 ? `${agent.project_name} › ${agent.workspace_name}` : agent.project_name
 
 export const place = (agent: AgentRow, listed: AgentRow[] = []) => {

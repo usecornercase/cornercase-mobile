@@ -330,6 +330,13 @@ describe('place', () => {
   })
 })
 
+describe('where', () => {
+  it('names the project and the workspace when the project has several, and the project alone when it has one', () => {
+    expect(board.where(agent(1, null))).toBe('shop › login')
+    expect(board.where(agent(1, null, { workspace_count: 1 }))).toBe('shop')
+  })
+})
+
 describe('label', () => {
   it('is the title of the agent', () => {
     expect(board.label(agent(1, null, { title: 'Fix login' }))).toBe('Fix login')

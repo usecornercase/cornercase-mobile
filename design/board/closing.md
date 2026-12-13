@@ -91,7 +91,7 @@ A topic of [Board](../board.md): closing an agent from the phone, as the machine
 
 - **Once the agent the user is on closes, the app returns to the board** (P5, `Router.closed`). That holds on its screen, on its terminal over it, and on a subagent's screen over its parent's when the parent closes, since its `stops` take the child. The return happens when the `Closing…` state ends. Rejected: going back to the screen below if its agent still runs, more rules for a stack the user can rebuild from the board in one tap. It also leaves the ticket's "back to the board".
 - **`This agent is no longer running.` never shows first**: `Chat.see` takes whether the phone is closing the pane, and while it is, a list without the pane keeps the last row instead of counting the agent as gone (Chat › Gone). The effect that feeds `Chat.see` runs before the one that ends the state, so the screen is already leaving when the rows go.
-- **Only the top of the stack goes back**: with Changes, Files or Machines open over the agent's screen, the stack stays, and coming back shows the agent gone. Taking away a screen the user opened on top, maybe halfway through a diff, was judged worse than one more `Back`.
+- **Only the top of the stack goes back**: with the workspace (or a diff or a file over it) or Machines open over the agent's screen, the stack stays, and coming back shows the agent gone. Taking away a screen the user opened on top, maybe halfway through a diff, was judged worse than one more `Back`.
 - **A close from the machine, or from another phone**, has no `Closing…` here, so its screen turns gone as before (Chat › Gone).
 
 ## Left out

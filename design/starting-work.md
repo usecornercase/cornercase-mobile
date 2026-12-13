@@ -12,7 +12,7 @@ Topics, in `design/starting-work/`:
 
 ## No workspace without an agent
 
-- **Task 023's `Workspace` action, `new-workspace --project <id> [--worktree] --json -- <name>`, left in 045**, with its form, its command, its `Workspace <name> created` toast and its line in `contract::REQUIRED`. A workspace without an agent has no row, and the phone opens a workspace only through an agent's row (the terminal needs the row; `Changes` and `Files` sit in the agent's header), so what it made could not be seen or used from the phone, as the user found on his iPhone (029, 2026-11-10). An agent is now started in a workspace that is open already (`start --workspace`) or in its own worktree. `/cli` still runs `new-workspace`: what it allows follows upstream's commands, not the app's.
+- **Task 023's `Workspace` action, `new-workspace --project <id> [--worktree] --json -- <name>`, left in 045**, with its form, its command, its `Workspace <name> created` toast and its line in `contract::REQUIRED`. A workspace without an agent has no row, and the phone opens a workspace only through an agent's row (the terminal needs the row; `Workspace` sits in the agent's header), so what it made could not be seen or used from the phone, as the user found on his iPhone (029, 2026-11-10). An agent is now started in a workspace that is open already (`start --workspace`) or in its own worktree. `/cli` still runs `new-workspace`: what it allows follows upstream's commands, not the app's.
 
 ## The screen
 
@@ -25,7 +25,7 @@ Topics, in `design/starting-work/`:
 
 ## Starting from an agent
 
-- **`New agent`** (icon `plus`, named for VoiceOver), the fourth icon of the agent's bar after `Terminal`, `Changes` and `Files` (Chat › The header stays at the top), pushes `start` with the agent's workspace (`{ name: 'start', machine, workspace }`), which the form chooses before reading the session (`StartForm.prefer`); it rests outside `connected` like the board's `Start`. It is the usual case from a phone: another agent beside the one being followed, on the same code. `Back` returns to the agent.
+- **`New agent`** (icon `plus`, named for VoiceOver), the third icon of the agent's bar after `Terminal` and `Workspace` (Chat › The header stays at the top), pushes `start` with the agent's workspace (`{ name: 'start', machine, workspace }`), which the form chooses before reading the session (`StartForm.prefer`); it rests outside `connected` like the board's `Start`. It is the usual case from a phone: another agent beside the one being followed, on the same code. `Back` returns to the agent.
 - **In the bar, not in the large header** (P3): measured on 2026-11-10 (Chat › The header stays at the top), the four icons leave the compact line 146 pt on a 390 pt phone and 131 pt on a 375 pt one, so a title is cut short (`Fix the l…`) but nothing overlaps, and the button is in reach while the thread scrolls. Rejected: a button under the title in the large header, which scrolls away with it.
 
 ## After it starts
