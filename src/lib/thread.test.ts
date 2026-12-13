@@ -49,6 +49,7 @@ const agentIn = (status: string | null, since: string | null = null): AgentRow =
   role: null,
   rank_status: status,
   pull_request: null,
+  conversation: null,
 })
 
 const ago = (millis: number) => new Date(NOW - millis).toISOString()

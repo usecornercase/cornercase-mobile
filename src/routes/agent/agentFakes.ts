@@ -22,6 +22,7 @@ export const ROW: AgentRow = {
   role: null,
   rank_status: 'waiting',
   pull_request: null,
+  conversation: null,
   pane: 12,
   tab: 4,
   tab_name: 'agent',

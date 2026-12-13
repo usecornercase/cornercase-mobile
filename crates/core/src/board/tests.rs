@@ -6,6 +6,7 @@ use crate::cli::status::fixtures::{STATUS, STATUS_TREE, WATCH};
 
 const EARLIER: &str = "2026-11-09T12:00:00.000Z";
 const LATER: &str = "2026-11-09T12:05:00.000Z";
+const CONVERSATION: &str = "0199f1c2-7a31-7e52-9b1f-3c5d8e2a4f60";
 
 fn parsed(text: &str) -> Snapshot {
     serde_json::from_str(text).expect("a status line")
@@ -97,6 +98,7 @@ mod the_agents {
             tab_name: "agents".to_owned(),
             workspace_count: 1,
             agent: "claude".to_owned(),
+            conversation: None,
             title: title.map(str::to_owned),
             status: Some("working".to_owned()),
             since: None,
@@ -112,7 +114,15 @@ mod the_agents {
     fn of_a_watched_session_are_a_row_per_agent() {
         let rows = agents(&parsed(WATCH));
         let coder = AgentRow { parent: Some(4), depth: 1, role: Some("coder".to_owned()), ..watched(5, None) };
-        assert_eq!(rows, vec![watched(4, Some("Claude Code")), coder]);
+        let lead = AgentRow { conversation: Some(CONVERSATION.to_owned()), ..watched(4, Some("Claude Code")) };
+        assert_eq!(rows, vec![lead, coder]);
+    }
+
+    #[test]
+    fn carry_the_conversation_of_their_pane() {
+        let conversations: Vec<Option<String>> =
+            agents(&parsed(WATCH)).into_iter().map(|row| row.conversation).collect();
+        assert_eq!(conversations, [Some(CONVERSATION.to_owned()), None]);
     }
 
     #[test]

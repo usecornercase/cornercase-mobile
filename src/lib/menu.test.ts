@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { row } from './chatFakes'
-import { ENTRIES, menuable, needing, needingText } from './menu'
+import { ENTRIES, entryOf, menuable, menued, needing, needingText, pickable } from './menu'
 
 describe('needing', () => {
   it('counts the agents waiting or failed', () => {
@@ -37,13 +37,54 @@ describe('menuable', () => {
     ['over a chat in one pane', false, 'agent', false],
     ['with no machine at all', false, 'no-machines', false],
     ['in two panes, whatever is open', true, 'agent', true],
+    ['on the recap in one pane', false, 'recap', true],
+    ['over the usage in one pane', false, 'usage', false],
   ] as const)('%s', (_, split, top, shown) => {
     expect(menuable(split, top)).toBe(shown)
+  })
+})
+
+describe('menued', () => {
+  it.each([
+    ['home', true],
+    ['recap', true],
+    ['agent', false],
+    ['usage', false],
+    ['no-machines', false],
+  ] as const)('is %s a screen of the menu: %s', (top, shown) => {
+    expect(menued(top)).toBe(shown)
+  })
+})
+
+describe('pickable', () => {
+  it.each([
+    ['on the board', false, 'home', true],
+    ['on the recap in one pane, whose bar names the machine without a picker', false, 'recap', false],
+    ['over a chat in one pane', false, 'agent', false],
+    ['in two panes, whatever is open', true, 'recap', true],
+  ] as const)('%s', (_, split, top, shown) => {
+    expect(pickable(split, top)).toBe(shown)
+  })
+})
+
+describe('entryOf', () => {
+  it.each([
+    [null, 'agents'],
+    ['agent', 'agents'],
+    ['usage', 'agents'],
+    ['recap', 'recap'],
+  ] as const)('reads %s over the base as the entry %s', (over, entry) => {
+    expect(entryOf(over)).toBe(entry)
   })
 })
 
 describe('ENTRIES', () => {
   it('starts with the agents, the board', () => {
     expect(ENTRIES[0]).toEqual({ id: 'agents', label: 'Agents', icon: 'layout-grid' })
+  })
+
+  it('lists the recap after the agents, with its icon', () => {
+    expect(ENTRIES.map((entry) => entry.id)).toEqual(['agents', 'recap'])
+    expect(ENTRIES[1]).toEqual({ id: 'recap', label: 'Recap', icon: 'recap' })
   })
 })

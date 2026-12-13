@@ -2,6 +2,7 @@ import { render } from 'svelte/server'
 import { describe, expect, it } from 'vitest'
 import type { AgentRow_Serialize as AgentRow, ConnectionView_Serialize } from '../../lib/bindings'
 import { row } from '../../lib/chatFakes'
+import type { EntryId } from '../../lib/menu'
 import Menu from './Menu.svelte'
 import menuSource from './Menu.svelte?raw'
 
@@ -12,9 +13,10 @@ const menu = (
   connection: ConnectionView_Serialize = CONNECTED,
   machineName = 'Studio',
   demo = false,
+  current: EntryId = 'agents',
 ) =>
   render(Menu, {
-    props: { machineName, demo, connection, agents, current: 'agents', onmachines: () => {}, onentry: () => {} },
+    props: { machineName, demo, connection, agents, current, onmachines: () => {}, onentry: () => {} },
   }).body
 
 const flat = (text: string) => text.replace(/\s+/g, ' ')
@@ -72,6 +74,19 @@ describe('Menu', () => {
       ['the agents are not back yet', null],
     ])('shows no badge while %s', (_, agents) => {
       expect(menu(agents)).not.toMatch(/badge|spoken/)
+    })
+
+    it('lists Recap after Agents, with its four lines and no badge', () => {
+      expect(menu()).toMatch(
+        /<span class="label svelte-[\w-]+">Agents<\/span>[^]*?<\/li><li><button class="entry svelte-[\w-]+" type="button"><svg[^>]*width="24"[^]*?<line x1="4" y1="18" x2="12" y2="18"><\/line>[^]*?<span class="label svelte-[\w-]+">Recap<\/span> <!--\[-1--><!--\]--><\/button>/,
+      )
+    })
+
+    it('marks Recap current and not Agents when the recap is open', () => {
+      const body = menu(null, CONNECTED, 'Studio', false, 'recap')
+      expect(body).toMatch(/<button class="entry svelte-[\w-]+ current" type="button" aria-current="page">[^]*?Recap<\/span>/)
+      expect(body).toMatch(/<button class="entry svelte-[\w-]+" type="button"><svg[^]*?Agents<\/span>/)
+      expect(body.match(/aria-current/g)).toHaveLength(1)
     })
 
     it('tells which entry was chosen', () => {

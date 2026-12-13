@@ -1,0 +1,165 @@
+{
+  "account": null,
+  "age": 240,
+  "agent": "claude",
+  "changed": [],
+  "conversations": 4,
+  "day": "2026-12-13",
+  "dossier": null,
+  "effort": null,
+  "empty": null,
+  "error": null,
+  "from": "2026-12-12T12:00:00.000Z",
+  "label": "sun 13 dec",
+  "language": "auto",
+  "loading": false,
+  "model": null,
+  "outdated": false,
+  "places": {
+    "c1": {
+      "agent": "codex",
+      "boot": "b7c1e0a2",
+      "branch": "fix-cart-totals",
+      "checks": null,
+      "conversation": "019a3f6e-6c1d-7b20-9e4a-5d2b8c1f0a31",
+      "kind": "conversation",
+      "number": null,
+      "pane": 13,
+      "project": {
+        "label": "acme-store",
+        "path": "/Users/demo/acme-store"
+      },
+      "state": null,
+      "status": "waiting",
+      "tab": "codex",
+      "url": null,
+      "workspace": {
+        "label": "fix-cart-totals",
+        "path": "/Users/demo/acme-store/.worktrees/fix-cart-totals"
+      }
+    },
+    "c2": {
+      "agent": "claude",
+      "boot": "b7c1e0a2",
+      "branch": "main",
+      "checks": null,
+      "conversation": "5f0c2d9e-1b7a-4e3c-8d6f-2a9b4c7e1d05",
+      "kind": "conversation",
+      "number": null,
+      "pane": 4,
+      "project": {
+        "label": "acme-store",
+        "path": "/Users/demo/acme-store"
+      },
+      "state": null,
+      "status": "working",
+      "tab": "checkout",
+      "url": null,
+      "workspace": {
+        "label": "main",
+        "path": "/Users/demo/acme-store"
+      }
+    },
+    "c3": {
+      "agent": "claude",
+      "boot": "b7c1e0a2",
+      "branch": "main",
+      "checks": null,
+      "conversation": "8a4e1c3b-9d2f-4b6a-a7c5-3e1f0d8b2c47",
+      "kind": "conversation",
+      "number": null,
+      "pane": 6,
+      "project": {
+        "label": "acme-store",
+        "path": "/Users/demo/acme-store"
+      },
+      "state": null,
+      "status": "working",
+      "tab": "tests",
+      "url": null,
+      "workspace": {
+        "label": "main",
+        "path": "/Users/demo/acme-store"
+      }
+    },
+    "c4": {
+      "agent": "claude",
+      "boot": "b7c1e0a2",
+      "branch": "main",
+      "checks": null,
+      "conversation": "c2d9f4a1-7e3b-4c8d-9a6f-1b5e0c3d7f92",
+      "kind": "conversation",
+      "number": null,
+      "pane": 17,
+      "project": {
+        "label": "weather-kit",
+        "path": "/Users/demo/weather-kit"
+      },
+      "state": null,
+      "status": "done",
+      "tab": "claude",
+      "url": null,
+      "workspace": {
+        "label": "main",
+        "path": "/Users/demo/weather-kit"
+      }
+    },
+    "p1": {
+      "agent": null,
+      "boot": null,
+      "branch": "main",
+      "checks": "pending",
+      "conversation": null,
+      "kind": "pull",
+      "number": 41,
+      "pane": null,
+      "project": {
+        "label": "acme-store",
+        "path": "/Users/demo/acme-store"
+      },
+      "state": "open",
+      "status": null,
+      "tab": null,
+      "url": "https://example.com/acme/acme-store/pull/41",
+      "workspace": {
+        "label": "main",
+        "path": "/Users/demo/acme-store"
+      }
+    },
+    "p2": {
+      "agent": null,
+      "boot": null,
+      "branch": "main",
+      "checks": "passing",
+      "conversation": null,
+      "kind": "pull",
+      "number": 38,
+      "pane": null,
+      "project": {
+        "label": "weather-kit",
+        "path": "/Users/demo/weather-kit"
+      },
+      "state": "open",
+      "status": null,
+      "tab": null,
+      "url": "https://example.com/acme/weather-kit/pull/38",
+      "workspace": {
+        "label": "main",
+        "path": "/Users/demo/weather-kit"
+      }
+    }
+  },
+  "progress": null,
+  "range": "now",
+  "text": "## Needs you\n- [c1] asks how the cart should round its totals when several discounts apply.\n\n## In progress\n- [c2] added Apple Pay to the checkout; [p1] is open, e2e still running.\n- [c3] covers the new payment sheet with tests after `npm ci`.\n\n## Done today\n- [c4] moved the forecast cache to Swift 6; [p2] is open, checks passing.\n\nClosed halfway: [c3] [c4]",
+  "title": "Claude Code",
+  "to": "2026-12-13T11:56:00.000Z",
+  "tokens": {
+    "cache_read": 40210,
+    "cache_write": 3120,
+    "input": 18234,
+    "output": 1406
+  },
+  "written_at": "2026-12-13T11:56:00.000Z",
+  "zone": "Europe/Madrid"
+}

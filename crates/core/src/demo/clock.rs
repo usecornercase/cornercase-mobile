@@ -1,6 +1,8 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const DAY: u64 = 86_400;
+const WEEKDAYS: [&str; 7] = ["thu", "fri", "sat", "sun", "mon", "tue", "wed"];
+const MONTHS: [&str; 12] = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
 pub(super) fn iso(time: SystemTime) -> String {
     let since = time.duration_since(UNIX_EPOCH).unwrap_or_default();
@@ -9,6 +11,14 @@ pub(super) fn iso(time: SystemTime) -> String {
     let (hour, minute, second) = (seconds / 3_600, seconds / 60 % 60, seconds % 60);
     let millis = since.subsec_millis();
     format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}.{millis:03}Z")
+}
+
+pub(super) fn day(time: SystemTime) -> String {
+    let days = time.duration_since(UNIX_EPOCH).unwrap_or_default().as_secs() / DAY;
+    let (_, month, day) = civil(days);
+    let weekday = usize::try_from(days % 7).unwrap_or_default();
+    let month = usize::try_from(month - 1).unwrap_or_default();
+    format!("{} {day} {}", WEEKDAYS[weekday], MONTHS[month])
 }
 
 fn civil(days: u64) -> (u64, u64, u64) {
