@@ -71,6 +71,15 @@ describe('Keyboard', () => {
     expect(keyboard.offset).toBe(120)
   })
 
+  it('follows the page iOS lifts over a bar shorter than the gap, without calling the keyboard open', () => {
+    const { viewport, keyboard } = watched()
+    viewport.height = FULL - 60
+    viewport.offsetTop = 60
+    viewport.fire('resize')
+    viewport.fire('scroll')
+    expect(shown(keyboard)).toEqual({ height: FULL - 60, offset: 60, covered: true, open: false })
+  })
+
   it('goes back to the full height as the keyboard closes', () => {
     const { viewport, keyboard } = watched()
     viewport.height = FULL - KEYBOARD
