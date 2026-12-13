@@ -2,9 +2,11 @@
   import type { AgentRow_Serialize as AgentRow } from '../../lib/bindings'
   import { label, place, statusName, where } from '../../lib/board'
   import type { Progress } from '../../lib/closeAgent.svelte'
+  import type { WorkspaceTab } from '../../lib/router.svelte'
   import { compactHeader } from '../../lib/thread'
   import Button from '../../lib/ui/Button.svelte'
   import NavBar from '../../lib/ui/NavBar.svelte'
+  import PullChip from './PullChip.svelte'
   import StatusDot from '../../lib/ui/StatusDot.svelte'
   import ToolButton from '../../lib/ui/ToolButton.svelte'
 
@@ -38,7 +40,7 @@
     progress: Progress
     onback: () => void
     onterminal: (row: AgentRow) => void
-    onworkspace: (workspace: number, title: string, boot: string) => void
+    onworkspace: (workspace: number, title: string, boot: string, tab?: WorkspaceTab) => void
     onstart: (workspace: number) => void
     onclose: (from: HTMLElement | null) => void
     bar?: HTMLElement | null
@@ -78,6 +80,11 @@
     <p class="place"><span class="status">{statusName(row.status)}</span> · {place(row)} › {row.tab_name}</p>
   </div>
 </header>
+{#if row.pull_request !== null}
+  <div class="chips" class:spoken={boxed}>
+    <PullChip pull={row.pull_request} onopen={() => onworkspace(row.workspace, where(row), row.boot, 'pr')} />
+  </div>
+{/if}
 <div class="close" class:spoken={boxed} bind:this={closing}>
   {#if progress === 'closing'}
     <Button tone="plain" quiet resting>Closing…</Button>
@@ -152,6 +159,13 @@
 
   .status {
     color: var(--soft);
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap);
+    padding-left: calc(20px + var(--inset));
   }
 
   .close {

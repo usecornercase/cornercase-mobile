@@ -73,6 +73,7 @@ describe('tokens', () => {
     ['--done', '#58e6a0'],
     ['--failed', '#ff6b8b'],
     ['--merged', '#875fff'],
+    ['--merged-text', '#a587ff'],
     ['--diff-added', '#58e6a01a'],
     ['--diff-added-strong', '#58e6a052'],
     ['--diff-removed', '#ff6b8b1a'],

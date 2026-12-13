@@ -7,6 +7,7 @@ use serde_json::Value;
 
 use super::changes::Changed;
 use super::files::Tree;
+use super::pull_request::Pulled;
 use super::question::Question;
 use super::surface::Row;
 use crate::cli::status::Project;
@@ -19,6 +20,7 @@ const TERMINALS: &str = include_str!("data/terminals.json");
 const CHANGES: &str = include_str!("data/changes.json");
 const FILES: &str = include_str!("data/files.json");
 const ACCOUNTS: &str = include_str!("data/accounts.json");
+const PULL_REQUESTS: &str = include_str!("data/pull_requests.json");
 const USAGE: &str = include_str!("data/usage.json");
 
 #[derive(Deserialize)]
@@ -79,6 +81,10 @@ pub(super) fn changes() -> Vec<Changed> {
 
 pub(super) fn trees() -> Vec<Tree> {
     read(FILES)
+}
+
+pub(super) fn pulls() -> Vec<Pulled> {
+    read(PULL_REQUESTS)
 }
 
 pub(super) fn accounts() -> Value {

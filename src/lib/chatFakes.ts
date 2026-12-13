@@ -43,6 +43,7 @@ export const row = (pane: number, status: string | null): AgentRow => ({
   depth: 0,
   role: null,
   rank_status: status,
+  pull_request: null,
 })
 
 export const said = (id: number, role: Message['role'], text: string, written: string | null = null): Message => ({

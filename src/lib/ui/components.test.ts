@@ -686,6 +686,8 @@ describe('Icon', () => {
     ['plus', 'M5 12h14', '<path d="M12 5v14"></path>'],
     ['pencil', 'm15 5 4 4', ''],
     ['rotate-ccw', 'M3 3v5h5', ''],
+    ['git-pull-request', 'M13 6h3a2 2 0 0 1 2 2v7', '<line x1="6" y1="9" x2="6" y2="21"></line>'],
+    ['external-link', 'M10 14 21 3', '<path d="M15 3h6v6"></path>'],
     ['smartphone', 'M12 18h.01', '<rect x="5" y="2" width="14" height="20" rx="2"></rect>'],
     ['maximize-2', 'M15 3h6v6', '<line x1="3" y1="21" x2="10" y2="14"></line>'],
     ['square-check', 'm9 12 2 2 4-4', '<rect x="3" y="3" width="18" height="18" rx="2"></rect>'],

@@ -1,6 +1,7 @@
 use serde::Serialize;
 
 use self::tree::Node;
+use crate::cli::pull_request::PullRequest;
 use crate::cli::status::{Pane, Project, Snapshot, Tab, Workspace};
 
 #[cfg(test)]
@@ -33,6 +34,7 @@ pub struct AgentRow {
     pub depth: u32,
     pub role: Option<String>,
     pub rank_status: Option<String>,
+    pub pull_request: Option<PullRequest>,
 }
 
 pub(crate) fn agents(snapshot: &Snapshot) -> Vec<AgentRow> {
@@ -87,6 +89,7 @@ impl Place<'_> {
             depth: node.depth,
             role: self.pane.role.clone(),
             rank_status: node.rank.status.map(str::to_owned),
+            pull_request: self.workspace.pull_request.clone(),
         })
     }
 }

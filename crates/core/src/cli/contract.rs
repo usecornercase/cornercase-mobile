@@ -72,6 +72,7 @@ pub const REQUIRED: Required = Required {
         "agents-reopen",
         "app-routes",
         "pending-question",
+        "pull-request",
         "usage",
     ],
     features: &[

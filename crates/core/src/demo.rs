@@ -20,6 +20,7 @@ mod empty;
 mod files;
 mod follow;
 mod messages;
+mod pull_request;
 mod question;
 mod queue;
 mod start;
