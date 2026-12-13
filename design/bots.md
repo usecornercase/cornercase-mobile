@@ -34,7 +34,8 @@ and the chat's shared pieces `src/routes/agent/ChatPane.svelte`, `ComposerShell.
 - **`bot stop BOT`** from `Stop` while the bot thinks; a failure is an error toast.
 - **`bot seen BOT`** while the chat is shown and the list says `unread` is above zero: once per value of the count, so
   a list that still shows the old count while the mark travels sends nothing more, never two at a time, and again for
-  a count that changed meanwhile; a failure lets the next look try again.
+  a count that changed meanwhile; a failure lets the next look try again. A count back at zero re-arms it, so the
+  next answer at the same count (1 again after a send) is marked too (code review of #92).
 - **`bot` through the queue** for `say`, `stop` and `seen` (`reach::ask`), as `todo` and `mark`: quick writes whose
   order matters. `bot history` is a one-shot read on the transport, as `read --messages`.
 
@@ -47,16 +48,19 @@ and the chat's shared pieces `src/routes/agent/ChatPane.svelte`, `ComposerShell.
   `bots` (`FirstBoard.png`).
 - **The screen** (`Bots.png`): settled over the board as Recap, Scheduled and TODO; the title, then one row per bot in
   the feed's order (gpui's page does not sort either), then the foot.
-- **A row**, a button across the width with a rule under it, at least 64 px: the face at 44 px, the name in 600, the
-  time of `last.at` on the right in 13 px muted (`listTime`: `now` and `N min` under an hour, `09:00` today,
-  `Yesterday`, the weekday within the week, else `Nov 20`; none without `last`), and the preview under it.
+- **A row**, a button across the width with a rule under it, 12 px above and below the 44 px face (68 px, as
+  `Bots.png`): the face, the name in 600, the time of `last.at` on the right in 13 px muted (`listTime`: `now` and `N
+  min` under an hour, `09:00` today, `Yesterday`, the weekday within the week, else `Nov 20`; none without `last`), and
+  the preview under it.
 - **The preview** follows gpui's `preview.rs`: the first line of `last.text` without its Markdown lead (`#`, `>`, a
   list mark, a task box) and marks (`**`, `__`, `~~`, backticks), `You: ` before your own, cut at 120 characters with
-  `…`. Muted, or in the text colour with an 8 px `--brand` dot when the bot has unread answers. **`Thinking…` while the
-  bot thinks and has nothing unread**: the design comment of 2026-11-26 says the row reads `Thinking…`, and
+  `…`. Muted, or in the text colour with an 8 px `--brand` dot when the bot has unread answers, the dot in its own
+  column at the row's end, centred on both lines, so the time moves left beside it as in `Bots.png`. **`Thinking…`
+  while the bot thinks and has nothing unread**: the design comment of 2026-11-26 says the row reads `Thinking…`, and
   `Bots.png` (same date) draws a working bot with its last answer and the dot; with something unread the answer is the
-  news, so it stays. `No messages yet` for a bot that never said anything. The row's accessible name is
-  `<name>, <preview>`, with `, new messages` when unread.
+  news, so it stays. `No messages yet` for a bot that never said anything. The row's accessible name is `<name>,
+  <preview>`, with `, new messages` when unread, and `, working` after the name when the bot thinks but its preview
+  shows the unread answer: the face's mark is hidden from readers.
 - **States**: `Getting the bots…` with the spinner before the first app line; `Not connected to the machine. Its bots
   show once it connects.` while there is no list and no connection; `No bots on this machine yet. Make one there with
   cornercase bot new.` for an empty list. The foot always: `Bots live outside the projects, each with its own chat and
@@ -87,11 +91,14 @@ and the chat's shared pieces `src/routes/agent/ChatPane.svelte`, `ComposerShell.
     floor; its `children` snippet gets `seen` and `drop`.
   - `ComposerShell.svelte` is what `Composer.svelte` had around its parts: the sticky foot, the capsule and `Send`. The
     agent's composer adds the news, the question, the keys, the thumbnails and its two icon buttons; the bot's adds
-    only its field, `Message <name>`, and sends on `Send` and Cmd/Ctrl+Return.
+    only its field, `Message <name>`, and sends on `Send` and Cmd/Ctrl+Return. A field with nothing before it gets a
+    12 px (`--inset`) left inset, so its text keeps off the capsule's rounded edge, as `Wide.png`'s `Answer claude`.
   - `Sent.svelte` takes a `Resendable` (`retry`, `edit`, `canRetry`), so a failed send offers `Retry` and `Edit` in a
     bot's chat as in an agent's.
   - **Rejected: a chat screen of its own** with its own copy of the scroll and keyboard rules, which copies code the
     rules forbid copying and doubles what must be checked on a device.
+- **The connection bar** on a phone, above the `NavBar`, as on an agent's chat (`Chat.png`): `barred` covers the
+  `bot` route.
 - **The header**: `NavBar` with `‹ Bots`, then the face at 32 px (with its mark) and the name as the title. Until the
   list is here the title is the id.
 - **What is drawn**: `you` lines as your bubble; `bot` lines as Markdown under their time; `error` lines as their text
@@ -115,9 +122,10 @@ and the chat's shared pieces `src/routes/agent/ChatPane.svelte`, `ComposerShell.
 ## The demo
 
 Four bots in `demo/data/bots.json` (Reviewer thinking with one unread, Standup, Librarian, On call), with ids chosen so
-the faces differ, and lines placed in minutes before the demo's clock. `bot history`, `say` (your line, `thinking`,
-an answer after the timers an agent's reply uses), `stop` (a `stopped` notice, `idle`), `seen`, and the `bot` events
-told once ([Demo](demo.md)).
+the faces take `Bots.png`'s blue, green, violet and amber (`pr-reviewer` 4, `eng-standup` 2, `wiki-librarian` 5,
+`sre-on-call` 3; a test in `face.test.ts` holds them), and lines placed in minutes before the demo's clock. `bot
+history`, `say` (your line, `thinking`, an answer after the timers an agent's reply uses), `stop` (a `stopped` notice,
+`idle`), `seen`, and the `bot` events told once ([Demo](demo.md)).
 
 ## Left out
 
