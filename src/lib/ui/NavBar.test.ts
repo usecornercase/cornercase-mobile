@@ -115,8 +115,8 @@ describe('NavBar', () => {
   it.each([
     'grid-template-columns: 1fr auto 1fr;',
     'background: var(--veil);',
-    'position: sticky; top: calc(env(safe-area-inset-top) + var(--below));',
-    '.fixed.topmost { top: 0; margin-top: calc(-1 * var(--gap) - env(safe-area-inset-top)); padding-top: calc(var(--gap) + env(safe-area-inset-top)); }',
+    'position: sticky; top: calc(env(safe-area-inset-top) + var(--below) + var(--lifted, 0px));',
+    '.fixed.topmost { top: var(--lifted, 0px); margin-top: calc(-1 * var(--gap) - env(safe-area-inset-top)); padding-top: calc(var(--gap) + env(safe-area-inset-top)); }',
     '.edge { border-bottom-color: var(--border); }',
     'margin: calc(-1 * var(--gap)) calc(-1 * var(--inset-wide)); padding: var(--gap) calc(var(--inset-wide) - var(--inset));',
     '.fixed.column { margin-right: calc(-1 * var(--gutter)); margin-left: calc(-1 * var(--gutter)); }',
@@ -127,6 +127,14 @@ describe('NavBar', () => {
     'text-overflow: ellipsis;',
   ])('holds %s', (text) => {
     expect(flat(barSource)).toContain(text)
+  })
+
+  it('stays on top of what a keyboard or the shortcut bar leaves visible, as iOS lifts the page over them', () => {
+    const source = flat(barSource)
+    expect(source).toContain('const keyboard = new Keyboard(globalThis)')
+    expect(source).toContain('$effect(() => keyboard.watch())')
+    expect(source).toContain('style:--below="{below}px" style:--lifted={keyboard.covered ? `${keyboard.offset}px` : undefined}')
+    expect(bar({ variant: 'ios' })).not.toContain('--lifted')
   })
 
   it('blurs what is behind it with and without the prefix', () => {
