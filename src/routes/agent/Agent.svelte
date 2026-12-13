@@ -88,6 +88,8 @@
 
   let anchor = $state<HTMLElement | null>(null)
   let bar = $state<HTMLElement | null>(null)
+  let foot = $state<HTMLElement | null>(null)
+  let thread = $state<Thread>()
 
   const ask = (from: HTMLElement | null) => {
     if (row !== null && closable) {
@@ -139,8 +141,18 @@
     {#key row.pane}
       <Subagents {row} agents={agents ?? []} {onopen} />
     {/key}
-    <Thread {chat} {now} boxed={seen !== null} {drop} {bar} />
-    <Composer {chat} agent={row.agent} {below} {seen} {drop} {onfailed} {ontoast} />
+    <Thread bind:this={thread} {chat} {now} boxed={seen !== null} {drop} {bar} {foot} />
+    <Composer
+      bind:foot
+      {chat}
+      agent={row.agent}
+      {below}
+      {seen}
+      {drop}
+      {onfailed}
+      {ontoast}
+      onnews={() => thread?.toNew()}
+    />
     {#if seen !== null}
       <div class="floor" style:transform={drop > 0 ? `translateY(${drop}px)` : undefined}></div>
     {/if}

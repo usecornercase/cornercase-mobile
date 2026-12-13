@@ -54,3 +54,8 @@ export const arrived = (before: Conversation, after: Conversation): Message[] =>
 }
 
 export const said = (message: Message) => message.role === 'user'
+
+export const continued = (before: Conversation, after: Conversation) => {
+  const last = before.messages.at(-1)
+  return last !== undefined && !another(before, after) && after.messages.some((message) => message.id === last.id)
+}

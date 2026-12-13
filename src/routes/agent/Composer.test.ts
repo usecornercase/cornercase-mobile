@@ -31,6 +31,10 @@ const PLUS = '<path d="M5 12h14"></path><path d="M12 5v14"></path>'
 
 const ARROW_UP = '<path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path>'
 
+const ARROW_DOWN = '<path d="M12 5v14"></path><path d="m19 12-7 7-7-7"></path>'
+
+const NEWS = /<div class="news svelte-[\w-]+"><button class="button plain svelte-[\w-]+" type="button" aria-label="([^"]+)"[^>]*>(.*?)<\/button><\/div>/
+
 const done = (draft = '') => chatWith({ ...ROW, status: 'done' }, draft)
 
 const placed = (where: { below?: number; seen?: number; drop?: number } = {}) => ({
@@ -38,6 +42,7 @@ const placed = (where: { below?: number; seen?: number; drop?: number } = {}) =>
   agent: 'claude',
   onfailed: () => {},
   ontoast: () => {},
+  onnews: () => {},
   ...where,
 })
 
@@ -222,6 +227,42 @@ describe('Composer, its keys', () => {
     expect(keysButton(body)?.[2]).toContain('aria-expanded="true"')
     expect(keyLabels(body)).toHaveLength(9)
     expect(body.indexOf('class="note')).toBeLessThan(body.search(KEY_ROW))
+  })
+})
+
+describe('Composer, the new messages after the background', () => {
+  const marked = (count: number) => {
+    const chat = done()
+    chat.see(1, [ROW])
+    chat.unseen = { first: 43, count }
+    return chat
+  }
+
+  it('marks them above the note, the keys and the capsule, as a plain button with an arrow down', () => {
+    const body = draw(marked(3))
+    const news = body.match(NEWS)
+    expect(news?.[1]).toBe('3 new messages, go to the first')
+    expect(news?.[2]).toContain(ARROW_DOWN)
+    expect(news?.[2]).toContain('+3 new')
+    expect(body.search(NEWS)).toBeLessThan(body.indexOf('class="note'))
+    expect(body.indexOf('class="note')).toBeLessThan(body.search(KEY_ROW))
+    expect(body.search(KEY_ROW)).toBeLessThan(body.indexOf('class="capsule'))
+  })
+
+  it('names a single one for VoiceOver', () => {
+    expect(draw(marked(1)).match(NEWS)?.[1]).toBe('1 new message, go to the first')
+  })
+
+  it('marks nothing when none waits', () => {
+    expect(draw(done())).not.toContain('class="news')
+  })
+
+  it('hands the tap over, its element to the thread, and centres its row', () => {
+    const source = flat(composerSource)
+    expect(source).toContain('onmousedown={(event) => event.preventDefault()} onclick={onnews}')
+    expect(source).toContain('bind:this={foot}')
+    expect(source).toContain('foot = $bindable(null),')
+    expect(source).toContain('.news { display: flex; flex: none; justify-content: center; }')
   })
 })
 

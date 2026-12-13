@@ -14,6 +14,7 @@
     lastAnswer,
     movedAbove,
     nearTop,
+    reached,
     readingNote,
     sentAnew,
     startTop,
@@ -33,7 +34,15 @@
     boxed = false,
     drop = 0,
     bar = null,
-  }: { chat: Chat; now: number; boxed?: boolean; drop?: number; bar?: HTMLElement | null } = $props()
+    foot = null,
+  }: {
+    chat: Chat
+    now: number
+    boxed?: boolean
+    drop?: number
+    bar?: HTMLElement | null
+    foot?: HTMLElement | null
+  } = $props()
 
   const bubbles = $derived(threadOf(chat.conversation.messages, chat.shownSend))
   const note = $derived(readingNote(chat.reading, bubbles.length === 0))
@@ -65,8 +74,22 @@
     return under(view, bar?.getBoundingClientRect() ?? null).top
   }
 
-  const toStart = (answer: Message) => {
-    const message = messages[answer.id]
+  const seenBottom = () => foot?.getBoundingClientRect().top ?? innerHeight
+
+  const notice = () => {
+    const unseen = chat.unseen
+    if (unseen !== null && reached(messages[unseen.first]?.getBoundingClientRect().top ?? null, seenBottom())) {
+      chat.sawNew()
+    }
+  }
+
+  const moved = () => {
+    look()
+    notice()
+  }
+
+  const toStart = (id: number) => {
+    const message = messages[id]
     if (message === undefined || message === null) {
       toEnd()
       return
@@ -81,11 +104,31 @@
     if (landing === 'end') {
       toEnd()
     } else if (landing === 'start' && answer !== null) {
-      toStart(answer)
+      toStart(answer.id)
     } else if (landing === 'keep') {
       keepFromEnd(scroller(), kept)
+    } else if (landing === 'stay') {
+      pinned = ending()
     }
-    look()
+    moved()
+  }
+
+  const typing = () => document.activeElement instanceof HTMLTextAreaElement
+
+  const lead = (message: HTMLElement | null | undefined) => {
+    if (message === null || message === undefined || typing()) return
+    message.tabIndex = -1
+    message.addEventListener('blur', () => message.removeAttribute('tabindex'), { once: true })
+    message.focus({ preventScroll: true })
+  }
+
+  export const toNew = () => {
+    const unseen = chat.unseen
+    if (unseen !== null) {
+      toStart(unseen.first)
+      lead(messages[unseen.first])
+      chat.sawNew()
+    }
   }
 
   let drawn = false
@@ -100,7 +143,7 @@
   const scrolled = () => {
     pinned = ending()
     left = fromEnd(scroller())
-    look()
+    moved()
   }
 
   $effect.pre(() => {
@@ -120,14 +163,15 @@
     shownLine = line
     if (drawn) {
       const kept = earlier ? fromEnd(scroller()) : 0
-      const landing = landingAfter({ opened: !was, sent, earlier, pinned: untrack(ending), fresh })
+      const held = untrack(() => chat.unseen !== null)
+      const landing = landingAfter({ opened: !was, sent, earlier, pinned: untrack(ending), fresh, held })
       void tick().then(() => landed(landing, answer, kept))
     }
   })
 
   $effect(() => {
     const paged = () => {
-      if (!boxed) look()
+      if (!boxed) moved()
     }
     addEventListener('scroll', paged, { passive: true })
     return () => removeEventListener('scroll', paged)
@@ -212,6 +256,10 @@
 
   .message {
     min-width: 0;
+  }
+
+  .message:focus {
+    outline: none;
   }
 
   .written {

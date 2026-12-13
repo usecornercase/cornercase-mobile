@@ -13,6 +13,7 @@
     label,
     expanded,
     onclick,
+    onmousedown,
     children,
   }: {
     tone?: 'primary' | 'plain' | 'danger' | 'link'
@@ -25,6 +26,7 @@
     label?: string
     expanded?: boolean
     onclick?: (event: MouseEvent) => void
+    onmousedown?: (event: MouseEvent) => void
     children: Snippet
   } = $props()
 </script>
@@ -44,6 +46,7 @@
   aria-expanded={expanded}
   aria-current={current ? 'true' : undefined}
   {onclick}
+  {onmousedown}
   ontouchstart={() => {}}
 >
   {#if busy}
