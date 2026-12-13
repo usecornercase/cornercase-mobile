@@ -21,6 +21,10 @@ const ROW: AgentRow = {
   depth: 0,
   role: null,
   rank_status: null,
+  pull_request: null,
+  context: null,
+  compacted: false,
+  conversation: null,
 }
 
 const asked: ChatOf[] = []
@@ -37,17 +41,21 @@ const LOOKUPS: Lookups = {
 describe('titleOf', () => {
   it.each<[string, Route, string]>([
     ['the board', { name: 'home' }, 'Agents'],
-    ['Machines', { name: 'machines' }, 'Machines'],
+    ['Add machine', { name: 'add-machine' }, 'Add machine'],
     ['a machine by its name', { name: 'machine', id: 2 }, 'Studio'],
     ['the start screen', { name: 'start', machine: 1 }, 'Start'],
     ['an agent by its label', { name: 'agent', machine: 1, pane: 7 }, 'Fix the login'],
     ['a terminal by its agent', { name: 'terminal', machine: 1, row: { ...ROW, title: null } }, 'claude'],
-    ['the changes by their title', { name: 'changes', machine: 1, workspace: 2, boot: 'b1', title: 'main' }, 'main'],
+    ['the workspace by its title', { name: 'workspace', machine: 1, workspace: 2, boot: 'b1', title: 'app › main', tab: 'files' }, 'app › main'],
     ['a diff by its file name', { name: 'change', machine: 1, workspace: 2, boot: 'b1', path: 'src/lib/app.rs' }, 'app.rs'],
-    ['the files by their title', { name: 'files', machine: 1, workspace: 2, boot: 'b1', title: 'main' }, 'main'],
     ['a file by its name', { name: 'file', machine: 1, workspace: 2, boot: 'b1', path: 'src/lib/files.ts' }, 'files.ts'],
     ['the issues', { name: 'issues', machine: 1 }, 'Issues'],
+    ['the recap', { name: 'recap' }, 'Recap'],
+    ['the TODO list', { name: 'todo' }, 'TODO'],
+    ['the bots', { name: 'bots' }, 'Bots'],
     ['an issue by its key', { name: 'issue', machine: 1, project: 4, repository: false, key: 'ENG-42', source: 'linear', boot: 'b1' }, 'ENG-42'],
+    ['the scheduled work', { name: 'scheduled' }, 'Scheduled'],
+    ['a scheduled run by its label', { name: 'scheduled-run', machine: 1, id: 37, label: 'Triage new issues' }, 'Triage new issues'],
   ])('names %s', (_, route, title) => {
     expect(titleOf(route, LOOKUPS)).toBe(title)
   })

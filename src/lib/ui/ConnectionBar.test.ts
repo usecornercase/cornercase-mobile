@@ -18,20 +18,24 @@ const MISSING: ConnectionView_Serialize = {
   missing: [{ name: 'watch', kind: 'stream', reason: null, since: null }],
 }
 
-const bar = (connection: ConnectionView_Serialize) =>
-  render(ConnectionBar, { props: { connection, machineName: 'MacBook', demo: false, onmachines: () => {}, onleave: () => {} } })
-    .body
+const ON_THE_BOARD = { onmenu: () => {}, onpick: () => {} }
+
+const bar = (connection: ConnectionView_Serialize, more: object = ON_THE_BOARD) =>
+  render(ConnectionBar, { props: { connection, machineName: 'MacBook', demo: false, onleave: () => {}, ...more } }).body
 
 const demoBar = (connection: ConnectionView_Serialize) =>
-  render(ConnectionBar, { props: { connection, machineName: 'Demo machine', demo: true, onmachines: () => {}, onleave: () => {} } })
-    .body
+  render(ConnectionBar, {
+    props: { connection, machineName: 'Demo machine', demo: true, onleave: () => {}, ...ON_THE_BOARD },
+  }).body
+
+const textOf = (body: string) =>
+  body.match(/<span class="line text svelte-[\w-]+"(?: aria-hidden="true")?>([^<]*)<\/span>/)?.[1]
 
 const flat = (text: string) => text.replace(/\s+/g, ' ')
 
 describe('ConnectionBar', () => {
   it.each<[string, ConnectionView_Serialize, string, Tone]>([
     ['connecting', { state: 'connecting' }, 'Connecting…', 'working'],
-    ['connected', { state: 'connected', route: 'ws://192.168.1.20:7000/' }, 'MacBook · via 192.168.1.20:7000', 'done'],
     ['retrying', RETRYING, 'Retrying in 2 s', 'failed'],
     ['missing', MISSING, 'Update cornercase on the machine', 'failed'],
     ['not_paired', { state: 'not_paired' }, 'This machine no longer recognizes this phone', 'failed'],
@@ -41,10 +45,26 @@ describe('ConnectionBar', () => {
       "This machine's certificate changed",
       'failed',
     ],
-  ])('shows %s with its text and the dot in its tone', (_, connection, text, tone) => {
+  ])('shows %s under the name, with the dot in its tone', (_, connection, text, tone) => {
     const body = bar(connection)
     expect(body).toMatch(new RegExp(`<span class="dot ${tone} svelte-[\\w-]+( pulsing)?"></span>`))
-    expect(body.match(/<span class="line text svelte-[\w-]+"(?: aria-hidden="true")?>([^<]*)<\/span>/)?.[1]).toBe(text)
+    expect(body).toMatch(/<span class="title svelte-[\w-]+">MacBook<\/span>/)
+    expect(textOf(body)).toBe(text)
+  })
+
+  it('shows a connected machine by its name alone, with no state line', () => {
+    const body = bar({ state: 'connected', route: 'ws://192.168.1.20:7000/' })
+    expect(body).toMatch(/<span class="dot done svelte-[\w-]+"><\/span>/)
+    expect(body).toMatch(/<span class="title svelte-[\w-]+">MacBook<\/span>/)
+    expect(body).not.toMatch(/class="line |via /)
+  })
+
+  it('reads Machines with its state while no machine is named', () => {
+    const body = render(ConnectionBar, {
+      props: { connection: { state: 'none' }, machineName: '', demo: false, onleave: () => {}, ...ON_THE_BOARD },
+    }).body
+    expect(body).toMatch(/<span class="title svelte-[\w-]+">Machines<\/span>/)
+    expect(textOf(body)).toBe('Not connected')
   })
 
   it('pulses the dot only while connecting', () => {
@@ -93,15 +113,46 @@ describe('ConnectionBar', () => {
       "$effect(() => { elapsed = 0 if (connection().state !== 'retrying') { return } const since = Date.now() const timer = setInterval(() => (elapsed = Date.now() - since), TICK_MS) return () => clearInterval(timer) })",
     )
     expect(flat(barSource)).toContain(
-      'const clock = retryClock(() => connection) const shown = $derived(status(connection, machineName, clock.elapsed))',
+      'const clock = retryClock(() => connection) const shown = $derived(heading(connection, machineName, clock.elapsed))',
     )
   })
 
-  it('ends with a button to the machines, with the server icon and its name for readers', () => {
-    expect(bar({ state: 'connecting' })).toMatch(
-      /<button class="machines svelte-[\w-]+" type="button" aria-label="Machines"><svg[^>]*width="20"[^]*?<rect x="2" y="2" width="20" height="8" rx="2"><\/rect>[^]*?<\/svg><!----><\/button><\/div><\/div>/,
-    )
-    expect(flat(barSource)).toContain('onclick={onmachines}')
+  describe('on the board', () => {
+    const body = bar({ state: 'connecting' })
+
+    it('starts with the menu button, named for readers, telling it opens a dialog and whether it is open', () => {
+      expect(body).toMatch(
+        /<div class="row svelte-[\w-]+"><!--\[0?--><button class="menu svelte-[\w-]+" type="button" aria-label="Menu" aria-haspopup="dialog" aria-expanded="false"><svg[^>]*width="24"[^]*?<line x1="4" y1="9" x2="20" y2="9"><\/line>/,
+      )
+      expect(bar({ state: 'connecting' }, { ...ON_THE_BOARD, menuOpen: true })).toContain('aria-expanded="true"')
+      expect(flat(barSource)).toContain('onclick={onmenu}')
+    })
+
+    it('makes the machine a button that reads its name, ends with a chevron and opens the picker from itself', () => {
+      expect(body).toMatch(
+        /<button class="machine svelte-[\w-]+" type="button" aria-haspopup="dialog"><span class="dot [^]*?<span class="title svelte-[\w-]+">MacBook<\/span> <!--\[0?--><span class="chevron svelte-[\w-]+"><svg[^>]*width="16"[^]*?<path d="m6 9 6 6 6-6">/,
+      )
+      expect(flat(barSource)).toContain('onclick={(event) => onpick(event.currentTarget)}')
+    })
+  })
+
+  describe('over a chat', () => {
+    const body = bar({ state: 'connecting' }, {})
+
+    it('has no menu and the machine is no button, with no chevron', () => {
+      expect(body).not.toContain('<button')
+      expect(body).not.toContain('chevron')
+      expect(body).toMatch(/<div class="machine quiet svelte-[\w-]+"><span class="dot /)
+    })
+
+    it('still tells the state under the name', () => {
+      expect(textOf(body)).toBe('Connecting…')
+    })
+  })
+
+  it('has no button to a Machines screen any more', () => {
+    expect(barSource).not.toContain('server')
+    expect(barSource).not.toContain('onmachines')
   })
 
   it('tells its height below the safe area, for the toasts', () => {
@@ -111,10 +162,15 @@ describe('ConnectionBar', () => {
   it.each([
     'position: fixed; top: 0; left: 0; right: 0;',
     'padding-top: env(safe-area-inset-top);',
-    ':global(html.split) .connection { right: auto; box-sizing: border-box; width: var(--side); padding-left: env(safe-area-inset-left); }',
+    ':global(html.split) .connection { right: auto; left: var(--nav); box-sizing: border-box; width: var(--side); }',
     'min-height: 44px;',
     'width: 44px; height: 44px;',
     'overflow: hidden; white-space: nowrap; text-overflow: ellipsis;',
+    'margin: calc(-1 * var(--gap)) 0 calc(-1 * var(--gap)) -10px;',
+    '.title { color: var(--text); font-size: 17px; font-weight: 600; }',
+    '.quiet .title { color: var(--soft); font-size: 15px; font-weight: 400; }',
+    '.chevron { display: flex; flex: none; color: var(--soft); }',
+    '.text { color: var(--soft); font-size: 13px; }',
   ])('holds %s', (text) => {
     expect(flat(barSource)).toContain(text)
   })
@@ -124,6 +180,7 @@ describe('ConnectionBar', () => {
     '.working { background: var(--working); }',
     '.done { background: var(--done); }',
     '.failed { background: var(--failed); }',
+    '.quiet { background: var(--muted); }',
   ])('draws its dot with %s', (text) => {
     expect(flat(dotSource)).toContain(text)
   })
@@ -143,14 +200,14 @@ describe('ConnectionBar', () => {
         const body = demoBar(connection)
         expect(body).not.toMatch(/No network|Retrying|via |:\d+/)
       }
-      expect(demoBar({ state: 'connected', route: '' })).toMatch(
-        /<span class="line text svelte-[\w-]+">Demo machine<\/span>/,
-      )
+      const connected = demoBar({ state: 'connected', route: '' })
+      expect(connected).toMatch(/<span class="title svelte-[\w-]+">Demo machine<\/span>/)
+      expect(connected).not.toContain('class="line ')
     })
 
-    it('offers Leave demo before the machines, which asks to leave', () => {
+    it('offers Leave demo at the end, which asks to leave', () => {
       expect(demoBar({ state: 'connected', route: '' })).toMatch(
-        /<button class="leave svelte-[\w-]+" type="button">Leave demo<\/button><!--\]--> <button class="machines/,
+        /<button class="leave svelte-[\w-]+" type="button">Leave demo<\/button><!--\]--><\/div><\/div>/,
       )
       expect(flat(barSource)).toContain(
         '{#if demo} <button class="leave" type="button" onclick={onleave} ontouchstart={() => {}}>Leave demo</button> {/if}',

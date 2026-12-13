@@ -10,15 +10,23 @@ export type Route =
   | { name: 'home' }
   | { name: 'agent'; machine: number | null; pane: number; starting?: true }
   | { name: 'terminal'; machine: number; row: AgentRow }
-  | { name: 'machines' }
+  | { name: 'add-machine' }
   | { name: 'machine'; id: number; adding?: boolean }
-  | { name: 'start'; machine: number; issue?: StartingIssue; workspace?: number }
-  | { name: 'changes'; machine: number; workspace: number; boot: string; title: string }
+  | { name: 'start'; machine: number; issue?: StartingIssue; workspace?: number; prompt?: string }
+  | { name: 'workspace'; machine: number; workspace: number; boot: string; title: string; tab: WorkspaceTab }
   | { name: 'change'; machine: number; workspace: number; boot: string; path: string }
-  | { name: 'files'; machine: number; workspace: number; boot: string; title: string }
   | { name: 'file'; machine: number; workspace: number; boot: string; path: string }
   | { name: 'issues'; machine: number }
+  | { name: 'usage' }
+  | { name: 'recap' }
+  | { name: 'scheduled' }
+  | { name: 'scheduled-run'; machine: number; id: number; label: string }
+  | { name: 'todo' }
+  | { name: 'bots' }
+  | { name: 'bot'; bot: string }
   | { name: 'issue'; machine: number; project: number; repository: boolean; key: string; source: string; boot: string }
+
+export type WorkspaceTab = 'changes' | 'files' | 'pr'
 
 export type Where = { project: number | null; places: PlaceInfo[]; workspace?: number }
 
@@ -41,14 +49,14 @@ export const chatOf = (route: Route): ChatOf | null => {
   return route.name === 'terminal' ? { machine: route.machine, pane: route.row.pane } : null
 }
 
-const overMachines = (route: Route) => route.name === 'machines' || route.name === 'machine'
+const overMachine = (route: Route) => route.name === 'machine'
 
-type InWorkspace = Extract<Route, { name: 'changes' | 'change' | 'files' | 'file' }>
+type InWorkspace = Extract<Route, { name: 'workspace' | 'change' | 'file' }>
 
 const inWorkspace = (route: Route): route is InWorkspace =>
-  route.name === 'changes' || route.name === 'change' || route.name === 'files' || route.name === 'file'
+  route.name === 'workspace' || route.name === 'change' || route.name === 'file'
 
-const overChat = (route: Route) => overMachines(route) || inWorkspace(route)
+const overChat = (route: Route) => overMachine(route) || inWorkspace(route)
 
 export type WorkspaceOf = { machine: number; workspace: number; boot: string }
 
@@ -78,31 +86,33 @@ export class Router {
     return this.#stack.at(-2) ?? null
   }
 
+  get over(): Route | null {
+    return this.#stack[1] ?? null
+  }
+
   get opened(): ChatOf | null {
     const under = this.#stack.findLast((route) => !overChat(route))
     return under === undefined ? null : chatOf(under)
   }
 
-  get reviewed(): WorkspaceOf | null {
-    return this.#workspaceOf('changes', 'change')
-  }
-
-  get browsed(): WorkspaceOf | null {
-    return this.#workspaceOf('files', 'file')
+  get workspace(): WorkspaceOf | null {
+    const top = this.current
+    return inWorkspace(top) ? { machine: top.machine, workspace: top.workspace, boot: top.boot } : null
   }
 
   latest<N extends Route['name']>(name: N): Named<N> | null {
     return this.#stack.findLast(named(name)) ?? null
   }
 
-  #workspaceOf(...names: InWorkspace['name'][]): WorkspaceOf | null {
-    const above = this.#stack.slice(this.#stack.findLastIndex((route) => !inWorkspace(route)) + 1)
-    const found = above.findLast((route): route is InWorkspace => inWorkspace(route) && names.includes(route.name))
-    return found === undefined ? null : { machine: found.machine, workspace: found.workspace, boot: found.boot }
-  }
-
   go(route: Route) {
     this.#stack = [...this.#stack, route]
+  }
+
+  retab(tab: WorkspaceTab) {
+    const top = this.current
+    if (top.name === 'workspace' && top.tab !== tab) {
+      this.#stack = [...this.#stack.slice(0, -1), { ...top, tab }]
+    }
   }
 
   settle(route: Route) {

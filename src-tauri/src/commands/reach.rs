@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use cornercase_core::error::Error;
 use cornercase_core::queue::{Outcome, Queue};
-use cornercase_core::transport::{Stdin, Transport};
+use cornercase_core::transport::{Stdin, Transport, partial_json};
 use serde::de::DeserializeOwned;
 
 use crate::commands::error::CommandError;
@@ -10,6 +10,11 @@ use crate::state::AppState;
 
 pub(crate) fn connected(state: &AppState) -> Result<Arc<dyn Transport>, CommandError> {
     state.active().as_ref().and_then(|active| active.store().transport()).ok_or_else(CommandError::not_connected)
+}
+
+pub(crate) async fn partial<T: DeserializeOwned>(state: &AppState, argv: Vec<String>) -> Result<T, CommandError> {
+    let transport = connected(state)?;
+    partial_json(transport.as_ref(), argv).await.map_err(|error| CommandError::reason(&error))
 }
 
 pub(crate) fn queue(state: &AppState) -> Result<Queue, CommandError> {

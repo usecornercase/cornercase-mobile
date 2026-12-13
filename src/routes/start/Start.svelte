@@ -3,11 +3,13 @@
   import { commands, type ConnectionView_Serialize, type Started_Serialize as Started } from '../../lib/bindings'
   import type { StartingIssue } from '../../lib/router.svelte'
   import { StartForm } from '../../lib/startForm.svelte'
+  import { StartLater } from '../../lib/startLater.svelte'
   import Glass from '../../lib/ui/Glass.svelte'
   import NavBar from '../../lib/ui/NavBar.svelte'
+  import Segmented from '../../lib/ui/Segmented.svelte'
+  import type { UsageState } from '../../lib/usage.svelte'
   import AgentForm from './AgentForm.svelte'
   import IssueForm from './IssueForm.svelte'
-  import Segmented from './Segmented.svelte'
   import ShowIssues from './ShowIssues.svelte'
 
   type Action = 'agent' | 'issue'
@@ -16,20 +18,28 @@
     connection,
     issue,
     workspace,
+    prompt,
     backTo,
     onback,
     onstarted,
+    onscheduled,
     onissues,
+    usage = null,
     form = new StartForm(commands, (started, agent) => onstarted(started, agent)),
+    later = new StartLater(form, commands, () => onscheduled()),
   }: {
     connection: ConnectionView_Serialize
     issue?: StartingIssue
     workspace?: number
+    prompt?: string
     backTo: string | null
     onback: () => void
     onstarted: (started: Started, agent: string) => void
+    onscheduled: () => void
     onissues: () => void
+    usage?: UsageState | null
     form?: StartForm
+    later?: StartLater
   } = $props()
 
   const ACTIONS: [Action, string][] = [
@@ -45,6 +55,9 @@
     }
     if (workspace !== undefined) {
       form.prefer(workspace)
+    }
+    if (prompt !== undefined && issue === undefined) {
+      form.prompt = prompt
     }
   })
 
@@ -70,9 +83,9 @@
   {/if}
   <Glass>
     {#if form.issue !== null}
-      <IssueForm {form} {sendable} />
+      <IssueForm {form} {later} {sendable} usage={usage?.accounts ?? []} />
     {:else if action === 'agent'}
-      <AgentForm {form} {sendable} />
+      <AgentForm {form} {later} {sendable} usage={usage?.accounts ?? []} />
     {:else}
       <ShowIssues {sendable} onshow={onissues} />
     {/if}

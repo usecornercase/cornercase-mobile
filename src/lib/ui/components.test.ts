@@ -14,7 +14,9 @@ import Field from './Field.svelte'
 import Glass from './Glass.svelte'
 import Icon from './Icon.svelte'
 import Labelled from './Labelled.svelte'
+import Meter from './Meter.svelte'
 import SearchField from './SearchField.svelte'
+import Segmented from './Segmented.svelte'
 import Sheet from './Sheet.svelte'
 import Spinner from './Spinner.svelte'
 import TextArea from './TextArea.svelte'
@@ -27,7 +29,9 @@ import emblemSource from './Emblem.svelte?raw'
 import fieldSource from './Field.svelte?raw'
 import glassSource from './Glass.svelte?raw'
 import labelledSource from './Labelled.svelte?raw'
+import meterSource from './Meter.svelte?raw'
 import searchFieldSource from './SearchField.svelte?raw'
+import segmentedSource from './Segmented.svelte?raw'
 import sheetSource from './Sheet.svelte?raw'
 import spinnerSource from './Spinner.svelte?raw'
 import textAreaSource from './TextArea.svelte?raw'
@@ -87,25 +91,11 @@ describe('Sheet', () => {
     expect(flat(sheetSource)).toContain('aria-hidden="true" onclick={oncancel} in:veilIn out:veilOut ></button>')
   })
 
-  it('cancels on Escape, from a hardware keyboard', () => {
-    expect(flat(sheetSource)).toContain(
-      "if (event.key === 'Escape') { event.preventDefault() event.stopPropagation() oncancel() }",
-    )
-    expect(flat(sheetSource)).toContain('onkeydown={keyed}')
-  })
-
-  it('keeps Tab among its own buttons, and gives the focus back to what had it once it closes', () => {
+  it('holds the focus, Tab and Escape through the modal keys, heard on the document and not on the dialog', () => {
     const source = flat(sheetSource)
-    expect(source).toContain("if (event.key === 'Tab') { trapped(event, event.currentTarget) }")
-    expect(source).toContain(
-      'const before = document.activeElement node.focus({ preventScroll: true }) return () => { if (before instanceof HTMLElement && before.isConnected) { before.focus({ preventScroll: true }) } }',
-    )
-  })
-
-  it('keeps Tab on the dialog itself while it has no button to take it', () => {
-    expect(flat(sheetSource)).toContain(
-      'const next = cycled(items, now, event.shiftKey) ?? dialog event.preventDefault() next.focus()',
-    )
+    expect(source).toContain('const held: Attachment<HTMLElement> = (node) => hold(node, () => oncancel())')
+    expect(source).toContain('{@attach held}')
+    expect(source).not.toContain('onkeydown')
   })
 
   it('floats as a card with all its corners rounded in a wide window, over a clear layer that still cancels', () => {
@@ -129,8 +119,7 @@ describe('Sheet', () => {
 
   it('sits over the whole page, out of the screens that slide, and takes the focus', () => {
     expect(sheetSource).toContain('{@attach overPage}')
-    expect(sheetSource).toContain('{@attach focused}')
-    expect(sheetSource).toContain('node.focus({ preventScroll: true })')
+    expect(sheetSource).toContain('{@attach held}')
   })
 
   it.each([
@@ -138,7 +127,7 @@ describe('Sheet', () => {
     '.scrim { position: absolute; inset: 0; padding: 0; border: 0; background: var(--veil); touch-action: none; }',
     '.sheet { position: relative; width: 100%; max-width: 520px; margin: 0 auto;',
     'padding: var(--inset-wide) var(--inset-wide) calc(env(safe-area-inset-bottom) + var(--inset-wide));',
-    '{@attach focused} in:entering out:leaving >',
+    '{@attach held} in:entering out:leaving >',
     '.layer.floating { align-items: center; justify-content: center; }',
     '.clear { background: transparent; }',
     '.sheet.floating { width: min(360px, calc(100vw - 24px)); max-width: none; margin: 0; }',
@@ -287,6 +276,11 @@ describe('Button', () => {
     expect(flat(buttonSource)).toContain(text)
   })
 
+  it('hands its mousedown to whoever needs it, so a tap can leave the focus where it is', () => {
+    expect(flat(buttonSource)).toContain('onmousedown?: (event: MouseEvent) => void')
+    expect(flat(buttonSource)).toContain('{onclick} {onmousedown} ontouchstart={() => {}}')
+  })
+
   it('is big enough to touch and shows a press only when it can be pressed', () => {
     expect(buttonSource).toContain('min-height: 44px;')
     expect(flat(buttonSource)).toContain('.primary:not(.resting):active { background: var(--brand-hover); }')
@@ -370,6 +364,19 @@ describe('ToolButton', () => {
     expect(source).toContain('background: none; color: var(--accent); }')
     expect(source).toContain('.tool:active { background: var(--hover); }')
   })
+
+  it('carries a dot in the colour asked only when given one, inside its 44 px', () => {
+    expect(tool()).not.toContain('class="dot')
+    const body = render(ToolButton, {
+      props: { label: 'Workspace', icon: 'folder', dot: 'var(--failed)', onclick: () => {} },
+    }).body
+    expect(body).toMatch(/<\/svg>(?:<!--[^>]*-->| )*<span class="dot svelte-[\w-]+" style="background: var\(--failed\);"><\/span>/)
+    const source = flat(toolButtonSource)
+    expect(source).toContain('.tool { position: relative; display: flex;')
+    expect(source).toContain(
+      '.dot { position: absolute; top: 9px; right: 9px; width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 2px var(--glass); }',
+    )
+  })
 })
 
 describe('Field', () => {
@@ -390,6 +397,14 @@ describe('Field', () => {
     const body = field({ label: 'Machine code', error: 'Start it with ws://' })
     const id = body.match(/<p class="error svelte-[\w-]+" id="([\w-]+)">Start it with ws:\/\/<\/p>/)?.[1]
     expect(input(body)).toContain(`aria-invalid="true" aria-describedby="${id}"`)
+  })
+
+  it('points its input at a note under it too, after the error', () => {
+    const noted = input(render(Field, { props: { label: 'Name', noteId: 'name-note' } }).body)
+    expect(noted).toContain('aria-describedby="name-note"')
+    const both = render(Field, { props: { label: 'Name', error: 'the name is empty', noteId: 'name-note' } }).body
+    const id = both.match(/<p class="error svelte-[\w-]+" id="([\w-]+)">the name is empty<\/p>/)?.[1]
+    expect(input(both)).toContain(`aria-describedby="${id} name-note"`)
   })
 
   it('passes input attributes on', () => {
@@ -458,6 +473,48 @@ describe('SearchField', () => {
     '.cancel { flex: none; min-height: 44px; padding: 0 4px; border: none; background: none; color: var(--accent);',
   ])('holds %s', (text) => {
     expect(flat(searchFieldSource)).toContain(text)
+  })
+})
+
+describe('Segmented', () => {
+  const OPTIONS: ['agent' | 'flow', string][] = [
+    ['agent', 'Agent'],
+    ['flow', 'Flow'],
+  ]
+
+  const segmented = (props: { value: 'agent' | 'flow'; disabled?: boolean; counts?: { agent?: number; flow?: number } }) =>
+    render(Segmented, { props: { label: 'Who works', options: OPTIONS, ...props } }).body
+
+  const buttons = (body: string) =>
+    [...body.matchAll(/<button[^>]*aria-pressed="(\w+)"([^>]*)>\s*(\w+)\s*(?:<!--[^>]*-->)*(?:<span class="count[^"]*">(\d+)<\/span>)?/g)].map(
+      ([, pressed, rest, words, count]) => [words, pressed, rest.includes('disabled=""'), count ?? null],
+    )
+
+  it('presses the chosen option of a labelled group and turns every option off while disabled', () => {
+    const body = segmented({ value: 'flow', disabled: true })
+    expect(body).toMatch(/<div class="actions[^"]*" role="group" aria-label="Who works">/)
+    expect(buttons(body)).toEqual([
+      ['Agent', 'false', true, null],
+      ['Flow', 'true', true, null],
+    ])
+  })
+
+  it("draws a count above 0 after its option's words, leaving the pressed option as it was", () => {
+    expect(buttons(segmented({ value: 'flow', counts: { agent: 6 } }))).toEqual([
+      ['Agent', 'false', false, '6'],
+      ['Flow', 'true', false, null],
+    ])
+  })
+
+  it('draws no count for 0 nor for an option without one', () => {
+    expect(segmented({ value: 'agent', counts: { agent: 0 } })).not.toContain('class="count')
+    expect(segmented({ value: 'agent' })).not.toContain('class="count')
+  })
+
+  it('shows a press, and a hover only under a pointer, the chosen option keeping its fill', () => {
+    expect(flat(segmentedSource)).toContain(
+      ".action:active { background: var(--hover); } :global(html.pointing) .action:not([aria-pressed='true']):hover { background: var(--hover); } .action[aria-pressed='true'] { background: var(--selected);",
+    )
   })
 })
 
@@ -590,9 +647,64 @@ describe('Emblem', () => {
     'gap: 10px;',
     'padding: 40px var(--inset-card) var(--inset-card);',
     'max-width: 470px;',
-    'color: var(--muted);',
+    'color: var(--soft);',
   ])('holds %s', (text) => {
     expect(flat(emblemSource)).toContain(text)
+  })
+
+  it.each([
+    ['waiting', 'wifi-off', 24],
+    ['brand', 'layout-grid', 28],
+  ] as const)('marks the disc of the %s tone, its icon at %i px', (tone, icon, size) => {
+    const toned = render(Emblem, { props: { icon, title: 'Studio', lines: [], tone } }).body
+    expect(toned).toMatch(new RegExp(`<div class="disc svelte-[\\w-]+ ${tone}"><svg [^>]*width="${size}" height="${size}"`))
+  })
+
+  it('sits closer to the top of its card when snug', () => {
+    const snug = render(Emblem, { props: { icon: 'wifi-off', title: 'Studio', lines: [], snug: true } }).body
+    expect(snug).toMatch(/<div class="page svelte-[\w-]+ snug">/)
+    expect(body).toMatch(/<div class="page svelte-[\w-]+">/)
+    expect(flat(emblemSource)).toContain('.snug { padding-top: var(--inset-card); }')
+  })
+
+  it.each([
+    '.waiting { border-color: transparent; background: color-mix(in srgb, var(--waiting) 16%, transparent); color: var(--waiting); }',
+    '.brand { width: 64px; height: 64px; border-color: transparent; background: var(--brand); box-shadow: 0 0 24px rgb(0 95 255 / 0.45); color: var(--on-brand); }',
+  ])('draws a tone as %s', (rule) => {
+    expect(flat(emblemSource)).toContain(rule)
+  })
+})
+
+describe('Meter', () => {
+  const meter = (percent: number, tone?: 'accent' | 'done' | 'waiting' | 'failed') =>
+    render(Meter, { props: { percent, tone } }).body
+
+  it('fills its track as far as the percentage, hidden from readers, who hear the number beside it', () => {
+    expect(meter(34)).toMatch(
+      /<span class="meter svelte-[\w-]+" aria-hidden="true"><span class="fill svelte-[\w-]+" style="width: 34%;"><\/span><\/span>/,
+    )
+  })
+
+  it('stops at the end of its track', () => {
+    expect(meter(130)).toContain('style="width: 100%;"')
+  })
+
+  it.each(['done', 'waiting', 'failed'] as const)('takes the %s tone', (tone) => {
+    expect(meter(81, tone)).toMatch(new RegExp(`<span class="fill svelte-[\\w-]+ ${tone}"`))
+  })
+
+  it('stays blue as an accent', () => {
+    expect(meter(81, 'accent')).toMatch(/<span class="fill svelte-[\w-]+" style/)
+  })
+
+  it.each([
+    '.meter { display: block; height: 4px; overflow: hidden; border-radius: 999px; background: var(--selected); }',
+    'background: var(--accent);',
+    '.fill.done { background: var(--done); }',
+    '.fill.waiting { background: var(--waiting); }',
+    '.fill.failed { background: var(--failed); }',
+  ])('holds %s', (text) => {
+    expect(flat(meterSource)).toContain(text)
   })
 })
 
@@ -624,17 +736,54 @@ describe('Icon', () => {
     ['plus', 'M5 12h14', '<path d="M12 5v14"></path>'],
     ['pencil', 'm15 5 4 4', ''],
     ['rotate-ccw', 'M3 3v5h5', ''],
+    ['rotate-cw', 'M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8', '<path d="M21 3v5h-5"></path>'],
+    ['git-pull-request', 'M13 6h3a2 2 0 0 1 2 2v7', '<line x1="6" y1="9" x2="6" y2="21"></line>'],
+    ['external-link', 'M10 14 21 3', '<path d="M15 3h6v6"></path>'],
     ['smartphone', 'M12 18h.01', '<rect x="5" y="2" width="14" height="20" rx="2"></rect>'],
     ['maximize-2', 'M15 3h6v6', '<line x1="3" y1="21" x2="10" y2="14"></line>'],
     ['square-check', 'm9 12 2 2 4-4', '<rect x="3" y="3" width="18" height="18" rx="2"></rect>'],
     ['square-terminal', 'm7 11 2-2-2-2', '<rect x="3" y="3" width="18" height="18" rx="2"></rect>'],
-    ['git-compare', 'M13 6h3a2 2 0 0 1 2 2v7', '<circle cx="18" cy="18" r="3"></circle>'],
     ['x', 'M18 6 6 18', '<path d="m6 6 12 12"></path>'],
     ['keyboard', 'M7 16h10', '<rect x="2" y="4" width="20" height="16" rx="2"></rect>'],
+    ['corner-down-left', 'M20 4v7a4 4 0 0 1-4 4H4', '<path d="m9 10-5 5 5 5"></path>'],
   ] as const)('draws %s', (name, path, other) => {
     const body = render(Icon, { props: { name } }).body
     expect(body).toContain(`<path d="${path}"></path>`)
     expect(body).toContain(other)
+  })
+
+  it('draws recap as four left-aligned lines, two long, one medium, one short', () => {
+    const body = render(Icon, { props: { name: 'recap' } }).body
+    expect(body).toContain('<line x1="4" y1="6" x2="20" y2="6"></line>')
+    expect(body).toContain('<line x1="4" y1="10" x2="20" y2="10"></line>')
+    expect(body).toContain('<line x1="4" y1="14" x2="14" y2="14"></line>')
+    expect(body).toContain('<line x1="4" y1="18" x2="12" y2="18"></line>')
+    expect(body).not.toContain('<path')
+  })
+
+  it('draws panel-left as a square with a line down its left third', () => {
+    const body = render(Icon, { props: { name: 'panel-left' } }).body
+    expect(body).toContain('<rect x="3" y="3" width="18" height="18" rx="2"></rect>')
+    expect(body).toContain('<path d="M9 3v18"></path>')
+  })
+
+  it('draws list-todo as a box, a check and three lines', () => {
+    const body = render(Icon, { props: { name: 'list-todo' } }).body
+    expect(body).toContain('<rect x="3" y="5" width="6" height="6" rx="1"></rect>')
+    expect(body).toContain('<path d="m3 17 2 2 4-4"></path>')
+    expect(body).toContain('<path d="M13 6h8"></path>')
+    expect(body).toContain('<path d="M13 12h8"></path>')
+    expect(body).toContain('<path d="M13 18h8"></path>')
+  })
+
+  it('draws bot as an antenna, a head, two ears and two eyes', () => {
+    const body = render(Icon, { props: { name: 'bot' } }).body
+    expect(body).toContain('<path d="M12 8V4H8"></path>')
+    expect(body).toContain('<rect x="4" y="8" width="16" height="12" rx="2"></rect>')
+    expect(body).toContain('<path d="M2 14h2"></path>')
+    expect(body).toContain('<path d="M20 14h2"></path>')
+    expect(body).toContain('<path d="M15 13v2"></path>')
+    expect(body).toContain('<path d="M9 13v2"></path>')
   })
 
   it('draws circle-alert with a circle and two lines, and no path', () => {

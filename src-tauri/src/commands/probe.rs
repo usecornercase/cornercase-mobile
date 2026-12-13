@@ -5,7 +5,7 @@ use cornercase_core::machines::pick::{PickConfig, PickError, Picked, pick_route}
 use cornercase_core::machines::registry::Machines;
 use cornercase_core::machines::route::Route;
 use cornercase_core::machines::same::{Same, Why};
-use cornercase_core::machines::{Machine, MachineId};
+use cornercase_core::machines::{Machine, MachineId, reaches};
 use tauri::State;
 
 use crate::commands::connection::Launcher;
@@ -49,14 +49,18 @@ pub(crate) async fn matching(
 ) -> Result<MatchView, CommandError> {
     let routes = paired_routes(state, launcher, code).await?;
     if let Some(found) = compare(state, &routes, name, None, |same| same.why != Why::Name)? {
-        return Ok(MatchView { found, checked: true });
+        return Ok(view(found, true, &routes));
     }
     let unsaved = Machine { id: MachineId(0), name: name.to_owned(), routes: routes.clone(), last_route: None };
     let picked = pick_route(&unsaved, |route: &Route| launcher.transport(route), PickConfig::default()).await.ok();
     let checked = picked.is_some();
     let boot = picked.and_then(|picked| Descriptor::from_value(picked.contract).ok()).map(|found| found.boot().0);
     let found = compare(state, &routes, name, boot.as_deref(), |_| true)?.unwrap_or(MatchFound::None);
-    Ok(MatchView { found, checked })
+    Ok(view(found, checked, &routes))
+}
+
+fn view(found: MatchFound, checked: bool, routes: &[Route]) -> MatchView {
+    MatchView { found, checked, reach: reaches(routes).into() }
 }
 
 pub(crate) async fn paired_routes(

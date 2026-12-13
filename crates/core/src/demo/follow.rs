@@ -88,7 +88,7 @@ async fn followed(
         let (lines, mut told, due) = {
             let mut world = world.lock().unwrap_or_else(PoisonError::into_inner);
             world.settle();
-            (fresh(&world), world.told.subscribe(), world.next_due())
+            (fresh(&world), world.told.subscribe(), world.woken_at())
         };
         let lines = match lines {
             Ok(lines) => lines,

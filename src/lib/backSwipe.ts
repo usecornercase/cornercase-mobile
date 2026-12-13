@@ -1,6 +1,7 @@
 import { edge, type Edge } from './edge.svelte'
 import type { Platform } from './platform'
 import type { Route } from './router.svelte'
+import { menued } from './menu'
 import type { Point } from './terminal/pinch'
 import { LEAVE_MS } from './ui/motion'
 
@@ -111,7 +112,13 @@ export const RESTING: Shift = { x: 0, eased: false }
 
 export const translated = ({ x }: Shift) => (x > 0 ? `translateX(${x}px)` : undefined)
 
-export const backSwipes = (on: Platform, below: Route | null, split: boolean) => on === 'ios' && below !== null && !split
+export type EdgeSwipe = 'none' | 'back' | 'menu'
+
+export const edgeSwipe = (on: Platform, top: Route['name'], below: Route | null, split: boolean): EdgeSwipe => {
+  if (on !== 'ios' || split) return 'none'
+  if (menued(top)) return 'menu'
+  return below !== null ? 'back' : 'none'
+}
 
 type Touched = Pick<Touch, 'identifier' | 'clientX' | 'clientY'>
 

@@ -67,14 +67,14 @@ pub struct Started {
 }
 
 impl Place {
-    fn target(&self) -> [String; 2] {
+    pub(crate) fn target(&self) -> [String; 2] {
         match self {
             Self::Workspace { workspace } => ["--workspace".to_owned(), workspace.to_string()],
             Self::Worktree { project, .. } => ["--project".to_owned(), project.to_string()],
         }
     }
 
-    fn branch(&self) -> &str {
+    pub(crate) fn branch(&self) -> &str {
         match self {
             Self::Workspace { .. } => "",
             Self::Worktree { branch, .. } => branch,

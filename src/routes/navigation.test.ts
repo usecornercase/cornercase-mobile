@@ -14,7 +14,7 @@ const withBar = Object.entries(screens)
   .filter(([, text]) => text.includes('<NavBar'))
   .map(([path]) => path)
 
-const FIXED_SCREENS = ['/src/routes/terminal/Terminal.svelte', '/src/routes/agent/Agent.svelte']
+const FIXED_SCREENS = ['/src/routes/terminal/Terminal.svelte', '/src/routes/agent/ChatPane.svelte']
 
 const SAFE_TOP = /(?:padding|margin)(?:-top)?:[^;]*safe-area-inset-top/
 
@@ -41,25 +41,27 @@ describe('the screens of src/routes', () => {
 
   it('reach over the safe area only on the screens without the connection bar above', () => {
     expect(withBar.filter((path) => /<NavBar [^>]*\stopmost[\s/>]/.test(screens[path])).sort()).toEqual([
+      '/src/routes/AddMachine.svelte',
       '/src/routes/Machine.svelte',
-      '/src/routes/Machines.svelte',
-      '/src/routes/changes/Changes.svelte',
       '/src/routes/changes/Diff.svelte',
       '/src/routes/files/File.svelte',
-      '/src/routes/files/Files.svelte',
       '/src/routes/issues/Issue.svelte',
       '/src/routes/issues/Issues.svelte',
+      '/src/routes/scheduled/Run.svelte',
       '/src/routes/start/Start.svelte',
+      '/src/routes/usage/Usage.svelte',
+      '/src/routes/workspace/Workspace.svelte',
     ])
   })
 
   it.each([
-    ['/src/routes/changes/Changes.svelte', 'column', 'var(--gutter)'],
-    ['/src/routes/files/Files.svelte', 'column', 'var(--gutter)'],
+    ['/src/routes/workspace/Workspace.svelte', 'column', 'var(--gutter)'],
     ['/src/routes/issues/Issues.svelte', 'column', 'var(--gutter)'],
     ['/src/routes/issues/Issue.svelte', 'column', 'var(--gutter)'],
+    ['/src/routes/usage/Usage.svelte', 'column', 'var(--gutter)'],
+    ['/src/routes/scheduled/Run.svelte', 'column', 'var(--gutter)'],
     ['/src/routes/start/Start.svelte', 'form', 'var(--gutter-form)'],
-    ['/src/routes/Machines.svelte', 'form', 'var(--gutter-form)'],
+    ['/src/routes/AddMachine.svelte', 'form', 'var(--gutter-form)'],
     ['/src/routes/Machine.svelte', 'form', 'var(--gutter-form)'],
   ])('%s keeps its content in a %s, with its bar across the pane', (path, measure, gutter) => {
     expect(screens[path]).toContain(`measure="${measure}"`)
@@ -76,18 +78,20 @@ describe('the screens of src/routes', () => {
 
   it('go back through the NavBar on every screen with a way back', () => {
     expect(withBar.sort()).toEqual([
+      '/src/routes/AddMachine.svelte',
       '/src/routes/Machine.svelte',
-      '/src/routes/Machines.svelte',
       '/src/routes/agent/Agent.svelte',
       '/src/routes/agent/ChatHeader.svelte',
-      '/src/routes/changes/Changes.svelte',
+      '/src/routes/bots/Bot.svelte',
       '/src/routes/changes/Diff.svelte',
       '/src/routes/files/File.svelte',
-      '/src/routes/files/Files.svelte',
       '/src/routes/issues/Issue.svelte',
       '/src/routes/issues/Issues.svelte',
+      '/src/routes/scheduled/Run.svelte',
       '/src/routes/start/Start.svelte',
       '/src/routes/terminal/Terminal.svelte',
+      '/src/routes/usage/Usage.svelte',
+      '/src/routes/workspace/Workspace.svelte',
     ])
   })
 })

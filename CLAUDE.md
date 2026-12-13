@@ -79,9 +79,10 @@ scripts/ios-release.sh                            # build the iPhone app and upl
     characters at a time: longer text gets cut.
 - **`src-tauri/gen/android` is in git** too, as `android init` wrote it; only the manifest, the two files of
   `res/xml/`, `values/strings.xml` (the name under the icon), `proguard-rules.pro` (R8 and ML Kit),
-  `MainActivity.kt` (the keyboard's insets) and the launch's resources (`values/colors.xml`, `values/themes.xml`,
-  `values-v31/themes.xml`, `drawable/launch_mark.xml`; `values-night/themes.xml` deleted) are changed by hand.
-  `minSdk` and the debug suffix live in `tauri.conf.json` › `bundle.android`.
+  `MainActivity.kt` (the keyboard's insets and the system bars' icons) and the launch's resources
+  (`values/colors.xml`, `values/themes.xml`, `values-v31/themes.xml`, `drawable/launch_mark.xml`;
+  `values-night/themes.xml` deleted) are changed by hand. `minSdk` and the debug suffix live in `tauri.conf.json` ›
+  `bundle.android`.
 
 ## Structure
 - `crates/core/`: pure, testable logic: transport trait, the protocol of cornercase's `/cli`, CLI types over `--json`,

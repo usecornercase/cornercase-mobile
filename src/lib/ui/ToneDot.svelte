@@ -25,4 +25,8 @@
   .failed {
     background: var(--failed);
   }
+
+  .quiet {
+    background: var(--muted);
+  }
 </style>

@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use crate::cli::pull_request::PullRequest;
+
 #[cfg(test)]
 pub(crate) mod fixtures;
 
@@ -53,6 +55,7 @@ pub struct Workspace {
     pub branch: Option<String>,
     pub worktree: bool,
     pub tabs: Vec<Tab>,
+    pub pull_request: Option<PullRequest>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
@@ -75,6 +78,7 @@ pub struct Pane {
     #[cfg_attr(feature = "specta", specta(type = u32))]
     pub id: u64,
     pub agent: Option<String>,
+    pub conversation: Option<String>,
     pub status: Option<String>,
     pub since: Option<String>,
     pub program: Option<String>,
@@ -86,6 +90,8 @@ pub struct Pane {
     pub active: bool,
     pub dialog: bool,
     pub at_prompt: Option<bool>,
+    pub context: Option<u16>,
+    pub compacted: bool,
 }
 
 #[cfg(test)]

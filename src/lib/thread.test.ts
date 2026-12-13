@@ -16,6 +16,7 @@ import {
   movedAbove,
   nearTop,
   prepended,
+  reached,
   readingNote,
   sendNews,
   sentAnew,
@@ -47,6 +48,10 @@ const agentIn = (status: string | null, since: string | null = null): AgentRow =
   depth: 0,
   role: null,
   rank_status: status,
+  pull_request: null,
+  context: null,
+  compacted: false,
+  conversation: null,
 })
 
 const ago = (millis: number) => new Date(NOW - millis).toISOString()
@@ -309,6 +314,7 @@ describe('landingAfter', () => {
     earlier: false,
     pinned: false,
     fresh: false,
+    held: false,
     ...fields,
   })
 
@@ -324,8 +330,32 @@ describe('landingAfter', () => {
     ['earlier messages at the end', { earlier: true, pinned: true, fresh: true }, 'keep'],
     ['a send with earlier messages', { sent: true, earlier: true }, 'end'],
     ['opening with earlier messages', { opened: true, earlier: true }, 'end'],
+    ['a new answer at the end, the new ones marked', { held: true, pinned: true, fresh: true }, 'stay'],
+    ['any other change at the end, the new ones marked', { held: true, pinned: true }, 'stay'],
+    ['a change away from the end, the new ones marked', { held: true, fresh: true }, 'stay'],
+    ['a send, the new ones marked', { held: true, sent: true, pinned: true }, 'end'],
+    ['opening, the new ones marked', { held: true, opened: true }, 'end'],
+    ['earlier messages, the new ones marked', { held: true, earlier: true }, 'keep'],
   ])('lands after %s', (_, fields, landing) => {
     expect(landingAfter(change(fields))).toBe(landing)
+  })
+})
+
+describe('reached', () => {
+  it("takes a start 48 px above the composer's top as in sight, 47 px as not", () => {
+    expect([reached(552, 600), reached(553, 600)]).toEqual([true, false])
+  })
+
+  it('takes a start above the view as passed', () => {
+    expect(reached(-900, 600)).toBe(true)
+  })
+
+  it('takes a message that is not drawn as reached', () => {
+    expect(reached(null, 600)).toBe(true)
+  })
+
+  it('takes another margin', () => {
+    expect([reached(590, 600, 10), reached(591, 600, 10)]).toEqual([true, false])
   })
 })
 

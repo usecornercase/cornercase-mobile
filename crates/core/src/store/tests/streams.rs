@@ -127,6 +127,9 @@ fn assert_fine(store: &Store, changes: &[Change]) {
     assert_eq!(connections(changes), connected());
     assert_eq!(store.session(), Some(serde_json::from_str(snapshots::WATCH).expect("the watch fixture")));
     assert_eq!(store.app(), Some(serde_json::from_str(snapshots::APP).expect("the app fixture")));
+    let todos = store.todos().expect("the todos once there is an app line");
+    assert_eq!(todos.iter().map(|todo| (todo.id, todo.done)).collect::<Vec<_>>(), [(1, false), (2, true)]);
+    assert_eq!(store.bots(), Some(Vec::new()));
     assert_eq!(heard(changes), [event(events::OPENED), event(events::EXITED)]);
 }
 
@@ -250,5 +253,33 @@ mod the_agents {
         let snapshots = vec![dated(7, "working", SINCE), dated(8, "waiting", LATER)];
         let lines = [Vec::new(), snapshots, vec![line(snapshots::APP)]];
         assert_eq!(agents_once(lines, 1).await, [agent(4, "waiting", Some(LATER)), agent(5, "working", None)]);
+    }
+}
+
+mod the_scheduled_entries {
+    use super::*;
+
+    fn projects(store: &Store) -> Option<Vec<(u64, String)>> {
+        store.scheduled().map(|entries| entries.into_iter().map(|entry| (entry.id, entry.project)).collect())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn are_none_before_the_first_app_line() {
+        let [events, watch, _] = fine();
+        let (store, _) = started([events, watch, Vec::new()]).await;
+        assert_eq!(store.scheduled(), None);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn come_from_the_app_line_named_as_the_session_names_their_project() {
+        let (store, _) = started(fine()).await;
+        assert_eq!(projects(&store), Some(vec![(3, "shop".to_owned())]));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn name_their_project_from_its_path_before_the_first_snapshot() {
+        let [events, _, app] = fine();
+        let (store, _) = started([events, Vec::new(), app]).await;
+        assert_eq!(projects(&store), Some(vec![(3, "web-shop".to_owned())]));
     }
 }

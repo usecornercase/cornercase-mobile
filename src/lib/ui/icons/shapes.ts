@@ -11,6 +11,16 @@ export const icons = {
     { kind: 'line', x1: 6, y1: 6, x2: 6.01, y2: 6 },
     { kind: 'line', x1: 6, y1: 18, x2: 6.01, y2: 18 },
   ],
+  clock: [
+    { kind: 'circle', cx: 12, cy: 12, r: 10 },
+    { kind: 'path', d: 'M12 6v6l4 2' },
+  ],
+  repeat: [
+    { kind: 'path', d: 'm17 2 4 4-4 4' },
+    { kind: 'path', d: 'M3 11v-1a4 4 0 0 1 4-4h14' },
+    { kind: 'path', d: 'm7 22-4-4 4-4' },
+    { kind: 'path', d: 'M21 13v1a4 4 0 0 1-4 4H3' },
+  ],
   'loader-circle': [{ kind: 'path', d: 'M21 12a9 9 0 1 1-6.219-8.56' }],
   'scan-qr-code': [
     { kind: 'path', d: 'M17 12v4a1 1 0 0 1-1 1h-4' },
@@ -23,6 +33,10 @@ export const icons = {
     { kind: 'rect', x: 7, y: 7, width: 5, height: 5, rx: 1 },
   ],
   'chevron-left': [{ kind: 'path', d: 'm15 18-6-6 6-6' }],
+  'panel-left': [
+    { kind: 'rect', x: 3, y: 3, width: 18, height: 18, rx: 2 },
+    { kind: 'path', d: 'M9 3v18' },
+  ],
   'arrow-up': [
     { kind: 'path', d: 'm5 12 7-7 7 7' },
     { kind: 'path', d: 'M12 19V5' },
@@ -39,8 +53,32 @@ export const icons = {
     { kind: 'path', d: 'M5 12h14' },
     { kind: 'path', d: 'm12 5 7 7-7 7' },
   ],
+  'corner-down-left': [
+    { kind: 'path', d: 'm9 10-5 5 5 5' },
+    { kind: 'path', d: 'M20 4v7a4 4 0 0 1-4 4H4' },
+  ],
   'chevron-up': [{ kind: 'path', d: 'm18 15-6-6-6 6' }],
   'chevron-down': [{ kind: 'path', d: 'm6 9 6 6 6-6' }],
+  'chevrons-up-down': [
+    { kind: 'path', d: 'm7 15 5 5 5-5' },
+    { kind: 'path', d: 'm7 9 5-5 5 5' },
+  ],
+  info: [
+    { kind: 'circle', cx: 12, cy: 12, r: 10 },
+    { kind: 'path', d: 'M12 16v-4' },
+    { kind: 'path', d: 'M12 8h.01' },
+  ],
+  'layout-grid': [
+    { kind: 'rect', x: 3, y: 3, width: 7, height: 7, rx: 1 },
+    { kind: 'rect', x: 14, y: 3, width: 7, height: 7, rx: 1 },
+    { kind: 'rect', x: 14, y: 14, width: 7, height: 7, rx: 1 },
+    { kind: 'rect', x: 3, y: 14, width: 7, height: 7, rx: 1 },
+  ],
+  menu: [
+    { kind: 'line', x1: 4, y1: 9, x2: 20, y2: 9 },
+    { kind: 'line', x1: 4, y1: 15, x2: 14, y2: 15 },
+  ],
+  play: [{ kind: 'path', d: 'M6 3 20 12 6 21 6 3' }],
   'chevron-right': [{ kind: 'path', d: 'm9 18 6-6-6-6' }],
   'clipboard-paste': [
     { kind: 'path', d: 'M15 2H9a1 1 0 0 0-1 1v2c0 .6.4 1 1 1h6c.6 0 1-.4 1-1V3c0-.6-.4-1-1-1Z' },
@@ -75,6 +113,31 @@ export const icons = {
     { kind: 'path', d: 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8' },
     { kind: 'path', d: 'M3 3v5h5' },
   ],
+  'rotate-cw': [
+    { kind: 'path', d: 'M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8' },
+    { kind: 'path', d: 'M21 3v5h-5' },
+  ],
+  recap: [
+    { kind: 'line', x1: 4, y1: 6, x2: 20, y2: 6 },
+    { kind: 'line', x1: 4, y1: 10, x2: 20, y2: 10 },
+    { kind: 'line', x1: 4, y1: 14, x2: 14, y2: 14 },
+    { kind: 'line', x1: 4, y1: 18, x2: 12, y2: 18 },
+  ],
+  'git-pull-request': [
+    { kind: 'circle', cx: 18, cy: 18, r: 3 },
+    { kind: 'circle', cx: 6, cy: 6, r: 3 },
+    { kind: 'path', d: 'M13 6h3a2 2 0 0 1 2 2v7' },
+    { kind: 'line', x1: 6, y1: 9, x2: 6, y2: 21 },
+  ],
+  'external-link': [
+    { kind: 'path', d: 'M15 3h6v6' },
+    { kind: 'path', d: 'M10 14 21 3' },
+    { kind: 'path', d: 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6' },
+  ],
+  gauge: [
+    { kind: 'path', d: 'm12 14 4-4' },
+    { kind: 'path', d: 'M3.34 19a10 10 0 1 1 17.32 0' },
+  ],
   'maximize-2': [
     { kind: 'path', d: 'M15 3h6v6' },
     { kind: 'path', d: 'M9 21H3v-6' },
@@ -84,12 +147,6 @@ export const icons = {
   smartphone: [
     { kind: 'rect', x: 5, y: 2, width: 14, height: 20, rx: 2 },
     { kind: 'path', d: 'M12 18h.01' },
-  ],
-  'git-compare': [
-    { kind: 'circle', cx: 18, cy: 18, r: 3 },
-    { kind: 'circle', cx: 6, cy: 6, r: 3 },
-    { kind: 'path', d: 'M13 6h3a2 2 0 0 1 2 2v7' },
-    { kind: 'path', d: 'M11 18H8a2 2 0 0 1-2-2V9' },
   ],
   square: [{ kind: 'rect', x: 3, y: 3, width: 18, height: 18, rx: 2 }],
   'square-check': [
@@ -150,6 +207,21 @@ export const icons = {
     { kind: 'path', d: 'M18 6 6 18' },
     { kind: 'path', d: 'm6 6 12 12' },
   ],
+  bot: [
+    { kind: 'path', d: 'M12 8V4H8' },
+    { kind: 'rect', x: 4, y: 8, width: 16, height: 12, rx: 2 },
+    { kind: 'path', d: 'M2 14h2' },
+    { kind: 'path', d: 'M20 14h2' },
+    { kind: 'path', d: 'M15 13v2' },
+    { kind: 'path', d: 'M9 13v2' },
+  ],
+  'list-todo': [
+    { kind: 'rect', x: 3, y: 5, width: 6, height: 6, rx: 1 },
+    { kind: 'path', d: 'm3 17 2 2 4-4' },
+    { kind: 'path', d: 'M13 6h8' },
+    { kind: 'path', d: 'M13 12h8' },
+    { kind: 'path', d: 'M13 18h8' },
+  ],
   keyboard: [
     { kind: 'path', d: 'M10 8h.01' },
     { kind: 'path', d: 'M12 12h.01' },
@@ -160,6 +232,32 @@ export const icons = {
     { kind: 'path', d: 'M7 16h10' },
     { kind: 'path', d: 'M8 12h.01' },
     { kind: 'rect', x: 2, y: 4, width: 20, height: 16, rx: 2 },
+  ],
+  wifi: [
+    { kind: 'path', d: 'M12 20h.01' },
+    { kind: 'path', d: 'M2 8.82a15 15 0 0 1 20 0' },
+    { kind: 'path', d: 'M5 12.859a10 10 0 0 1 14 0' },
+    { kind: 'path', d: 'M8.5 16.429a5 5 0 0 1 7 0' },
+  ],
+  'wifi-off': [
+    { kind: 'path', d: 'M12 20h.01' },
+    { kind: 'path', d: 'M8.5 16.429a5 5 0 0 1 7 0' },
+    { kind: 'path', d: 'M5 12.859a10 10 0 0 1 5.17-2.69' },
+    { kind: 'path', d: 'M19 12.859a10 10 0 0 0-2.007-1.523' },
+    { kind: 'path', d: 'M2 8.82a15 15 0 0 1 4.177-2.643' },
+    { kind: 'path', d: 'M22 8.82a15 15 0 0 0-11.288-3.764' },
+    { kind: 'path', d: 'm2 2 20 20' },
+  ],
+  monitor: [
+    { kind: 'rect', x: 2, y: 3, width: 20, height: 14, rx: 2 },
+    { kind: 'line', x1: 8, y1: 21, x2: 16, y2: 21 },
+    { kind: 'line', x1: 12, y1: 17, x2: 12, y2: 21 },
+  ],
+  shield: [
+    {
+      kind: 'path',
+      d: 'M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z',
+    },
   ],
 } satisfies Record<string, Shape[]>
 

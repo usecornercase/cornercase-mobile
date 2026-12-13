@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { tick, untrack } from 'svelte'
+  import { tick, untrack, type Snippet } from 'svelte'
   import type { Message_Serialize as Message } from '../../lib/bindings'
   import { elapsed } from '../../lib/board'
-  import type { Chat, Earlier, Outgoing } from '../../lib/chat.svelte'
+  import type { Earlier, Outgoing } from '../../lib/chat.svelte'
   import { fromEnd, keepFromEnd } from '../../lib/fromEnd'
   import { said } from '../../lib/history'
   import { under } from '../../lib/reveal'
@@ -14,26 +14,39 @@
     lastAnswer,
     movedAbove,
     nearTop,
+    reached,
     readingNote,
     sentAnew,
     startTop,
     threadOf,
     type Landing,
+    type Threaded,
   } from '../../lib/thread'
   import Button from '../../lib/ui/Button.svelte'
   import Icon from '../../lib/ui/Icon.svelte'
   import Markdown from '../../lib/ui/Markdown.svelte'
   import Spinner from '../../lib/ui/Spinner.svelte'
-  import AgentLine from './AgentLine.svelte'
   import Sent from './Sent.svelte'
 
   let {
     chat,
     now,
     boxed = false,
+    brimmed = false,
     drop = 0,
     bar = null,
-  }: { chat: Chat; now: number; boxed?: boolean; drop?: number; bar?: HTMLElement | null } = $props()
+    foot = null,
+    tail,
+  }: {
+    chat: Threaded
+    now: number
+    boxed?: boolean
+    brimmed?: boolean
+    drop?: number
+    bar?: HTMLElement | null
+    foot?: HTMLElement | null
+    tail: Snippet
+  } = $props()
 
   const bubbles = $derived(threadOf(chat.conversation.messages, chat.shownSend))
   const note = $derived(readingNote(chat.reading, bubbles.length === 0))
@@ -65,8 +78,22 @@
     return under(view, bar?.getBoundingClientRect() ?? null).top
   }
 
-  const toStart = (answer: Message) => {
-    const message = messages[answer.id]
+  const seenBottom = () => foot?.getBoundingClientRect().top ?? innerHeight
+
+  const notice = () => {
+    const unseen = chat.unseen
+    if (unseen !== null && reached(messages[unseen.first]?.getBoundingClientRect().top ?? null, seenBottom())) {
+      chat.sawNew()
+    }
+  }
+
+  const moved = () => {
+    look()
+    notice()
+  }
+
+  const toStart = (id: number) => {
+    const message = messages[id]
     if (message === undefined || message === null) {
       toEnd()
       return
@@ -81,11 +108,31 @@
     if (landing === 'end') {
       toEnd()
     } else if (landing === 'start' && answer !== null) {
-      toStart(answer)
+      toStart(answer.id)
     } else if (landing === 'keep') {
       keepFromEnd(scroller(), kept)
+    } else if (landing === 'stay') {
+      pinned = ending()
     }
-    look()
+    moved()
+  }
+
+  const typing = () => document.activeElement instanceof HTMLTextAreaElement
+
+  const lead = (message: HTMLElement | null | undefined) => {
+    if (message === null || message === undefined || typing()) return
+    message.tabIndex = -1
+    message.addEventListener('blur', () => message.removeAttribute('tabindex'), { once: true })
+    message.focus({ preventScroll: true })
+  }
+
+  export const toNew = () => {
+    const unseen = chat.unseen
+    if (unseen !== null) {
+      toStart(unseen.first)
+      lead(messages[unseen.first])
+      chat.sawNew()
+    }
   }
 
   let drawn = false
@@ -100,7 +147,7 @@
   const scrolled = () => {
     pinned = ending()
     left = fromEnd(scroller())
-    look()
+    moved()
   }
 
   $effect.pre(() => {
@@ -120,14 +167,15 @@
     shownLine = line
     if (drawn) {
       const kept = earlier ? fromEnd(scroller()) : 0
-      const landing = landingAfter({ opened: !was, sent, earlier, pinned: untrack(ending), fresh })
+      const held = untrack(() => chat.unseen !== null)
+      const landing = landingAfter({ opened: !was, sent, earlier, pinned: untrack(ending), fresh, held })
       void tick().then(() => landed(landing, answer, kept))
     }
   })
 
   $effect(() => {
     const paged = () => {
-      if (!boxed) look()
+      if (!boxed) moved()
     }
     addEventListener('scroll', paged, { passive: true })
     return () => removeEventListener('scroll', paged)
@@ -135,6 +183,7 @@
 
   $effect(() => {
     void tall
+    void brimmed
     if (boxed === wasBoxed && !(boxed && pinned)) return
     const closing = wasBoxed && !boxed
     wasBoxed = boxed
@@ -161,20 +210,25 @@
         <Sent text={bubble.message.text} chips={[]} state={null} reason={null} chat={null} />
       {:else}
         {@const written = elapsed(bubble.message.written, now)}
+        {@const tone = bubble.message.tone}
         <article class="message" bind:this={messages[bubble.message.id]}>
-          {#if written !== ''}
-            <p class="written">{written}</p>
+          {#if tone !== undefined}
+            <p class="said {tone}">{bubble.message.text}</p>
+          {:else}
+            {#if written !== ''}
+              <p class="written">{written}</p>
+            {/if}
+            <Markdown text={bubble.message.text} />
           {/if}
-          <Markdown text={bubble.message.text} />
         </article>
       {/if}
     {/each}
     {#if note !== null}
       <p class="reason">{note}</p>
     {/if}
-    <AgentLine {chat} {now} />
+    {@render tail()}
     {#if boxed}
-      <div class="room"></div>
+      <div class="room" class:brimmed></div>
     {/if}
   </div>
 </div>
@@ -210,8 +264,16 @@
     height: calc(100vh - var(--inset-wide));
   }
 
+  .room.brimmed {
+    height: 100vh;
+  }
+
   .message {
     min-width: 0;
+  }
+
+  .message:focus {
+    outline: none;
   }
 
   .written {
@@ -223,6 +285,20 @@
   .reason {
     margin: 0;
     color: var(--muted);
+  }
+
+  .said {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .notice {
+    color: var(--muted);
+  }
+
+  .failed {
+    color: var(--failed);
   }
 
   .earlier {

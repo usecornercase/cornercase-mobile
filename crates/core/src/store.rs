@@ -16,10 +16,13 @@ use self::connect::Failure;
 use self::resume::{Resume, Resumes, Woken};
 use self::streams::Ended;
 use crate::board::{self, AgentRow};
+use crate::cli::bots::{self, Bot};
 use crate::cli::contract::Missing;
 use crate::cli::contract::boot::{Boot, BootWatch, Observed};
 use crate::cli::events::Event;
+use crate::cli::queue::{self, Scheduled};
 use crate::cli::status::Snapshot;
+use crate::cli::todo::{self, TodoItem};
 use crate::error::Error;
 use crate::machines::Machine;
 use crate::machines::pick::{PickConfig, Picked};
@@ -96,6 +99,19 @@ impl Store {
 
     pub fn app(&self) -> Option<Value> {
         self.shared.state().app.clone()
+    }
+
+    pub fn todos(&self) -> Option<Vec<TodoItem>> {
+        self.shared.state().app.as_ref().map(todo::listed)
+    }
+
+    pub fn bots(&self) -> Option<Vec<Bot>> {
+        self.shared.state().app.as_ref().map(bots::listed)
+    }
+
+    pub fn scheduled(&self) -> Option<Vec<Scheduled>> {
+        let state = self.shared.state();
+        state.app.as_ref().map(|app| queue::scheduled(app, state.session.as_ref()))
     }
 
     pub fn queue(&self) -> Option<Queue> {

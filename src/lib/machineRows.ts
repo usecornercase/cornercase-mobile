@@ -1,4 +1,4 @@
-import type { ConnectionView_Serialize, ErrorCode, MachineView_Serialize, ProbeView } from './bindings'
+import type { ConnectionView_Serialize, ErrorCode, ProbeView } from './bindings'
 import { routeAddress, spaced, status, via, type Status, type Tone } from './connection'
 
 export type Probe = { state: 'checking' } | { state: 'failed'; message: string } | ProbeView
@@ -36,20 +36,16 @@ const probed = (probe: Probe): RowStatus => {
     case 'no_answer':
       return row(
         'No answer',
-        'failed',
+        'quiet',
         probe.failures.map(({ route, error }) => ({ address: routeAddress(route), message: error.message })),
       )
     case 'failed':
-      return { ...row('No answer', 'failed'), detail: probe.message }
+      return { ...row('No answer', 'quiet'), detail: probe.message }
   }
 }
 
-export const rowStatus = (
-  machine: MachineView_Serialize,
-  active: ConnectionView_Serialize | null,
-  probe: Probe,
-  elapsed = 0,
-): RowStatus => (active === null ? probed(probe) : { ...status(active, machine.name, elapsed), failures: [] })
+export const rowStatus = (active: ConnectionView_Serialize | null, probe: Probe, elapsed = 0): RowStatus =>
+  active === null ? probed(probe) : { ...status(active, elapsed), failures: [] }
 
 const RESCANNABLE = new Set(['not_paired', 'pair_again', 'no_token'])
 

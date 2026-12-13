@@ -40,6 +40,10 @@ const RUNNING: AgentRow_Serialize[] = [
     depth: 0,
     role: null,
     rank_status: 'working',
+    pull_request: null,
+    context: null,
+    compacted: false,
+    conversation: null,
     title: null,
     project_name: 'api',
     workspace_name: 'main',
@@ -85,7 +89,7 @@ describe('status', () => {
   it.each<[string, ConnectionView_Serialize, connection.Status]>([
     ['none', { state: 'none' }, failing('Not connected')],
     ['connecting', { state: 'connecting' }, { text: 'Connecting…', tone: 'working', pulsing: true }],
-    ['connected', CONNECTED, { text: 'MacBook · via 127.0.0.1:7000', tone: 'done', pulsing: false }],
+    ['connected', CONNECTED, { text: 'Connected · via 127.0.0.1:7000', tone: 'done', pulsing: false }],
     ['retrying', RETRYING, failing('Retrying in 2 s', 'timed out')],
     ['missing', MISSING, failing('Update cornercase on the machine', 'It lacks watch, input')],
     [
@@ -120,7 +124,7 @@ describe('status', () => {
     ],
     ['offline', { state: 'offline' }, failing('No network')],
   ])('shows %s', (_, view, shown) => {
-    expect(connection.status(view, 'MacBook')).toEqual(shown)
+    expect(connection.status(view)).toEqual(shown)
   })
 
   it.each<[string, (string | null)[], string]>([
@@ -130,30 +134,30 @@ describe('status', () => {
     ['no release when none is known', [null, null], ''],
   ])('names %s that brings what is missing', (_, releases, told) => {
     const missing = releases.map((since, at) => lacks(`op-${at}`, 'operation', since))
-    expect(connection.status({ state: 'missing', missing }, 'MacBook').text).toMatch(new RegExp(`machine${told}$`))
+    expect(connection.status({ state: 'missing', missing }).text).toMatch(new RegExp(`machine${told}$`))
   })
 
-  it('shows the route alone while the machine has no name', () => {
-    expect(connection.status(CONNECTED, '').text).toBe('via 127.0.0.1:7000')
+  it('says connected by the route, never by the machine, since the bar names it', () => {
+    expect(connection.status(CONNECTED).text).toBe('Connected · via 127.0.0.1:7000')
   })
 
   it('counts down while retrying', () => {
-    expect(connection.status({ ...RETRYING, in_ms: 5000 }, 'MacBook', 2500).text).toBe('Retrying in 3 s')
+    expect(connection.status({ ...RETRYING, in_ms: 5000 }, 2500).text).toBe('Retrying in 3 s')
   })
 
   it('sends the user to scan the code again only when the machine no longer takes this phone', () => {
     const views: ConnectionView_Serialize[] = [CONNECTED, RETRYING, MISSING, { state: 'none' }, { state: 'offline' }]
     const told = (view: ConnectionView_Serialize) => {
-      const shown = connection.status(view, 'MacBook')
+      const shown = connection.status(view)
       return `${shown.text} ${shown.detail ?? ''}`
     }
     expect(views.map(told).filter((text) => /scan/i.test(text))).toEqual([])
-    expect(connection.status({ state: 'not_paired' }, 'MacBook').detail).toBe('Scan its code again in Machines')
+    expect(connection.status({ state: 'not_paired' }).detail).toBe('Scan its code again in Machines')
   })
 
-  it('shows a machine connected with no address by its name alone', () => {
-    expect(connection.status({ state: 'connected', route: '' }, 'Demo machine')).toEqual({
-      text: 'Demo machine',
+  it('says connected alone for a machine with no address', () => {
+    expect(connection.status({ state: 'connected', route: '' })).toEqual({
+      text: 'Connected',
       tone: 'done',
       pulsing: false,
     })
@@ -161,8 +165,37 @@ describe('status', () => {
 
   it('never shows an address for the demo while it connects or once connected', () => {
     const views: ConnectionView_Serialize[] = [{ state: 'connecting' }, { state: 'connected', route: '' }]
-    const told = views.map((view) => connection.status(view, 'Demo machine').text)
+    const told = views.map((view) => connection.status(view).text)
     expect(told.filter((text) => /via|:\d/.test(text))).toEqual([])
+  })
+})
+
+describe('heading', () => {
+  it('shows a connected machine by its name alone', () => {
+    expect(connection.heading(CONNECTED, 'MacBook')).toEqual({ title: 'MacBook', tone: 'done', pulsing: false })
+  })
+
+  it.each<[string, ConnectionView_Serialize, Partial<connection.Heading>]>([
+    ['connecting', { state: 'connecting' }, { text: 'Connecting…', tone: 'working', pulsing: true }],
+    ['offline', { state: 'offline' }, { text: 'No network', tone: 'failed', pulsing: false }],
+    [
+      'not paired',
+      { state: 'not_paired' },
+      { text: 'This machine no longer recognizes this phone', detail: 'Scan its code again in Machines' },
+    ],
+  ])('adds the state under the name while %s', (_, view, shown) => {
+    expect(connection.heading(view, 'MacBook')).toMatchObject({ title: 'MacBook', ...shown })
+  })
+
+  it('counts down while retrying', () => {
+    expect(connection.heading({ ...RETRYING, in_ms: 5000 }, 'MacBook', 2500).text).toBe('Retrying in 3 s')
+  })
+
+  it.each<[string, ConnectionView_Serialize, string]>([
+    ['with no machine', { state: 'none' }, 'Not connected'],
+    ['connected before the list is back', CONNECTED, 'Connected · via 127.0.0.1:7000'],
+  ])('reads Machines and always the state %s', (_, view, text) => {
+    expect(connection.heading(view, '')).toMatchObject({ title: 'Machines', text })
   })
 })
 
@@ -183,6 +216,33 @@ describe('onTheBar', () => {
     ['nothing for a machine no longer listed', 7, { name: '', demo: false }],
   ])('shows %s', (_, id, shown) => {
     expect(connection.onTheBar(MACHINES, id)).toEqual(shown)
+  })
+})
+
+describe('pairedName', () => {
+  it.each<[string, { name: string; demo: boolean }, string | null]>([
+    ['the name of a machine', { name: 'MacBook', demo: false }, 'MacBook'],
+    ['nothing for the demo', { name: 'Demo machine', demo: true }, null],
+    ['nothing while the name is not known', { name: '', demo: false }, null],
+  ])('gives %s', (_, shown, name) => {
+    expect(connection.pairedName(shown)).toBe(name)
+  })
+})
+
+describe('tells', () => {
+  it.each<[ConnectionView_Serialize, boolean]>([
+    [CONNECTED, false],
+    [{ state: 'connecting' }, true],
+    [{ state: 'offline' }, true],
+    [{ state: 'none' }, true],
+    [RETRYING, true],
+    [MISSING, true],
+  ])('has something to tell while $state: %s', (shown, telling) => {
+    expect(connection.tells(shown, false)).toBe(telling)
+  })
+
+  it('has the demo to leave, even connected', () => {
+    expect(connection.tells(CONNECTED, true)).toBe(true)
   })
 })
 

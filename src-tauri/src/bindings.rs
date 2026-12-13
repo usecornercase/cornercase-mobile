@@ -2,11 +2,12 @@ use tauri::{Runtime, Wry};
 use tauri_specta::{Builder, Commands, collect_commands, collect_events};
 
 use crate::commands::{
-    changes, chat, close, connection, demo, files, flows, identity, issues, machines, probe, routes, start, terminal,
+    bots, changes, chat, close, connection, context, demo, files, flows, identity, issues, machines, probe,
+    pull_request, recap, routes, scheduled, start, terminal, todo, usage,
 };
 use crate::events::{
-    AgentsChanged, ChangesChanged, ConnectionChanged, LastMessageChanged, PaneStatusChanged, QuestionChanged,
-    TerminalChanged, Toast,
+    AgentsChanged, BotHeard, BotsChanged, ChangesChanged, ConnectionChanged, LastMessageChanged, PaneStatusChanged,
+    QuestionChanged, ScheduledChanged, TerminalChanged, Toast, TodosChanged,
 };
 use crate::state::DEMO;
 
@@ -16,6 +17,10 @@ pub(crate) fn specta<R: Runtime>() -> Builder<R> {
         .events(collect_events![
             ConnectionChanged,
             AgentsChanged,
+            ScheduledChanged,
+            TodosChanged,
+            BotsChanged,
+            BotHeard,
             PaneStatusChanged,
             LastMessageChanged,
             TerminalChanged,
@@ -50,6 +55,8 @@ macro_rules! app_commands {
             chat::keys,
             chat::mark_seen,
             chat::attach::attach::<Wry>,
+            chat::attach::attach_pasted::<Wry>,
+            chat::attach::accept_pastes::<Wry>,
             chat::attach::paste_attached,
             chat::attach::unpaste,
             chat::attach::discard,
@@ -76,12 +83,30 @@ macro_rules! app_commands {
             files::files_read,
             files::files_search,
             files::files_search_stop,
+            pull_request::pull_request,
+            context::context_use,
             issues::issue_sources,
             issues::issue_list,
             issues::issue_page,
             issues::issue_read,
             flows::issue_flows,
             flows::start_flow,
+            usage::usage,
+            scheduled::scheduled,
+            scheduled::queue_run,
+            scheduled::queue_pause,
+            scheduled::queue_resume,
+            scheduled::queue_add,
+            scheduled::queue_show,
+            recap::recap,
+            todo::todos,
+            todo::todo_add,
+            todo::todo_check,
+            bots::bots,
+            bots::bot_history,
+            bots::bot_say,
+            bots::bot_stop,
+            bots::bot_seen,
         ]
     };
 }

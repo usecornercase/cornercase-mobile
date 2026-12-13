@@ -1,12 +1,14 @@
-import type { CommandError, MatchView, Toast, commands } from './bindings'
-import { checkName, checkUrl, fieldOf, mergedText, nameFor, type Field, type Offer } from './machineForm'
+import type { CommandError, ErrorCode, MatchView, ReachView, Toast, commands } from './bindings'
+import { NO_ANSWER, checkName, checkUrl, fieldOf, mergedText, nameFor, type Field, type Offer } from './machineForm'
 import { messageOf } from './toasts'
 
 export type MachineCalls = Pick<typeof commands, 'machineAdd' | 'machineMatch' | 'machineMerge' | 'machineFormClosed'>
 
 export type Answer<T> = { status: 'ok'; data: T } | { status: 'error'; error: CommandError }
 
-export type Refusal = { kind: Field; error: string }
+export type Refusal = { kind: Field; error: string; code?: ErrorCode }
+
+export type Answered = { name: string; reach: ReachView }
 
 export type Outcome<T> = { kind: 'done'; data: T } | Refusal
 
@@ -17,7 +19,7 @@ export const send = async <T>(call: () => Promise<Answer<T>>): Promise<Outcome<T
     const answer = await call()
     return answer.status === 'ok'
       ? { kind: 'done', data: answer.data }
-      : { kind: fieldOf(answer.error), error: answer.error.message }
+      : { kind: fieldOf(answer.error), error: answer.error.message, code: answer.error.code }
   } catch (error) {
     return { kind: 'form', error: messageOf(error) }
   }
@@ -31,6 +33,10 @@ export class AddMachine {
   formError = $state<string | null>(null)
   offer = $state<Offer | null>(null)
   busy = $state(false)
+  answered = $state<Answered | null>(null)
+  unreachable = $state(false)
+  checking = $state(false)
+  #pausing = false
   #calls: MachineCalls
   #onadded: (machine: number) => void
   #onrouted: (machine: number) => void
@@ -52,20 +58,15 @@ export class AddMachine {
     return this.busy || this.offer !== null
   }
 
+  get called() {
+    return nameFor('', this.url)
+  }
+
   async submit(taken: readonly string[] = []) {
     if (this.held) {
       return
     }
-    const url = checkUrl(this.url)
-    const name = checkName(nameFor(this.name, this.url, taken))
-    this.urlError = url.ok ? null : url.error
-    this.nameError = url.ok && !name.ok ? name.error : null
-    this.formError = null
-    if (url.ok && name.ok) {
-      this.busy = true
-      const compared = nameFor(this.name, this.url)
-      await this.#matched(url.url, name.name, await send(() => this.#calls.machineMatch(url.url, compared)))
-    }
+    await this.#send(taken, false)
   }
 
   async fill(url: string, taken: readonly string[] = []) {
@@ -73,7 +74,45 @@ export class AddMachine {
       return
     }
     this.url = url
-    await this.submit(taken)
+    this.name = ''
+    this.answered = null
+    this.unreachable = false
+    await this.#send(taken, true)
+  }
+
+  async retry(taken: readonly string[] = []) {
+    if (!this.unreachable || this.held) {
+      return
+    }
+    await this.#send(taken, this.#pausing)
+  }
+
+  restart() {
+    if (this.busy) {
+      return
+    }
+    this.url = ''
+    this.name = ''
+    this.urlError = null
+    this.nameError = null
+    this.formError = null
+    this.answered = null
+    this.unreachable = false
+  }
+
+  async #send(taken: readonly string[], pausing: boolean) {
+    const url = checkUrl(this.url)
+    const name = checkName(nameFor(this.name, this.url, taken))
+    this.urlError = url.ok ? null : url.error
+    this.nameError = url.ok && !name.ok ? name.error : null
+    this.formError = null
+    if (url.ok && name.ok) {
+      this.busy = true
+      this.#pausing = pausing
+      this.checking = pausing
+      const compared = nameFor(this.name, this.url)
+      await this.#matched(url.url, name.name, await send(() => this.#calls.machineMatch(url.url, compared)))
+    }
   }
 
   async addRoute() {
@@ -110,21 +149,34 @@ export class AddMachine {
   }
 
   async #matched(url: string, name: string, outcome: Outcome<MatchView>) {
+    this.checking = false
     if (outcome.kind !== 'done') {
       this.#refuse(outcome)
       return
     }
-    const { found, checked } = outcome.data
+    this.unreachable = false
+    const { found, checked, reach } = outcome.data
     if (found.kind === 'none') {
-      await this.#add(url, name)
+      await this.#none(url, name, reach)
       return
     }
+    this.answered = null
     if (found.kind === 'merge') {
       await this.#merge(url, found.machine, found.name)
       return
     }
     this.busy = false
     this.offer = { url, name, machine: found.machine, saved: found.name, why: found.why, checked }
+  }
+
+  async #none(url: string, name: string, reach: ReachView) {
+    if (!this.#pausing) {
+      await this.#add(url, name)
+      return
+    }
+    this.busy = false
+    this.name = name
+    this.answered = { name: this.called, reach }
   }
 
   async #add(url: string, name: string) {
@@ -149,6 +201,9 @@ export class AddMachine {
   #refuse(refusal: Refusal) {
     this.busy = false
     this.offer = null
-    this[ERRORS[refusal.kind]] = refusal.error
+    this.unreachable = refusal.code === NO_ANSWER
+    if (!this.unreachable) {
+      this[ERRORS[refusal.kind]] = refusal.error
+    }
   }
 }

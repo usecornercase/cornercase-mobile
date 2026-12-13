@@ -1,9 +1,11 @@
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::*;
+use crate::cli::pull_request::{PullChecks, PullRequest};
 use crate::cli::status::fixtures::{STATUS, STATUS_TREE, VIEW, WATCH};
 
 const SINCE: &str = "2026-11-28T10:46:03.123Z";
+const CONVERSATION: &str = "0199f1c2-7a31-7e52-9b1f-3c5d8e2a4f60";
 
 fn parsed(text: &str) -> Snapshot {
     serde_json::from_str(text).expect("a status line")
@@ -13,6 +15,7 @@ fn agent(id: u64, title: Option<String>, parent: Option<u64>, active: bool) -> P
     Pane {
         id,
         agent: Some("claude".into()),
+        conversation: None,
         status: Some("working".into()),
         since: None,
         program: Some("claude".into()),
@@ -23,6 +26,8 @@ fn agent(id: u64, title: Option<String>, parent: Option<u64>, active: bool) -> P
         active,
         dialog: false,
         at_prompt: None,
+        context: Some(23),
+        compacted: false,
     }
 }
 
@@ -43,7 +48,7 @@ fn tab() -> Tab {
         status: Some("working".into()),
         active: true,
         panes: vec![
-            agent(4, Some("✳ Claude Code".into()), None, true),
+            Pane { conversation: Some(CONVERSATION.into()), ..agent(4, Some("✳ Claude Code".into()), None, true) },
             Pane { role: Some("coder".into()), ..agent(5, None, Some(4), false) },
         ],
     }
@@ -58,6 +63,7 @@ fn expected() -> Snapshot {
         branch: Some("feat/dark-mode".into()),
         worktree: true,
         tabs: vec![tab()],
+        pull_request: None,
     };
     let project = Project {
         id: 1,
@@ -120,6 +126,13 @@ mod reading {
     }
 
     #[test]
+    fn reads_the_conversation_of_a_pane_and_none_when_null() {
+        let snapshot = parsed(WATCH);
+        let conversations: Vec<Option<&str>> = panes(&snapshot).map(|pane| pane.conversation.as_deref()).collect();
+        assert_eq!(conversations, [Some(CONVERSATION), None]);
+    }
+
+    #[test]
     fn takes_a_pane_without_a_folder() {
         let line = json!({ "projects": [{ "path": null, "workspaces": [{ "path": null, "tabs": [{ "panes": [{
             "id": 4,
@@ -139,6 +152,56 @@ mod reading {
         let snapshot = parsed(line);
         let read: Vec<Option<&str>> = panes(&snapshot).map(|pane| pane.since.as_deref()).collect();
         assert!(!read.is_empty() && read.iter().all(|read| *read == since), "{read:?}");
+    }
+
+    fn with_pull_request(pull_request: Value) -> String {
+        let mut line: Value = serde_json::from_str(WATCH).expect("a status line");
+        line["projects"][0]["workspaces"][0]["pull_request"] = pull_request;
+        line.to_string()
+    }
+
+    #[test]
+    fn reads_the_pull_request_of_a_workspace() {
+        let pull_request = json!({
+            "base": "main", "checks": "pending", "conflicts": false, "failed": [], "number": 41,
+            "provider": "github", "stack": null, "state": "open", "title": "Add Apple Pay", "url": "https://example.com/41",
+        });
+        let snapshot = parsed(&with_pull_request(pull_request));
+        let expected = PullRequest {
+            number: 41,
+            title: "Add Apple Pay".to_owned(),
+            url: "https://example.com/41".to_owned(),
+            checks: Some(PullChecks::Pending),
+            base: Some("main".to_owned()),
+            ..PullRequest::default()
+        };
+        assert_eq!(snapshot.projects[0].workspaces[0].pull_request, Some(expected));
+    }
+
+    #[rstest]
+    #[case::null(&with_pull_request(Value::Null))]
+    #[case::left_out(WATCH)]
+    fn reads_no_pull_request_when_there_is_none(#[case] line: &str) {
+        assert_eq!(parsed(line).projects[0].workspaces[0].pull_request, None);
+    }
+
+    #[test]
+    fn reads_the_context_use_of_a_pane() {
+        let line = json!({ "projects": [{ "workspaces": [{ "tabs": [{ "panes": [{
+            "id": 4,
+            "context": 62,
+            "compacted": true,
+        }] }] }] }] });
+        let snapshot = Snapshot::deserialize(line).expect("a status line");
+        let pane = &snapshot.projects[0].workspaces[0].tabs[0].panes[0];
+        assert_eq!((pane.context, pane.compacted), (Some(62), true));
+    }
+
+    #[test]
+    fn reads_no_context_use_when_null_or_left_out() {
+        let snapshot = parsed(STATUS);
+        let read: Vec<(Option<u16>, bool)> = panes(&snapshot).map(|pane| (pane.context, pane.compacted)).collect();
+        assert!(!read.is_empty() && read.iter().all(|read| *read == (None, false)), "{read:?}");
     }
 
     #[test]
@@ -173,6 +236,7 @@ mod writing {
         let expected = json!({
             "id": 5,
             "agent": "claude",
+            "conversation": null,
             "status": "working",
             "since": SINCE,
             "program": "claude",
@@ -183,6 +247,8 @@ mod writing {
             "active": false,
             "dialog": false,
             "at_prompt": true,
+            "context": 23,
+            "compacted": false,
         });
         assert_eq!(serde_json::to_value(pane).expect("JSON"), expected);
     }

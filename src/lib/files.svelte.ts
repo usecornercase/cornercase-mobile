@@ -64,7 +64,7 @@ export const childOf = (folder: string, name: string) => (folder === ROOT ? name
 
 const inside = (path: string, folder: string) => path === folder || path.startsWith(`${folder}/`)
 
-const closedBy = (workspace: number, { code, message }: CommandError) =>
+export const closedBy = (workspace: number, { code, message }: CommandError) =>
   code === 'stale_boot' ||
   message.startsWith(`there is no workspace ${workspace};`) ||
   message === `workspace ${workspace} is closing` ||
@@ -109,10 +109,6 @@ export class FilesState {
 
   isOpen(path: string) {
     return this.#open.includes(path)
-  }
-
-  start() {
-    return this.#list([ROOT])
   }
 
   refresh() {

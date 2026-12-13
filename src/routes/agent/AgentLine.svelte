@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Chat } from '../../lib/chat.svelte'
   import { agentLine, sendNews } from '../../lib/thread'
+  import { unseenNews } from '../../lib/unseen'
   import StatusDot from '../../lib/ui/StatusDot.svelte'
 
   let { chat, now }: { chat: Chat; now: number } = $props()
@@ -14,6 +15,7 @@
   {/if}
   <p class="said" aria-live="polite">
     <span class="spoken">{sendNews(chat.outgoing)}</span>
+    <span class="spoken">{unseenNews(chat.unseen)}</span>
     {#if line !== null}
       <span class="phrase">{line.phrase}</span>
     {/if}

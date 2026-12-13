@@ -27,8 +27,8 @@ use crate::bindings;
 use crate::commands::connection::{Launcher, Task, start};
 use crate::commands::error::CommandError;
 use crate::events::{
-    AgentsChanged, ChangesChanged, ConnectionChanged, Emit, Emitted, LastMessageChanged, PaneStatusChanged,
-    QuestionChanged, TerminalChanged, Toast,
+    AgentsChanged, BotHeard, BotsChanged, ChangesChanged, ConnectionChanged, Emit, Emitted, LastMessageChanged,
+    PaneStatusChanged, QuestionChanged, ScheduledChanged, TerminalChanged, Toast, TodosChanged,
 };
 use crate::secrets::{mock_store, on_mock};
 use crate::state::AppState;
@@ -76,6 +76,31 @@ impl Recorder {
         self.all()
             .into_iter()
             .filter_map(|event| if let Emitted::Agents(it) = event { Some(it) } else { None })
+            .collect()
+    }
+
+    pub(crate) fn todos(&self) -> Vec<TodosChanged> {
+        self.all()
+            .into_iter()
+            .filter_map(|event| if let Emitted::Todos(it) = event { Some(it) } else { None })
+            .collect()
+    }
+
+    pub(crate) fn bots(&self) -> Vec<BotsChanged> {
+        self.all().into_iter().filter_map(|event| if let Emitted::Bots(it) = event { Some(it) } else { None }).collect()
+    }
+
+    pub(crate) fn bots_heard(&self) -> Vec<BotHeard> {
+        self.all()
+            .into_iter()
+            .filter_map(|event| if let Emitted::BotHeard(it) = event { Some(it) } else { None })
+            .collect()
+    }
+
+    pub(crate) fn scheduled(&self) -> Vec<ScheduledChanged> {
+        self.all()
+            .into_iter()
+            .filter_map(|event| if let Emitted::Scheduled(it) = event { Some(it) } else { None })
             .collect()
     }
 
@@ -257,6 +282,14 @@ pub(crate) fn paired_routes(code: &str) -> Vec<Route> {
 
 pub(crate) fn spawned(task: Task) -> JoinHandle<()> {
     JoinHandle::Tokio(tokio::spawn(task))
+}
+
+pub(crate) async fn answering(argv: &[&str], answer: (&str, &str, i32)) -> Studio {
+    let (stdout, stderr, code) = answer;
+    let (stdout, stderr): (Vec<&str>, Vec<&str>) = (stdout.lines().collect(), stderr.lines().collect());
+    let studio = connected_to(serving(&[snapshot(BOOT, 7, "first")]).answer(argv, &stdout, &stderr, code));
+    settle().await;
+    studio
 }
 
 pub(crate) fn connected_to(fake: FakeTransport) -> Studio {

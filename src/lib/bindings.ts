@@ -18,7 +18,7 @@ export const commands = {
 	connect: (id: number) => typedError<null, CommandError>(__TAURI_INVOKE("connect", { id })),
 	connectionState: () => __TAURI_INVOKE<ConnectionState_Serialize>("connection_state"),
 	agents: () => __TAURI_INVOKE<AgentRow_Serialize[] | null>("agents"),
-	demoStart: () => __TAURI_INVOKE<void>("demo_start"),
+	demoStart: (offset: number) => __TAURI_INVOKE<void>("demo_start", { offset }),
 	demoLeave: () => typedError<null, CommandError>(__TAURI_INVOKE("demo_leave")),
 	identityFingerprint: () => typedError<string, CommandError>(__TAURI_INVOKE("identity_fingerprint")),
 	messages: (pane: number, boot: string, asked: Page) => typedError<Messages_Serialize, CommandError>(__TAURI_INVOKE("messages", { pane, boot, asked })),
@@ -26,6 +26,8 @@ export const commands = {
 	keys: (pane: number, boot: string, keys: string[]) => typedError<null, CommandError>(__TAURI_INVOKE("keys", { pane, boot, keys })),
 	markSeen: (pane: number, boot: string) => typedError<null, CommandError>(__TAURI_INVOKE("mark_seen", { pane, boot })),
 	attach: (pane: number) => typedError<AttachedImage_Serialize | null, CommandError>(__TAURI_INVOKE("attach", { pane })),
+	attachPasted: (pane: number) => typedError<AttachedImage_Serialize | null, CommandError>(__TAURI_INVOKE("attach_pasted", { pane })),
+	acceptPastes: (on: boolean) => typedError<null, CommandError>(__TAURI_INVOKE("accept_pastes", { on })),
 	pasteAttached: (pane: number, id: number) => typedError<Pasted_Serialize, CommandError>(__TAURI_INVOKE("paste_attached", { pane, id })),
 	unpaste: (pane: number, path: string) => typedError<Unpasted_Serialize, CommandError>(__TAURI_INVOKE("unpaste", { pane, path })),
 	discard: (ids: number[]) => __TAURI_INVOKE<void>("discard", { ids }),
@@ -52,24 +54,46 @@ export const commands = {
 	filesRead: (workspace: number, boot: string, path: string) => typedError<FileShown_Serialize, CommandError>(__TAURI_INVOKE("files_read", { workspace, boot, path })),
 	filesSearch: (workspace: number, boot: string, query: string) => typedError<Searched_Serialize, CommandError>(__TAURI_INVOKE("files_search", { workspace, boot, query })),
 	filesSearchStop: (workspace: number) => __TAURI_INVOKE<void>("files_search_stop", { workspace }),
+	pullRequest: (workspace: number, boot: string) => typedError<PullRead_Serialize, CommandError>(__TAURI_INVOKE("pull_request", { workspace, boot })),
+	contextUse: (pane: number, boot: string, cached: boolean) => typedError<ContextUse_Serialize, CommandError>(__TAURI_INVOKE("context_use", { pane, boot, cached })),
 	issueSources: (project: number, boot: string) => typedError<Sources_Serialize, CommandError>(__TAURI_INVOKE("issue_sources", { project, boot })),
 	issueList: (boot: string, filter: ListFilter_Deserialize) => typedError<Lists_Serialize, CommandError>(__TAURI_INVOKE("issue_list", { boot, filter })),
 	issuePage: (project: number, boot: string, filter: ListFilter_Deserialize, after: string) => typedError<Lists_Serialize, CommandError>(__TAURI_INVOKE("issue_page", { project, boot, filter, after })),
 	issueRead: (project: number, boot: string, source: string, key: string) => typedError<ReadIssue_Serialize, CommandError>(__TAURI_INVOKE("issue_read", { project, boot, source, key })),
 	issueFlows: (project: number) => typedError<Flows_Serialize, CommandError>(__TAURI_INVOKE("issue_flows", { project })),
 	startFlow: (form: StartFlow) => typedError<FlowStarted_Serialize, CommandError>(__TAURI_INVOKE("start_flow", { form })),
+	usage: (every: boolean, cached: boolean) => typedError<Usage_Serialize, CommandError>(__TAURI_INVOKE("usage", { every, cached })),
+	scheduled: () => __TAURI_INVOKE<Scheduled_Serialize[] | null>("scheduled"),
+	queueRun: (id: number) => typedError<null, CommandError>(__TAURI_INVOKE("queue_run", { id })),
+	queuePause: (id: number) => typedError<null, CommandError>(__TAURI_INVOKE("queue_pause", { id })),
+	queueResume: (id: number) => typedError<null, CommandError>(__TAURI_INVOKE("queue_resume", { id })),
+	queueAdd: (form: QueueAdd_Deserialize) => typedError<null, CommandError>(__TAURI_INVOKE("queue_add", { form })),
+	queueShow: (id: number) => typedError<Shown_Serialize, CommandError>(__TAURI_INVOKE("queue_show", { id })),
+	recap: (range: Range, fresh: boolean) => typedError<Recap_Serialize, CommandError>(__TAURI_INVOKE("recap", { range, fresh })),
+	todos: (machine: number) => __TAURI_INVOKE<TodoItem_Serialize[] | null>("todos", { machine }),
+	todoAdd: (text: string) => typedError<null, CommandError>(__TAURI_INVOKE("todo_add", { text })),
+	todoCheck: (id: number, done: boolean) => typedError<null, CommandError>(__TAURI_INVOKE("todo_check", { id, done })),
+	bots: (machine: number) => __TAURI_INVOKE<Bot_Serialize[] | null>("bots", { machine }),
+	botHistory: (bot: string, page: BotPage) => typedError<BotHistory_Serialize, CommandError>(__TAURI_INVOKE("bot_history", { bot, page })),
+	botSay: (bot: string, text: string) => typedError<BotLine_Serialize, CommandError>(__TAURI_INVOKE("bot_say", { bot, text })),
+	botStop: (bot: string) => typedError<null, CommandError>(__TAURI_INVOKE("bot_stop", { bot })),
+	botSeen: (bot: string) => typedError<null, CommandError>(__TAURI_INVOKE("bot_seen", { bot })),
 };
 
 /** Events */
 export const events = {
 	agentsChanged: makeEvent<AgentsChanged_Serialize, AgentsChanged_Deserialize>("agents-changed"),
+	botHeard: makeEvent<BotHeard_Serialize, BotHeard_Deserialize>("bot-heard"),
+	botsChanged: makeEvent<BotsChanged_Serialize, BotsChanged_Deserialize>("bots-changed"),
 	changesChanged: makeEvent<ChangesChanged_Serialize, ChangesChanged_Deserialize>("changes-changed"),
 	connectionChanged: makeEvent<ConnectionChanged_Serialize, ConnectionChanged_Deserialize>("connection-changed"),
 	lastMessageChanged: makeEvent<LastMessageChanged, LastMessageChanged>("last-message-changed"),
 	paneStatusChanged: makeEvent<PaneStatusChanged_Serialize, PaneStatusChanged_Deserialize>("pane-status-changed"),
 	questionChanged: makeEvent<QuestionChanged_Serialize, QuestionChanged_Deserialize>("question-changed"),
+	scheduledChanged: makeEvent<ScheduledChanged_Serialize, ScheduledChanged_Deserialize>("scheduled-changed"),
 	terminalChanged: makeEvent<TerminalChanged_Serialize, TerminalChanged_Deserialize>("terminal-changed"),
 	toast: makeEvent<Toast, Toast>("toast"),
+	todosChanged: makeEvent<TodosChanged_Serialize, TodosChanged_Deserialize>("todos-changed"),
 };
 
 /* Constants */
@@ -93,6 +117,40 @@ export type AccountChoice_Serialize = {
 export type AccountPick = {
 	agent: string,
 	account: string,
+};
+
+export type AccountUsage = AccountUsage_Serialize | AccountUsage_Deserialize;
+
+export type AccountUsage_Deserialize = {
+	agent: string,
+	title: string,
+	account: string,
+	label: string,
+	active: boolean,
+	plan?: string | null,
+	limits: Limit_Deserialize[],
+	loading: boolean,
+	read_at?: string | null,
+	extra?: string | null,
+	notice?: string | null,
+	error?: string | null,
+	also_on: string[],
+};
+
+export type AccountUsage_Serialize = {
+	agent: string,
+	title: string,
+	account: string,
+	label: string,
+	active: boolean,
+	plan: string | null,
+	limits: Limit_Serialize[],
+	loading: boolean,
+	read_at: string | null,
+	extra: string | null,
+	notice: string | null,
+	error: string | null,
+	also_on: string[],
 };
 
 export type AgentAccounts = AgentAccounts_Serialize | AgentAccounts_Deserialize;
@@ -171,6 +229,7 @@ export type AgentRow_Deserialize = {
 	tab_name: string,
 	workspace_count: number,
 	agent: string,
+	conversation?: string | null,
 	title?: string | null,
 	status?: string | null,
 	since?: string | null,
@@ -178,6 +237,9 @@ export type AgentRow_Deserialize = {
 	depth: number,
 	role?: string | null,
 	rank_status?: string | null,
+	pull_request?: PullRequest_Deserialize | null,
+	context?: number | null,
+	compacted: boolean,
 };
 
 export type AgentRow_Serialize = {
@@ -191,6 +253,7 @@ export type AgentRow_Serialize = {
 	tab_name: string,
 	workspace_count: number,
 	agent: string,
+	conversation: string | null,
 	title: string | null,
 	status: string | null,
 	since: string | null,
@@ -198,6 +261,9 @@ export type AgentRow_Serialize = {
 	depth: number,
 	role: string | null,
 	rank_status: string | null,
+	pull_request: PullRequest_Serialize | null,
+	context: number | null,
+	compacted: boolean,
 };
 
 export type AgentsChanged = AgentsChanged_Serialize | AgentsChanged_Deserialize;
@@ -229,6 +295,94 @@ export type AttachedImage_Serialize = {
 };
 
 export type Block = { kind: "text"; text: string } | { kind: "code"; text: string };
+
+export type Bot = Bot_Serialize | Bot_Deserialize;
+
+export type BotHeard = BotHeard_Serialize | BotHeard_Deserialize;
+
+export type BotHeard_Deserialize = {
+	machine: number,
+	bot: string,
+	line?: BotLine_Deserialize | null,
+	state?: string | null,
+};
+
+export type BotHeard_Serialize = {
+	machine: number,
+	bot: string,
+	line: BotLine_Serialize | null,
+	state: string | null,
+};
+
+export type BotHistory = BotHistory_Serialize | BotHistory_Deserialize;
+
+export type BotHistory_Deserialize = {
+	lines: BotLine_Deserialize[],
+};
+
+export type BotHistory_Serialize = {
+	lines: BotLine_Serialize[],
+};
+
+export type BotLast = BotLast_Serialize | BotLast_Deserialize;
+
+export type BotLast_Deserialize = {
+	kind?: string,
+	text?: string,
+	at?: number,
+};
+
+export type BotLast_Serialize = {
+	kind: string,
+	text: string,
+	at: number,
+};
+
+export type BotLine = BotLine_Serialize | BotLine_Deserialize;
+
+export type BotLine_Deserialize = {
+	id: number,
+	at: number,
+	kind: string,
+	text?: string,
+};
+
+export type BotLine_Serialize = {
+	id: number,
+	at: number,
+	kind: string,
+	text: string,
+};
+
+export type BotPage = { kind: "last" } | { kind: "after"; id: number };
+
+export type Bot_Deserialize = {
+	id: string,
+	name: string,
+	state?: string,
+	unread?: number,
+	last?: BotLast_Deserialize | null,
+};
+
+export type Bot_Serialize = {
+	id: string,
+	name: string,
+	state: string,
+	unread: number,
+	last: BotLast_Serialize | null,
+};
+
+export type BotsChanged = BotsChanged_Serialize | BotsChanged_Deserialize;
+
+export type BotsChanged_Deserialize = {
+	machine: number,
+	bots?: Bot_Deserialize[] | null,
+};
+
+export type BotsChanged_Serialize = {
+	machine: number,
+	bots: Bot_Serialize[] | null,
+};
 
 export type Button = "left" | "middle" | "right";
 
@@ -406,6 +560,94 @@ export type ConnectionView_Deserialize = { state: "none" } | { state: "connectin
 
 export type ConnectionView_Serialize = { state: "none" } | { state: "connecting" } | { state: "connected"; route: string } | { state: "retrying"; in_ms: number; error: CommandError } | { state: "missing"; missing: MissingView_Serialize[] } | { state: "not_paired" } | { state: "pair_again"; error: CommandError } | { state: "incompatible"; error: CommandError } | { state: "offline" };
 
+export type ContextBreakdown = ContextBreakdown_Serialize | ContextBreakdown_Deserialize;
+
+export type ContextBreakdown_Deserialize = {
+	conversation?: string | null,
+	total_tokens?: number,
+	max_tokens?: number,
+	percent?: number,
+	categories?: ContextCategory_Deserialize[],
+	memory_files?: ContextFile_Deserialize[],
+	mcp_servers?: ContextServer_Deserialize[],
+};
+
+export type ContextBreakdown_Serialize = {
+	conversation: string | null,
+	total_tokens: number,
+	max_tokens: number,
+	percent: number,
+	categories: ContextCategory_Serialize[],
+	memory_files: ContextFile_Serialize[],
+	mcp_servers: ContextServer_Serialize[],
+};
+
+export type ContextCategory = ContextCategory_Serialize | ContextCategory_Deserialize;
+
+export type ContextCategory_Deserialize = {
+	name?: string,
+	tokens?: number,
+	kind?: string,
+};
+
+export type ContextCategory_Serialize = {
+	name: string,
+	tokens: number,
+	kind: string,
+};
+
+export type ContextFile = ContextFile_Serialize | ContextFile_Deserialize;
+
+export type ContextFile_Deserialize = {
+	path?: string,
+	tokens?: number,
+};
+
+export type ContextFile_Serialize = {
+	path: string,
+	tokens: number,
+};
+
+export type ContextServer = ContextServer_Serialize | ContextServer_Deserialize;
+
+export type ContextServer_Deserialize = {
+	name?: string,
+	tools?: number,
+	loaded?: number,
+	tokens?: number,
+};
+
+export type ContextServer_Serialize = {
+	name: string,
+	tools: number,
+	loaded: number,
+	tokens: number,
+};
+
+export type ContextUse = ContextUse_Serialize | ContextUse_Deserialize;
+
+export type ContextUse_Deserialize = {
+	title?: string | null,
+	model?: string | null,
+	percent?: number | null,
+	compacted?: boolean,
+	age?: number | null,
+	breakdown?: ContextBreakdown_Deserialize | null,
+	notice?: string | null,
+	error?: string | null,
+};
+
+export type ContextUse_Serialize = {
+	title: string | null,
+	model: string | null,
+	percent: number | null,
+	compacted: boolean,
+	age: number | null,
+	breakdown: ContextBreakdown_Serialize | null,
+	notice: string | null,
+	error: string | null,
+};
+
 export type Cursor = Cursor_Serialize | Cursor_Deserialize;
 
 export type CursorShape = CursorShape_Serialize | CursorShape_Deserialize;
@@ -458,7 +700,7 @@ export type Entry_Serialize = {
 	status: Status_Serialize | null,
 };
 
-export type ErrorCode = "not_paired" | "dropped" | "output_closed" | "rejected" | "timeout" | "connect" | "protocol" | "pairing_refused" | "pairing_failed" | "failed" | "stale_boot" | "stream_ended" | "outdated" | "contract_too_new" | "unanswered" | "settle_timeout" | "input_rejected" | "unknown_key" | "no_keys" | "image_empty" | "image_too_large" | "picker" | "json" | "store" | "secrets" | "no_token" | "certificate_changed" | "unencrypted" | "unknown_machine" | "unknown_route" | "last_route" | "name_empty" | "name_too_long" | "name_taken" | "identity" | "random" | "route_not_a_url" | "route_scheme" | "route_unencrypted" | "route_user_info" | "route_no_host" | "route_port" | "route_path" | "route_no_code" | "route_empty_code" | "route_code_twice" | "route_code_characters" | "route_also_empty" | "route_also_invalid" | "route_name_encoding" | "route_name_twice" | "route_no_fingerprint" | "route_fingerprint_twice" | "route_fingerprint_invalid" | "no_data_dir" | "machines_not_loaded" | "no_identity" | "not_connected" | "not_sent" | "no_digest" | "too_large_here" | "attached_full" | "attached_gone";
+export type ErrorCode = "not_paired" | "dropped" | "output_closed" | "rejected" | "timeout" | "connect" | "protocol" | "pairing_refused" | "pairing_failed" | "failed" | "stale_boot" | "stream_ended" | "outdated" | "contract_too_new" | "unanswered" | "settle_timeout" | "input_rejected" | "unknown_key" | "no_keys" | "image_empty" | "image_too_large" | "picker" | "clipboard" | "json" | "store" | "secrets" | "no_token" | "certificate_changed" | "unencrypted" | "unknown_machine" | "unknown_route" | "last_route" | "name_empty" | "name_too_long" | "name_taken" | "identity" | "random" | "route_not_a_url" | "route_scheme" | "route_unencrypted" | "route_user_info" | "route_no_host" | "route_port" | "route_path" | "route_no_code" | "route_empty_code" | "route_code_twice" | "route_code_characters" | "route_also_empty" | "route_also_invalid" | "route_name_encoding" | "route_name_twice" | "route_no_fingerprint" | "route_fingerprint_twice" | "route_fingerprint_invalid" | "no_data_dir" | "machines_not_loaded" | "no_identity" | "not_connected" | "not_sent" | "no_digest" | "too_large_here" | "attached_full" | "attached_gone";
 
 export type FileShown = FileShown_Serialize | FileShown_Deserialize;
 
@@ -679,6 +921,22 @@ export type LastMessageChanged = {
 	pane: number,
 };
 
+export type Limit = Limit_Serialize | Limit_Deserialize;
+
+export type Limit_Deserialize = {
+	label: string,
+	percent: number,
+	severity: Severity,
+	resets_at?: string | null,
+};
+
+export type Limit_Serialize = {
+	label: string,
+	percent: number,
+	severity: Severity,
+	resets_at: string | null,
+};
+
 export type Line = Line_Serialize | Line_Deserialize;
 
 export type LineKind = LineKind_Serialize | LineKind_Deserialize;
@@ -787,6 +1045,26 @@ export type MachineList_Serialize = {
 	active: number | null,
 };
 
+export type MachineUsage = MachineUsage_Serialize | MachineUsage_Deserialize;
+
+export type MachineUsage_Deserialize = {
+	name: string,
+	state: string,
+	seen?: string | null,
+	read_at?: string | null,
+	error?: string | null,
+	accounts: AccountUsage_Deserialize[],
+};
+
+export type MachineUsage_Serialize = {
+	name: string,
+	state: string,
+	seen: string | null,
+	read_at: string | null,
+	error: string | null,
+	accounts: AccountUsage_Serialize[],
+};
+
 export type MachineView = MachineView_Serialize | MachineView_Deserialize;
 
 export type MachineView_Deserialize = {
@@ -810,6 +1088,7 @@ export type MatchFound = { kind: "none" } | { kind: "same"; machine: number; nam
 export type MatchView = {
 	found: MatchFound,
 	checked: boolean,
+	reach: ReachView,
 };
 
 export type MergeView = {
@@ -940,6 +1219,26 @@ export type Name_Serialize = {
 	indices: number[],
 };
 
+export type Outcome = Outcome_Serialize | Outcome_Deserialize;
+
+export type Outcome_Deserialize = {
+	at?: number,
+	text?: string,
+	cut?: boolean,
+	agent?: string | null,
+	branch?: string | null,
+	pull_request?: Pull_Deserialize | null,
+};
+
+export type Outcome_Serialize = {
+	at: number,
+	text: string,
+	cut: boolean,
+	agent: string | null,
+	branch: string | null,
+	pull_request: Pull_Serialize | null,
+};
+
 export type Page = { kind: "last" } | { kind: "before"; id: number } | { kind: "after"; id: number };
 
 export type PaneRef = PaneRef_Serialize | PaneRef_Deserialize;
@@ -1028,6 +1327,108 @@ export type ProjectChoice = {
 	workspaces: WorkspaceChoice[],
 };
 
+export type Pull = Pull_Serialize | Pull_Deserialize;
+
+export type PullCheck = PullCheck_Serialize | PullCheck_Deserialize;
+
+export type PullCheck_Deserialize = {
+	name?: string,
+	workflow?: string,
+	outcome?: PullOutcome_Deserialize,
+	url?: string,
+};
+
+export type PullCheck_Serialize = {
+	name: string,
+	workflow: string,
+	outcome: PullOutcome_Serialize,
+	url: string,
+};
+
+export type PullChecks = PullChecks_Serialize | PullChecks_Deserialize;
+
+export type PullChecks_Deserialize = "failing" | "pending" | "passing" | string;
+
+export type PullChecks_Serialize = "failing" | "pending" | "passing" | "other";
+
+export type PullOutcome = PullOutcome_Serialize | PullOutcome_Deserialize;
+
+export type PullOutcome_Deserialize = "failed" | "pending" | "passed" | "skipped" | string;
+
+export type PullOutcome_Serialize = "failed" | "pending" | "passed" | "skipped" | "other";
+
+export type PullProvider = PullProvider_Serialize | PullProvider_Deserialize;
+
+export type PullProvider_Deserialize = "gitlab" | string;
+
+export type PullProvider_Serialize = "gitlab" | "github";
+
+export type PullRead = PullRead_Serialize | PullRead_Deserialize;
+
+export type PullRead_Deserialize = {
+	workspace?: number,
+	branch?: string | null,
+	pull_request?: PullRequest_Deserialize | null,
+	reason?: string | null,
+};
+
+export type PullRead_Serialize = {
+	workspace: number,
+	branch: string | null,
+	pull_request: PullRequest_Serialize | null,
+	reason: string | null,
+};
+
+export type PullRequest = PullRequest_Serialize | PullRequest_Deserialize;
+
+export type PullRequest_Deserialize = {
+	number?: number,
+	title?: string,
+	url?: string,
+	state?: PullState_Deserialize,
+	checks?: PullChecks_Deserialize | null,
+	failed?: string[],
+	conflicts?: boolean,
+	base?: string | null,
+	provider?: PullProvider_Deserialize,
+	all_checks?: PullCheck_Deserialize[] | null,
+};
+
+export type PullRequest_Serialize = {
+	number: number,
+	title: string,
+	url: string,
+	state: PullState_Serialize,
+	checks: PullChecks_Serialize | null,
+	failed: string[],
+	conflicts: boolean,
+	base: string | null,
+	provider: PullProvider_Serialize,
+	all_checks: PullCheck_Serialize[] | null,
+};
+
+export type PullState = PullState_Serialize | PullState_Deserialize;
+
+export type PullState_Deserialize = "open" | "draft" | "merged" | "closed" | string;
+
+export type PullState_Serialize = "open" | "draft" | "merged" | "closed" | "other";
+
+export type Pull_Deserialize = {
+	number?: number,
+	title?: string,
+	url?: string,
+	state?: string,
+	checks?: string | null,
+};
+
+export type Pull_Serialize = {
+	number: number,
+	title: string,
+	url: string,
+	state: string,
+	checks: string | null,
+};
+
 export type QuestionChanged = QuestionChanged_Serialize | QuestionChanged_Deserialize;
 
 export type QuestionChanged_Deserialize = {
@@ -1050,6 +1451,41 @@ export type QuestionChanged_Serialize = {
 	options: Choice[],
 	card: Card_Serialize | null,
 	closed: boolean,
+};
+
+export type QueueAdd = QueueAdd_Serialize | QueueAdd_Deserialize;
+
+export type QueueAdd_Deserialize = {
+	when: When,
+	place: Place,
+	agent: string,
+	flow: string,
+	prompt: string,
+	key: string,
+	source: string,
+	issue_branch: string,
+	accounts: AccountPick[],
+	boot?: string | null,
+};
+
+export type QueueAdd_Serialize = {
+	when: When,
+	place: Place,
+	agent: string,
+	flow: string,
+	prompt: string,
+	key: string,
+	source: string,
+	issue_branch: string,
+	accounts: AccountPick[],
+	boot: string | null,
+};
+
+export type Range = "now" | "yesterday" | "week";
+
+export type ReachView = {
+	lan: boolean,
+	tailscale: boolean,
 };
 
 export type Read = Read_Serialize | Read_Deserialize;
@@ -1098,6 +1534,52 @@ export type Read_Serialize = {
 	image: Image_Serialize | null,
 };
 
+export type Recap = Recap_Serialize | Recap_Deserialize;
+
+export type RecapPlace = RecapPlace_Serialize | RecapPlace_Deserialize;
+
+export type RecapPlace_Deserialize = {
+	label: string,
+	pull: boolean,
+	agent?: string | null,
+	conversation?: string | null,
+	pane?: number | null,
+	boot?: string | null,
+	url?: string | null,
+};
+
+export type RecapPlace_Serialize = {
+	label: string,
+	pull: boolean,
+	agent: string | null,
+	conversation: string | null,
+	pane: number | null,
+	boot: string | null,
+	url: string | null,
+};
+
+export type Recap_Deserialize = {
+	label?: string | null,
+	written_at?: string | null,
+	agent?: string | null,
+	text?: string | null,
+	places: { [key in string]: RecapPlace_Deserialize },
+	empty?: string | null,
+	error?: string | null,
+	outdated: boolean,
+};
+
+export type Recap_Serialize = {
+	label: string | null,
+	written_at: string | null,
+	agent: string | null,
+	text: string | null,
+	places: { [key in string]: RecapPlace_Serialize },
+	empty: string | null,
+	error: string | null,
+	outdated: boolean,
+};
+
 export type Role = Role_Serialize | Role_Deserialize;
 
 export type Role_Deserialize = "user" | "assistant" | string;
@@ -1127,6 +1609,66 @@ export type Run_Serialize = {
 
 export type SameWhy = "address" | "boot" | "name";
 
+export type Scheduled = Scheduled_Serialize | Scheduled_Deserialize;
+
+export type ScheduledChanged = ScheduledChanged_Serialize | ScheduledChanged_Deserialize;
+
+export type ScheduledChanged_Deserialize = {
+	machine: number,
+	entries?: Scheduled_Deserialize[] | null,
+};
+
+export type ScheduledChanged_Serialize = {
+	machine: number,
+	entries: Scheduled_Serialize[] | null,
+};
+
+export type Scheduled_Deserialize = {
+	id: number,
+	label: string,
+	project: string,
+	agent: string,
+	flow?: string | null,
+	state: string,
+	reason?: string | null,
+	at: number,
+	next?: number | null,
+	started?: number | null,
+	repeat?: string | null,
+	paused: boolean,
+	routine?: number | null,
+	pane?: number | null,
+	unsent: boolean,
+	waits: boolean,
+	position?: number | null,
+	why?: string | null,
+	machine?: string | null,
+	result: boolean,
+};
+
+export type Scheduled_Serialize = {
+	id: number,
+	label: string,
+	project: string,
+	agent: string,
+	flow: string | null,
+	state: string,
+	reason: string | null,
+	at: number,
+	next: number | null,
+	started: number | null,
+	repeat: string | null,
+	paused: boolean,
+	routine: number | null,
+	pane: number | null,
+	unsent: boolean,
+	waits: boolean,
+	position: number | null,
+	why: string | null,
+	machine: string | null,
+	result: boolean,
+};
+
 export type SearchMode = SearchMode_Serialize | SearchMode_Deserialize;
 
 export type SearchMode_Deserialize = "text" | "names" | string;
@@ -1145,6 +1687,8 @@ export type Searched_Deserialize = { searched: "found"; found: Found_Deserialize
 
 export type Searched_Serialize = { searched: "found"; found: Found_Serialize } | { searched: "cancelled" };
 
+export type Severity = "normal" | "warning" | "critical";
+
 export type Shape = Shape_Serialize | Shape_Deserialize;
 
 export type Shape_Deserialize = {
@@ -1155,6 +1699,20 @@ export type Shape_Deserialize = {
 export type Shape_Serialize = {
 	size: Size_Serialize,
 	fit: boolean,
+};
+
+export type Shown = Shown_Serialize | Shown_Deserialize;
+
+export type Shown_Deserialize = {
+	started?: number | null,
+	result?: Outcome_Deserialize | null,
+	note?: string | null,
+};
+
+export type Shown_Serialize = {
+	started: number | null,
+	result: Outcome_Serialize | null,
+	note: string | null,
 };
 
 export type Size = Size_Serialize | Size_Deserialize;
@@ -1404,6 +1962,32 @@ export type Toast = {
 
 export type ToastLevel = "info" | "error";
 
+export type TodoItem = TodoItem_Serialize | TodoItem_Deserialize;
+
+export type TodoItem_Deserialize = {
+	id?: number,
+	text?: string,
+	done?: boolean,
+};
+
+export type TodoItem_Serialize = {
+	id: number,
+	text: string,
+	done: boolean,
+};
+
+export type TodosChanged = TodosChanged_Serialize | TodosChanged_Deserialize;
+
+export type TodosChanged_Deserialize = {
+	machine: number,
+	todos?: TodoItem_Deserialize[] | null,
+};
+
+export type TodosChanged_Serialize = {
+	machine: number,
+	todos: TodoItem_Serialize[] | null,
+};
+
 export type UnderlineKind = UnderlineKind_Serialize | UnderlineKind_Deserialize;
 
 export type UnderlineKind_Deserialize = "double" | "curly" | "dotted" | "dashed" | string;
@@ -1426,6 +2010,18 @@ export type Unpasted_Serialize = {
 	why: Stays_Serialize | null,
 };
 
+export type Usage = Usage_Serialize | Usage_Deserialize;
+
+export type Usage_Deserialize = {
+	accounts: AccountUsage_Deserialize[],
+	machines: MachineUsage_Deserialize[],
+};
+
+export type Usage_Serialize = {
+	accounts: AccountUsage_Serialize[],
+	machines: MachineUsage_Serialize[],
+};
+
 export type ViewedFile = ViewedFile_Serialize | ViewedFile_Deserialize;
 
 export type ViewedFile_Deserialize = {
@@ -1445,6 +2041,8 @@ export type ViewedFile_Serialize = {
 	digest: string | null,
 	mode: Mode,
 };
+
+export type When = { kind: "at"; at: string } | { kind: "free" } | { kind: "every"; every: string };
 
 export type WorkspaceChoice = {
 	id: number,

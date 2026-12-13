@@ -1,3 +1,4 @@
+import { render } from 'svelte/server'
 import type { AgentRow_Serialize as AgentRow } from '../../lib/bindings'
 import type { Chip, Images } from '../../lib/attach.svelte'
 import {
@@ -9,7 +10,9 @@ import {
   type SendText,
 } from '../../lib/chat.svelte'
 import { fakeAsker, fakeClock } from '../../lib/chatFakes'
+import { ContextState } from '../../lib/contextUse.svelte'
 import type { History } from '../../lib/history'
+import ChatHeader from './ChatHeader.svelte'
 
 export const ROW: AgentRow = {
   boot: 'b1',
@@ -21,6 +24,10 @@ export const ROW: AgentRow = {
   depth: 0,
   role: null,
   rank_status: 'waiting',
+  pull_request: null,
+  context: null,
+  compacted: false,
+  conversation: null,
   pane: 12,
   tab: 4,
   tab_name: 'agent',
@@ -41,6 +48,8 @@ export const unmarked: MarkSeen = () => new Promise(() => {})
 
 export const unattached: Images = {
   attach: () => new Promise(() => {}),
+  attachPasted: () => new Promise(() => {}),
+  acceptPastes: () => Promise.resolve({ status: 'ok', data: null }),
   paste: () => new Promise(() => {}),
   unpaste: (pane, path) => Promise.resolve({ status: 'ok', data: { pane, path, removed: false, why: 'typed' } }),
   discard: () => Promise.resolve(),
@@ -81,3 +90,24 @@ export const lineChat = (status: string | null, since: string | null = ROW.since
   chat.see(1, [{ ...ROW, status, since }])
   return chat
 }
+
+export const unmeasured = (pane: number) => new ContextState(pane, { read: () => new Promise(() => {}) })
+
+export const header = (boxed: boolean, row: AgentRow = ROW, oncontext: (from: HTMLElement) => void = () => {}) =>
+  render(ChatHeader, {
+    props: {
+      row,
+      agents: [],
+      backTo: 'Agents',
+      boxed,
+      sendable: true,
+      closable: true,
+      progress: null,
+      onback: () => {},
+      onterminal: () => {},
+      onworkspace: () => {},
+      onstart: () => {},
+      onclose: () => {},
+      oncontext,
+    },
+  }).body

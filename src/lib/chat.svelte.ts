@@ -1,6 +1,7 @@
 import type {
   AgentRow_Serialize as AgentRow,
   commands,
+  Message_Serialize as Message,
   Messages_Serialize as Messages,
   Page as Asked,
   Toast,
@@ -10,6 +11,7 @@ import { tap, type HapticsApi } from './haptics'
 import {
   applied,
   arrived,
+  continued,
   type Conversation,
   EMPTY,
   followFrom,
@@ -23,6 +25,7 @@ import { Questions, type Asker, type Question } from './question.svelte'
 import { arrowsTo } from './questionTabs'
 import { watched, type Answered } from './stale'
 import { deliver, messageOf } from './toasts'
+import { unseenAfter, type Unseen } from './unseen'
 
 export type SendText = typeof commands.send
 
@@ -54,6 +57,9 @@ export type Outgoing = {
   state: 'sending' | 'sent' | 'failed'
   reason: string | null
 }
+
+export const withUnsent = (unsent: string, draft: string) =>
+  [unsent, draft].filter((part) => part !== '').join('\n\n')
 
 type Unread = { kind: 'unreadable'; reason: string } | { kind: 'lost'; reason: string }
 
@@ -101,14 +107,14 @@ export type Page = Pick<EventTarget, 'addEventListener' | 'removeEventListener'>
   visibilityState: DocumentVisibilityState
 }
 
-export const whileShown = (page: Page, start: () => () => void) => {
-  let stop: (() => void) | null = null
+export const whileShown = (page: Page, start: () => (hidden?: boolean) => void) => {
+  let stop: ((hidden?: boolean) => void) | null = null
   const look = () => {
     const shown = page.visibilityState === 'visible'
     if (shown && stop === null) {
       stop = start()
     } else if (!shown && stop !== null) {
-      stop()
+      stop(true)
       stop = null
     }
   }
@@ -133,6 +139,7 @@ export class Chat {
   keysOpen = $state(false)
   conversation = $state.raw<Conversation>(EMPTY)
   earlier = $state<Earlier>({ kind: 'idle' })
+  unseen = $state.raw<Unseen | null>(null)
   readonly attachments: Attachments
   readonly #questions: Questions
   #sendText: SendText
@@ -145,6 +152,7 @@ export class Chat {
   #given = $state(false)
   #cancelExpiry: () => void = () => {}
   #following = false
+  #absence: 'here' | 'away' | 'back' = 'here'
   #shown = false
   #questioning = false
   #tabbedFrom: { question: Question | null; at: number } | null = null
@@ -286,15 +294,16 @@ export class Chat {
       this.#again = false
       const number = ++this.#asked
       const page = this.#fresh ? LAST : followFrom(this.conversation)
+      const back = this.#absence === 'back'
       const answer = await read(this.#history, this.pane, row.boot, page)
       if (number === this.#asked) {
-        this.#received(answer, page)
+        this.#received(answer, page, back)
       }
       this.#busy = this.#again
     }
   }
 
-  #received(answer: Answer, page: Asked) {
+  #received(answer: Answer, page: Asked, back: boolean) {
     if (answer.kind !== 'page') {
       this.#unread(answer)
       return
@@ -310,9 +319,22 @@ export class Chat {
       this.lastNews = this.#clock.now()
     }
     this.#given ||= this.outgoing !== null && this.outgoing.state !== 'failed' && came.some(said)
+    this.#mark(next, came, back)
     this.conversation = next
     this.#fresh = false
     this.reading = kept(this.reading, answer)
+  }
+
+  #mark(next: Conversation, came: Message[], back: boolean) {
+    const absent = this.#absence !== 'here'
+    this.unseen = continued(this.conversation, next) ? unseenAfter(this.unseen, came, absent) : null
+    if (back) {
+      this.#absence = 'here'
+    }
+  }
+
+  sawNew() {
+    this.unseen = null
   }
 
   #unread(answer: Exclude<Answer, { kind: 'page' }>) {
@@ -355,13 +377,19 @@ export class Chat {
   }
 
   follow() {
+    if (this.#absence === 'away') {
+      this.#absence = 'back'
+    }
     if (this.#shown) {
       void this.refresh()
     }
     this.#shown = true
     this.#following = true
-    return () => {
+    return (hidden = false) => {
       this.#following = false
+      if (hidden) {
+        this.#absence = 'away'
+      }
     }
   }
 
@@ -429,7 +457,7 @@ export class Chat {
     if (this.outgoing?.state !== 'failed') {
       return
     }
-    this.draft = [this.outgoing.text, this.draft].filter((part) => part !== '').join('\n\n')
+    this.draft = withUnsent(this.outgoing.text, this.draft)
     this.outgoing = null
   }
 
@@ -437,6 +465,7 @@ export class Chat {
     const chips = this.attachments.take()
     const bubble: Outgoing = { text, chips, state: 'sending', reason: null }
     this.outgoing = bubble
+    this.unseen = null
     this.#given = false
     const failed = await this.#handOver(text, chips, boot)
     if (this.gone) {
@@ -470,10 +499,18 @@ export class Chat {
   }
 
   async attach(): Promise<string | null> {
+    return this.#attaching(() => this.attachments.attach())
+  }
+
+  async attachPasted(): Promise<string | null> {
+    return this.#attaching(() => this.attachments.attachPasted())
+  }
+
+  async #attaching(attached: () => Promise<string | null>): Promise<string | null> {
     if (!this.canPress) {
       return null
     }
-    const failed = await this.attachments.attach()
+    const failed = await attached()
     if (this.gone) {
       void this.attachments.release()
     }
@@ -588,6 +625,7 @@ export class Chat {
     this.row = null
     this.draft = ''
     this.outgoing = null
+    this.unseen = null
     void this.attachments.release()
     this.#asked += 1
     this.#again = false

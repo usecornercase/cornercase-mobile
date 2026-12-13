@@ -9,10 +9,14 @@ import { boardSearch } from '../../lib/boardSearch.svelte'
 import type { Asker, CloseAgent, Closing } from '../../lib/closeAgent.svelte'
 import { closerAt as closingAt } from '../../lib/closeFakes'
 import { folds } from '../../lib/folds.svelte'
+import { pullRequest } from '../../lib/pullFakes'
+import type { Entry } from '../../lib/scheduled'
+import { entry } from '../../lib/scheduledFakes'
 import hiddenSource from '../../lib/ui/Hidden.svelte?raw'
 import Board from './Board.svelte'
 import boardSource from './Board.svelte?raw'
 import rowSource from './AgentRow.svelte?raw'
+import RowMenu from './RowMenu.svelte'
 import searchSource from '../../lib/ui/SearchField.svelte?raw'
 
 const NOW = Date.parse('2026-11-09T12:00:00.000Z')
@@ -34,6 +38,10 @@ const BASE: Agent = {
   depth: 0,
   role: null,
   rank_status: null,
+  pull_request: null,
+  context: null,
+  compacted: false,
+  conversation: null,
   project_name: 'shop',
   workspace_name: 'main',
   workspace_count: 1,
@@ -54,7 +62,28 @@ const draw = (
   machine: number | null = 1,
   closer: CloseAgent | null = null,
   selected: number | null = null,
-) => render(Board, { props: { machine, agents, connection, closer, selected, below, onopen: () => {}, onstart: () => {} } }).body
+  failed: Entry[] = [],
+  paired: string | null = null,
+) =>
+  render(Board, {
+    props: {
+      machine,
+      agents,
+      connection,
+      closer,
+      selected,
+      below,
+      failed,
+      paired,
+      onopen: () => {},
+      onstart: () => {},
+      onissues: () => {},
+      onmachines: () => {},
+      onscheduled: () => {},
+      press: () => new Promise<never>(() => {}),
+      onfailed: () => {},
+    },
+  }).body
 
 const BRANCH = [
   at(1, 'working', { title: 'Lead', rank_status: 'waiting' }),
@@ -96,6 +125,70 @@ describe('Board', () => {
     expect(draw([])).not.toContain('<ul')
   })
 
+  const paired = (connection: ConnectionView_Serialize = CONNECTED, failed: Entry[] = []) =>
+    draw([], connection, 0, 1, null, null, failed, 'Studio')
+
+  const firstButtons = (body: string) =>
+    [...body.matchAll(/<button class="button (\w+) svelte-[\w-]+( resting)?"[^>]*>(?:<!--[^>]*-->| )*([^<]+)</g)]
+      .map((match) => [match[3], match[1], match[2] !== undefined])
+
+  it('says a paired machine is ready when no agent runs there, and offers starting one or one from an issue', () => {
+    const body = paired()
+    expect(body).toMatch(/<div class="disc svelte-[\w-]+ brand">/)
+    expect(body).toMatch(/<h2 class="title svelte-[\w-]+">Studio is paired<\/h2>/)
+    expect(body).toContain(
+      'No agents are running there yet. Start one from here, or from an issue; the ones you start on the computer show up too.',
+    )
+    expect(firstButtons(body)).toEqual([
+      ['Start an agent', 'primary', false],
+      ['Start from an issue', 'link', false],
+    ])
+    expect(body).not.toContain('No agents running.')
+  })
+
+  it('rests both while the machine is not connected', () => {
+    expect(firstButtons(paired({ state: 'connecting' }))).toEqual([
+      ['Start an agent', 'primary', true],
+      ['Start from an issue', 'link', true],
+    ])
+  })
+
+  it('starts an agent and lists the issues from the empty board', () => {
+    expect(flat(boardSource)).toContain(
+      '<Button resting={connection.state !== \'connected\'} onclick={onstart}>Start an agent</Button> <Button tone="link" resting={connection.state !== \'connected\'} onclick={onissues}>Start from an issue</Button>',
+    )
+  })
+
+  it('keeps the plain line for the demo, with no buttons', () => {
+    const body = draw([])
+    expect(body).not.toContain('is paired')
+    expect(body).not.toContain('Start an agent')
+  })
+
+  it('lists the failed entries of a paired machine instead', () => {
+    const failed = [entry(31, { label: 'Nightly dependency bump', state: 'failed', at: (NOW - 6 * 3_600_000) / 1000 })]
+    const body = paired(CONNECTED, failed)
+    expect(body).not.toContain('is paired')
+    expect(body).toContain('Nightly dependency bump')
+  })
+
+  it('lists a failed scheduled entry without any agent, under Waiting, with the search', () => {
+    const failed = [entry(31, { label: 'Nightly dependency bump', state: 'failed', at: (NOW - 6 * 3_600_000) / 1000 })]
+    const body = draw([], CONNECTED, 0, 1, null, null, failed)
+    expect(body).not.toContain('No agents running.')
+    expect(body).toContain('aria-label="Search agents"')
+    expect(body).toMatch(/<h2 class="section svelte-[\w-]+">Waiting<\/h2>/)
+    expect(body).toMatch(
+      /<button class="row svelte-[\w-]+ dense" type="button">(<!--[^>]*-->)*<span class="mark svelte-[\w-]+">(<!--[^>]*-->)?<svg class="dot[^"]*"[^>]*aria-label="Failed"[^]*?<span class="title svelte-[\w-]+">Nightly dependency bump<\/span> <span class="sub svelte-[\w-]+">(<!--[^>]*-->)*<span class="text">Scheduled · failed [^<]+<\/span><\/span><\/span> (<!--[^>]*-->)*<span class="right svelte-[\w-]+">(<!--[^>]*-->)*6 h(<!--[^>]*-->)*<\/span>/,
+    )
+  })
+
+  it('opens the scheduled work from a failed row', () => {
+    expect(flat(boardSource)).toContain(
+      "{:else if item.kind === 'scheduled'} <ScheduledRow entry={item.entry} {now} onopen={onscheduled} />",
+    )
+  })
+
   it('pulses the mark while it connects, before the first list', () => {
     const body = draw(null, { state: 'connecting' })
     expect(body).toMatch(/<span class="cell cursor svelte-[\w-]+ pulsing"><\/span>/)
@@ -104,6 +197,16 @@ describe('Board', () => {
 
   it('keeps the mark still without a list once it stops connecting', () => {
     expect(draw(null, { state: 'not_paired' })).not.toContain('pulsing')
+  })
+
+  it('says no machine is chosen, and offers choosing one, while none is active', () => {
+    const body = draw(null, { state: 'none' }, 0, null)
+    expect(body).toMatch(
+      /<p class="empty svelte-[\w-]+">No machine chosen\.<\/p> <div class="choose svelte-[\w-]+"><button class="button plain svelte-[\w-]+" type="button">(?:<!--[^>]*-->| )*Choose a machine/,
+    )
+    expect(body).not.toContain('class="cell')
+    expect(flat(boardSource)).toContain('<Button tone="plain" onclick={onmachines}>Choose a machine</Button>')
+    expect(flat(boardSource)).toContain('.choose { display: flex; justify-content: center; margin-top: var(--inset); }')
   })
 
   it('heads the sections in their order and leaves the empty ones out', () => {
@@ -128,14 +231,14 @@ describe('Board', () => {
     const body = draw([at(7, 'waiting', { title: 'Fix login', workspace_count: 3, workspace_name: 'login', since })])
     expect(body).toContain('aria-label="Waiting"')
     expect(body).toMatch(/<span class="title svelte-[\w-]+">Fix login<\/span>/)
-    expect(body).toMatch(/<span class="place svelte-[\w-]+">shop › login<\/span>/)
+    expect(body).toMatch(/<span class="where svelte-[\w-]+">shop › login<\/span>/)
     expect(body).toMatch(/<span class="time svelte-[\w-]+">5 min<\/span>/)
   })
 
   it('names the agent and only the project when the row has no title and one workspace', () => {
     const body = draw([at(1, 'done')])
     expect(body).toMatch(/<span class="title svelte-[\w-]+">codex<\/span>/)
-    expect(body).toMatch(/<span class="place svelte-[\w-]+">shop<\/span>/)
+    expect(body).toMatch(/<span class="where svelte-[\w-]+">shop<\/span>/)
   })
 
   it('shows no time when it does not know since when', () => {
@@ -166,7 +269,7 @@ describe('Board', () => {
     expect(source).toContain(
       '{#each shown as item (item.key)} <li class="item" animate:flip={moving}>',
     )
-    expect(source).toContain('const shown = $derived(agents === null ? [] : items(agents, opened, query))')
+    expect(source).toContain('const shown = $derived(agents === null ? [] : items(agents, opened, query, failed))')
     expect(source).toContain('const moving = { duration: prefersReducedMotion() ? 0 : ENTER_MS }')
   })
 
@@ -385,8 +488,8 @@ describe('Board', () => {
     ]
     const body = draw(flow, CONNECTED, 0, unfolded(25, 1))
     expect(titles(body)).toEqual(['Ship login', 'coder'])
-    expect(body).toMatch(/<span class="place svelte-[\w-]+">shop · orchestrator<\/span>/)
-    expect(body).toMatch(/<span class="place svelte-[\w-]+">Write the form<\/span>/)
+    expect(body).toMatch(/<span class="where svelte-[\w-]+">shop · orchestrator<\/span>/)
+    expect(body).toMatch(/<span class="where svelte-[\w-]+">Write the form<\/span>/)
   })
 
   it('keeps every branch folded without a machine', () => {
@@ -523,7 +626,8 @@ describe('Closing an agent from the board', () => {
   const closerAt = (kind: Closing['kind'] | 'idle', rows: Agent[] = BRANCH, by: Asker = 'board') =>
     closingAt(kind, rows, PLAN, by)
 
-  const CLOSE = /<button class="close svelte-[\w-]+ eased" type="button" tabindex="-1" aria-hidden="true" style="width: 88px; --reveal: 0px;">\s*Close\s*<\/button>/g
+  const ACTIONS =
+    /<div class="actions svelte-[\w-]+ eased" style="width: 152px; --reveal: 0px;">\s*<button class="act esc svelte-[\w-]+" type="button" tabindex="-1" aria-hidden="true" aria-label="Escape">\s*Esc\s*<\/button>\s*<button class="act close svelte-[\w-]+" type="button" tabindex="-1" aria-hidden="true">\s*Close\s*<\/button>\s*<\/div>/g
 
   const ending = (body: string) =>
     [...body.matchAll(/<span class="title svelte-[\w-]+">(\w+)<\/span>[^]*?(Closing…|class="spinner|<\/button>)/g)].map(
@@ -532,29 +636,48 @@ describe('Closing an agent from the board', () => {
 
   const dialog = (body: string) => body.match(/<div class="sheet svelte-[\w-]+" role="dialog" aria-modal="true" aria-label="([^"]+)"/)?.[1]
 
-  it('hides a blue Close behind each closable row on iOS, out of reach until the row opens', async () => {
+  it('hides Esc then a blue Close behind each closable row on iOS, out of reach until the row opens', async () => {
     const body = draw(BRANCH, CONNECTED, 0, unfolded(60, 1, 2), await closerAt('idle'))
-    expect(body.match(CLOSE)).toHaveLength(3)
+    expect(body.match(ACTIONS)).toHaveLength(3)
     const source = flat(rowSource)
     expect(source).toContain("{#if gesture === 'swipe' && closable}")
+    expect(source).toContain(
+      '<div class="actions" class:eased={dragged === null} style:width="{OPEN_WIDTH}px" style:--reveal="{-offset}px">',
+    )
+    expect(source).toContain(
+      "tabindex={open ? undefined : -1} aria-hidden={open ? undefined : 'true'} aria-label={ESC.name} onclick={() => onesc(row)}",
+    )
     expect(source).toContain("tabindex={open ? undefined : -1} aria-hidden={open ? undefined : 'true'} onclick={() => onclose(row, root)}")
-    expect(source).toContain('background: var(--brand); color: var(--on-brand);')
-    expect(source).toContain('clip-path: inset(0 0 0 calc(100% - var(--reveal)));')
+    expect(source).toContain(
+      'display: flex; overflow: clip; border-radius: var(--radius-control); clip-path: inset(0 0 0 calc(100% - var(--reveal))); }',
+    )
+  })
+
+  it('draws Esc in the waiting orange on the raised ground and Close in blue, 14 px semibold halves of one rounded block', () => {
+    const source = flat(rowSource)
+    expect(source).toContain('.act { flex: 1; padding: 0; border: none; border-radius: 0; font: inherit; font-size: 14px; font-weight: 600; }')
+    expect(source).toContain('.esc { background: linear-gradient(var(--hover), var(--hover)), var(--raised); color: var(--waiting); }')
+    expect(source).toContain('.esc:active { background: linear-gradient(var(--selected), var(--selected)), var(--raised); }')
+    expect(source).toContain('.close { background: var(--brand); color: var(--on-brand); }')
+    expect(source).toContain('.close:active { background: var(--brand-hover); }')
+    expect(source).toContain('.act:focus-visible { outline-offset: -3px; }')
+    expect(source).toContain('.close:focus-visible { outline-color: var(--on-brand); }')
   })
 
   it.each<[string, Agent[], boolean, ConnectionView_Serialize]>([
     ['a row without a boot', BRANCH.map((agent) => ({ ...agent, boot: '' })), true, CONNECTED],
     ['a board without a closer', BRANCH, false, CONNECTED],
     ['a board that is not connected', BRANCH, true, { state: 'offline' }],
-  ])('offers no Close on %s', async (_, rows, closing, connection) => {
+  ])('offers neither Esc nor Close on %s', async (_, rows, closing, connection) => {
     const closer = closing ? await closerAt('idle', rows) : null
-    expect(draw(rows, connection, 0, unfolded(61, 1, 2), closer)).not.toContain('class="close')
+    expect(draw(rows, connection, 0, unfolded(61, 1, 2), closer)).not.toContain('class="act')
     const board = flat(boardSource)
     expect(board).toContain(
       "const closes = (row: Agent) => closer !== null && row.boot !== '' && connection.state === 'connected'",
     )
     expect(board).toContain('const gestureOf = (row: Agent) => (closes(row) ? gesture : null)')
-    expect(board).toContain('if (closer === null || !closes(row) || !closer.offered(row)) { return }')
+    expect(board).toContain('const acts = (row: Agent) => closes(row) && closer?.offered(row) === true')
+    expect(board).toContain('if (closer === null || !acts(row)) { return }')
   })
 
   it('says Closing… on the closed row and on the rows of what it stops, in place of their time', async () => {
@@ -569,8 +692,8 @@ describe('Closing an agent from the board', () => {
     ])
     expect(body.match(/<span class="time svelte-[\w-]+">5 min<\/span>/g)).toHaveLength(1)
     expect(body.match(/aria-busy="true"/g)).toHaveLength(3)
-    expect(body.match(CLOSE)).toHaveLength(1)
-    expect(body.indexOf('class="close')).toBeGreaterThan(body.indexOf('>Dig<'))
+    expect(body.match(ACTIONS)).toHaveLength(1)
+    expect(body.indexOf('class="actions')).toBeGreaterThan(body.indexOf('>Dig<'))
   })
 
   it('turns a spinner on the row while cornercase checks what closing it stops', async () => {
@@ -613,23 +736,66 @@ describe('Closing an agent from the board', () => {
     expect(source).toContain('.layer { position: relative; display: flex; align-items: center; padding-left: calc(var(--depth) * var(--inset-wide)); }')
   })
 
-  it('opens the row at the width of Close and settles it eased, at once with reduced motion', () => {
+  it('opens the row at the width of the two actions and settles it eased, at once with reduced motion', () => {
     const source = flat(rowSource)
     expect(source).toContain('const offset = $derived(dragged ?? (open ? -OPEN_WIDTH : 0))')
     expect(source).toContain('.layer.eased { transition: transform var(--leave) ease-out; }')
-    expect(source).toContain('.close.eased { transition: clip-path var(--leave) ease-out; }')
-    expect(source).toContain('@media (prefers-reduced-motion: reduce) { .layer.eased, .close.eased { transition: none; } }')
+    expect(source).toContain('.actions.eased { transition: clip-path var(--leave) ease-out; }')
+    expect(source).toContain('@media (prefers-reduced-motion: reduce) { .layer.eased, .actions.eased { transition: none; } }')
   })
 
-  it('swipes on iOS and holds on Android, with a light tap when the hold fires', () => {
+  it('swipes on iOS and holds on Android, with a light tap when the hold opens the menu', () => {
     const source = flat(rowSource)
     expect(source).toContain("if (gesture === 'swipe') { return watchRowSwipe(node, {")
-    expect(source).toContain("if (gesture === 'hold') { return watchLongPress(node, () => onclose(row, root)) }")
+    expect(source).toContain("if (gesture === 'hold') { return watchLongPress(node, () => onhold(row, root)) }")
     expect(source).toContain('ondrag: (next) => (dragged = closable ? next : null), onsettle: (next) => onswipe(row.pane, closable && next),')
     const board = flat(boardSource)
     expect(board).toContain('const gesture = rowGesture(platform)')
-    expect(board).toContain("if (gesture === 'hold') { void tap(haptics) } shut() anchor = from void closer.ask(row, 'board')")
+    expect(board).toContain("shut() held = null anchor = from void closer.ask(row, 'board')")
     expect(board).toContain('const ask = (row: Agent, from: HTMLElement | null) => {')
+    expect(board).toContain(
+      'const hold = (row: Agent, from: HTMLElement | null) => { if (!acts(row)) { return } void tap(haptics) anchor = from held = row.pane }',
+    )
+    expect(board).toContain('onclose={ask} onesc={esc} onhold={hold}')
+    expect(board).not.toContain("gesture === 'hold'")
+  })
+
+  it('sends Esc from a row, shutting the row and the menu and telling a failure, without asking the closer', () => {
+    const board = flat(boardSource)
+    const esc = board.match(/const esc = \(row: Agent\) => \{.*?\.then\(tell\) \}/)?.[0] ?? ''
+    expect(esc).toBe(
+      'const esc = (row: Agent) => { if (!acts(row)) { return } shut() held = null void pressEsc(press, haptics, row).then(tell) }',
+    )
+    expect(esc).not.toContain('closer')
+    expect(board).toContain('const tell = (failed: string | null) => { if (failed !== null) { onfailed(failed) } }')
+  })
+
+  it("opens Android's menu on the row held, while its actions are still offered, and leaves it on a close, an Esc or a cancel", () => {
+    const board = flat(boardSource)
+    expect(board).toContain('let held = $state<number | null>(null)')
+    expect(board).toContain(
+      'const menu = $derived(held === null ? null : (agents?.find((row) => row.pane === held && acts(row)) ?? null))',
+    )
+    expect(board).toContain('$effect(() => { if (held !== null && menu === null) { held = null } })')
+    expect(board).toContain(
+      '{#if menu !== null} <RowMenu label={label(menu, agents ?? [])} {anchor} oncancel={() => (held = null)} onesc={() => esc(menu)} onclose={() => ask(menu, anchor)} /> {/if}',
+    )
+  })
+
+  it('shows no menu on a board where no row was held', async () => {
+    expect(dialog(draw(BRANCH, CONNECTED, 0, unfolded(66, 1, 2), await closerAt('idle')))).toBeUndefined()
+  })
+
+  it('names the menu after the row and offers Esc then Close, with a Cancel for screen readers', () => {
+    const body = render(RowMenu, { props: { label: 'Lead', oncancel: () => {}, onesc: () => {}, onclose: () => {} } }).body
+    expect(dialog(body)).toBe('Lead')
+    expect(body).toMatch(/<h2 class="title svelte-[\w-]+">Lead<\/h2>/)
+    const buttons = [...body.matchAll(/<button class="button plain svelte-[\w-]+" type="button"( aria-label="Escape")?>(?:<!--[^>]*-->|\s)*(\w+)/g)]
+    expect(buttons.map((m) => [m[1] ?? '', m[2]])).toEqual([
+      [' aria-label="Escape"', 'Esc'],
+      ['', 'Close'],
+    ])
+    expect(body).toContain('<button class="spoken" type="button">Cancel</button>')
   })
 
   it('keeps one row open at most, shut by a touch elsewhere, a scroll, a list that moves it or a lost connection', () => {
@@ -645,9 +811,37 @@ describe('Closing an agent from the board', () => {
     )
     expect(board).toContain("event.target.closest('[data-open]') !== null")
     expect(board).toContain(
-      'const opens = (row: Agent) => swiped?.pane === row.pane && closes(row) && closer?.offered(row) === true',
+      'const opens = (row: Agent) => swiped?.pane === row.pane && acts(row)',
     )
     expect(board).toContain("if (swiped !== null && connection.state !== 'connected') { shut() }")
     expect(flat(rowSource)).toContain("<div class=\"agent\" style:--depth={item.depth} data-open={open ? '' : undefined} bind:this={root}>")
+  })
+})
+
+describe('Board, with pull requests', () => {
+  const opened = pullRequest({ number: 38, checks: 'passing', failed: [] })
+
+  it('marks a done row after its place with its pull request, spoken as one', () => {
+    const body = draw([at(1, 'done', { pull_request: opened })])
+    expect(body).toMatch(
+      /<span class="place svelte-[\w-]+"><span class="where svelte-[\w-]+">shop<\/span> (?:<!--[^>]*-->)*<span class="pull svelte-[\w-]+" role="img" aria-label="pull request 38, checks passing" style="color: var\(--done\);"><span class="text svelte-[\w-]+" aria-hidden="true">#38 ✓<\/span><\/span>/,
+    )
+  })
+
+  it('crosses out the mark of a closed pull request', () => {
+    expect(draw([at(1, 'done', { pull_request: { ...opened, state: 'closed' } })])).toMatch(
+      /<span class="text svelte-[\w-]+ struck" aria-hidden="true">#38<\/span>/,
+    )
+  })
+
+  it('marks no row that is not done, nor a done row without a pull request', () => {
+    expect(draw([at(1, 'working', { pull_request: opened })])).not.toContain('class="pull')
+    expect(draw([at(1, 'done')])).not.toContain('class="pull')
+  })
+
+  it('keeps the ellipsis on the place and never shrinks the mark', () => {
+    const source = flat(rowSource)
+    expect(source).toContain('.title, .where { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }')
+    expect(source).toContain("{#if row.status === 'done' && row.pull_request !== null} <PullMark pull={row.pull_request} /> {/if}")
   })
 })

@@ -65,6 +65,10 @@ mod display {
         Error::Picker("only the iOS app has a photo picker".to_owned()),
         "cannot pick a photo: only the iOS app has a photo picker"
     )]
+    #[case::clipboard(
+        Error::Clipboard("the image cannot be decoded".to_owned()),
+        "cannot paste the image: the image cannot be decoded"
+    )]
     #[case::json(
         Error::Json("expected value at line 1 column 1".to_owned()),
         "cornercase's output is not the expected JSON: expected value at line 1 column 1"

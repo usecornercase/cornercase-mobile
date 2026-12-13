@@ -17,20 +17,25 @@ describe('App', () => {
       /<h1 class="name svelte-[\w-]+"><span class="wordmark svelte-[\w-]+" style="font-size: 22px;">cornercase<\/span><\/h1>/,
     )
     expect(body).toContain('--unit: 5px;')
-    expect(body).toMatch(/<h2 class="title svelte-[\w-]+">No machines yet<\/h2>/)
+    expect(body).toMatch(/<h2 class="heading svelte-[\w-]+">Pair your computer<\/h2>/)
   })
 
-  it('says what a machine is and what it needs', () => {
-    expect(body).toContain('A machine is a computer running cornercase whose agents you follow from here.')
-    expect(body).toContain('It needs Phone app turned on in cornercase › Settings › Remote on your computer (Linux or macOS), and the code it shows.')
+  it('says what the app is and how to pair a computer', () => {
+    expect(body).toContain('Follow, answer and start your agents from your phone.')
+    expect(body).toContain('Settings › Remote › Phone app')
   })
 
-  it('offers adding a machine, ready to be pressed', () => {
-    expect(body).toMatch(/<button class="button primary svelte-[\w-]+" type="button">(<!--[^>]*-->)* Add machine<\/button>/)
+  it('offers scanning the code, ready to be pressed', () => {
+    expect(body).toMatch(/<button class="button primary svelte-[\w-]+" type="button">(?:<!--[^>]*-->| )*<svg[^]*?<\/svg> Scan the code/)
+  })
+
+  it('draws no connection bar and so no menu on the screen with no machines', () => {
+    expect(body).not.toContain('class="bar')
+    expect(body).not.toContain('aria-label="Menu"')
   })
 
   it('neither calls nor listens to Tauri while rendering on the server', () => {
-    expect(render(App).body).toContain('No machines yet')
+    expect(render(App).body).toContain('Pair your computer')
     expect(invoke).not.toHaveBeenCalled()
     expect(listen).not.toHaveBeenCalled()
   })
@@ -77,14 +82,27 @@ describe('App wiring', () => {
 
   it('goes home with a new machine, reloads the machines for its name and connects to it, leaving the demo out of the list', () => {
     expect(source).toContain(
-      'const added = (machine: number) => { const from = current.machine show(connecting(machine)) Promise.all([commands.machinesList().then(remember), demoExit.switched(from, join(machine))]).catch(toasts.failed) }',
+      'const added = (machine: number) => { const from = current.machine const first = firstMachine(machines) show(connecting(machine)) tip.offer(first) Promise.all([commands.machinesList().then(remember), demoExit.switched(from, join(machine))]).catch(toasts.failed) }',
     )
     expect(source).toContain('const barMachine = $derived(onTheBar(machines, current.machine))')
   })
 
+  it('offers the tip of the menu for the first machine, and ends it off the board, under a cover or in two panes', () => {
+    expect(source).toContain('const tip = new Tip()')
+    expect(source).toContain(
+      "$effect(() => { const onBoard = route.name === 'home' && covers.shown === null && !split untrack(() => tip.see(onBoard)) })",
+    )
+  })
+
+  it('opens the issues of the machine from the empty board, beside Start', () => {
+    expect(source).toContain(
+      "const startFromIssue = () => { if (current.machine !== null) { side({ name: 'issues', machine: current.machine }) } }",
+    )
+  })
+
   it('reads the machines before the first screen, so saved machines never show the empty screen', () => {
     expect(source).toContain('let listed = $state(!isTauri())')
-    expect(source).toContain('<main> {#if listed} {#if split} <aside')
+    expect(source).toContain('<main> {#if listed} {#if steered} <SideMenu')
     expect(source).toContain('</aside> {/if} {#if viewed !== undefined}')
     expect(source).toContain('{/if} {/if} <ToastStack')
     expect(source.match(/listed = true/g)).toHaveLength(2)
@@ -120,10 +138,105 @@ describe('App wiring', () => {
     )
   })
 
-  it('opens Machines from the bar, with the list, the active machine and its connection', () => {
+  it('opens Add machine from the picker, and lands on the board once a machine or a route is added', () => {
     expect(source).toContain(
-      "{:else if route.name === 'machines'} <Machines {machines} active={current.machine} connection={current.connection} {backTo} onback={goBack} onpick={(machine) => void pick(machine).catch(toasts.failed)} onadded={added} onrouted={reload} onedit={(machine) => router.go({ name: 'machine', id: machine })} onrescan={(machine) => router.go({ name: 'machine', id: machine, adding: true })} ondemo={() => void tryDemo().catch(toasts.failed)} />",
+      "{:else if route.name === 'add-machine'} <AddMachine taken={machines.map((machine) => machine.name)} {backTo} onback={goBack} onadded={(machine) => { router.root() added(machine) }} onrouted={() => { router.root() void reload() }} />",
     )
+    expect(source).not.toMatch(/routes\/Machines\.svelte/)
+  })
+
+  it('opens the picker over the board with the list, the active machine and its connection, shutting it before each action', () => {
+    expect(source).toContain(
+      "{#if covers.shown === 'picker'} <MachinePicker {machines} active={current.machine} connection={current.connection} anchor={covers.anchor} oncancel={() => covers.shut()} onopened={reload} onpick={pickFromCover} onedit={(machine) => goFromCover({ name: 'machine', id: machine })} onrescan={(machine) => goFromCover({ name: 'machine', id: machine, adding: true })} onadd={() => goFromCover({ name: 'add-machine' })} ondemo={demoFromCover} /> {/if}",
+    )
+    expect(source).toContain('const goFromCover = (next: Route) => { covers.shut() side(next) }')
+    expect(source).toContain('const pickFromCover = (machine: number) => { covers.shut() void pick(machine).catch(toasts.failed) }')
+    expect(source).toContain('const demoFromCover = () => { covers.shut() void tryDemo().catch(toasts.failed) }')
+  })
+
+  it('keeps the side menu mounted while the menu may open, first in the tab order and out of the screens that slide, with the menu of the shown machine', () => {
+    expect(source).toContain(
+      "{#if listed} {#if steered} <SideMenu {nav} open={covers.shown === 'menu'} {pull} popup={!foldable} bind:width={menuWidth} machineName={barMachine.name} demo={barMachine.demo} connection={current.connection} agents={current.agents} todos={todo?.pending.length ?? 0} unread={bots?.unread ?? 0} current={entry} failed={failed.length} {usage} onclose={() => covers.shut()} ontoggle={toggleMenu} onmachines={(from) => covers.picker(from)} onentry={pickEntry} onall={() => goFromCover({ name: 'usage' })} /> {/if} {#if split}",
+    )
+    expect(source).not.toMatch(/<Drawer|<Menu |<UsageFooter/)
+    expect(source).toContain('const steered = $derived(menuable(split, route.name))')
+    expect(source).toContain('const covers = new Covers()')
+  })
+
+  it('marks the entry of the screen over the board and settles a chosen entry over it, or goes back to the board, unless that screen already shows', () => {
+    expect(source).toContain('const entry = $derived(entryOf(router.over?.name ?? null))')
+    expect(source).toContain(
+      "const pickEntry = (id: EntryId) => { covers.shut() if (id === 'agents' ? entry === 'agents' : route.name === id) { return } if (id === 'agents') { router.root() } else { router.settle({ name: id }) } }",
+    )
+  })
+
+  it('keeps one recap state for the shown machine', () => {
+    expect(source).toContain(
+      'const recap = $derived(shownMachine === null ? null : new RecapState(shownMachine, commands))',
+    )
+  })
+
+  it('keeps one context state for each chat, asking nothing until its chip is tapped', () => {
+    expect(source).toContain(
+      'const context = $derived(chat === null ? null : new ContextState(chat.pane, { read: commands.contextUse }))',
+    )
+  })
+
+  it('shows the recap of the shown machine under the bar, opening an agent or the pull request tab of a workspace over it', () => {
+    expect(source).toContain(
+      "{:else if route.name === 'recap'} {#if recap !== null} <Recap {recap} agents={current.agents} machineName={barMachine.name} connected={current.connection.state === 'connected'} below={split ? 0 : barHeight} onagent={open} onpull={(workspace, title, boot) => enter(workspace, title, boot, 'pr')} /> {/if} {:else if route.name === 'scheduled'}",
+    )
+  })
+
+  it('keeps one TODO state for the shown machine, loaded when it is made and fed by the todos-changed event', () => {
+    expect(source).toContain(
+      'const todo = $derived( shownMachine === null ? null : new TodoState(shownMachine, commands, (toast) => toasts.push(toast)), )',
+    )
+    expect(source).toContain('$effect(() => { const state = todo if (state !== null) { untrack(() => void state.load()) } })')
+    expect(source).toContain('events.todosChanged.listen((event) => todo?.see(event.payload)),')
+  })
+
+  it('shows the TODO list of the shown machine under the bar, opening Start over it with an item as the prompt', () => {
+    expect(source).toContain(
+      "{:else if route.name === 'todo'} {#if todo !== null} <Todo {todo} connected={current.connection.state === 'connected'} below={split ? 0 : barHeight} onstart={startWith} /> {/if} {:else if route.name === 'add-machine'}",
+    )
+    expect(source).toContain(
+      "const startWith = (prompt: string) => { if (current.machine !== null) { router.go({ name: 'start', machine: current.machine, prompt }) } }",
+    )
+  })
+
+  it('keeps one bots state for the shown machine, loaded when it is made and fed by its two events', () => {
+    expect(source).toContain('const bots = $derived(shownMachine === null ? null : new BotsState(shownMachine, commands))')
+    expect(source).toContain('$effect(() => { const state = bots if (state !== null) { untrack(() => void state.load()) } })')
+    expect(source).toContain('events.botsChanged.listen((event) => bots?.see(event.payload)),')
+    expect(source).toContain('events.botHeard.listen((event) => bots?.hear(event.payload)),')
+    expect(source).toContain('if (event.payload.pane === null) { bots?.reopened(event.payload.machine) }')
+  })
+
+  it('shows the bots of the shown machine under the bar, and opens the chat of the one tapped over it', () => {
+    expect(source).toContain(
+      "{:else if route.name === 'bots' || route.name === 'bot'} {#if bots !== null} <BotScreens {route} {bots} connected={current.connection.state === 'connected'} {backTo} below={split ? 0 : barHeight} topmost={split} onback={goBack} onopen={(bot) => router.go({ name: 'bot', bot })} onfailed={(message) => toasts.push({ level: 'error', message })} /> {/if} {:else if editing !== undefined}",
+    )
+  })
+
+  it('shuts any cover when the screen has no menu any more, as after leaving two panes over a detail, and the drawer when the sidebar takes its place', () => {
+    expect(source).toContain(
+      "$effect(() => { if (!steered || (foldable && covers.shown === 'menu')) { untrack(() => covers.shut()) } })",
+    )
+  })
+
+  it('folds the sidebar, or opens and shuts the drawer, from the column\'s button and from Control, Command and S', () => {
+    expect(source).toContain(
+      'const toggles: Record<MenuToggle, () => void> = { none: () => {}, fold: () => layout.toggleFolded(), open: () => covers.menu(), shut: () => covers.shut(), }',
+    )
+    expect(source).toContain('const toggleMenu = () => toggles[menuToggle(steered, foldable, covers.shown)]()')
+    expect(source).toContain('$effect(() => watchMenuKey(document, toggleMenu))')
+  })
+
+  it('draws the menu as a sidebar or a rail in two panes, the sidebar only where it fits, and the bar over the board only while it tells something', () => {
+    expect(source).toContain('const foldable = $derived(split && layout.roomy)')
+    expect(source).toContain('const nav = $derived(navOf(split, layout.roomy, layout.folded))')
+    expect(source).toContain('const telling = $derived(split && tells(current.connection, barMachine.demo))')
   })
 
   it('edits the machine asked for, against the names of the others, and reloads the machines after each change', () => {
@@ -170,22 +283,23 @@ describe('App wiring', () => {
 
   it('enters the demo on its board, shown as connecting to it before it starts so none of its events is lost, then lists it', () => {
     expect(source).toContain(
-      'const tryDemo = async () => { show(connecting(DEMO_MACHINE)) router.root() await commands.demoStart() await reload() }',
+      'const tryDemo = async () => { show(connecting(DEMO_MACHINE)) router.root() await commands.demoStart(zoneOffset(new Date())) await reload() }',
     )
     expect(source.match(/tryDemo\(\)/g)).toHaveLength(2)
   })
 
   it('loads the agents with the state, and never the session', () => {
-    expect(source).toContain('commands.connectionState(), commands.agents(), ])')
+    expect(source).toContain('commands.connectionState(), commands.agents(), commands.scheduled(), ])')
     expect(source).toContain('screen(state, agents)')
     expect(source).not.toMatch(/session/i)
   })
 
-  it('shows the connection bar on home, an agent and a terminal of another machine in one pane, and puts the board, the agent and the toasts below it', () => {
+  it('shows the connection bar on home, the recap, an agent, a bot and a terminal of another machine in one pane, and puts the board, the agent and the toasts below it', () => {
     expect(source).toContain("const chatty = $derived(route.name === 'agent' || route.name === 'terminal')")
-    expect(source).toContain("const barred = $derived(!split && (route.name === 'home' || chatty))")
+    expect(source).toContain("const barred = $derived(!split && (steered || chatty || route.name === 'bot'))")
+    expect(source).toContain('const picking = $derived(pickable(split, route.name))')
     expect(source).toContain(
-      "{#snippet bar()} <ConnectionBar connection={current.connection} machineName={barMachine.name} demo={barMachine.demo} bind:height={barHeight} onmachines={() => side({ name: 'machines' })} onleave={() => void demoExit.leave().catch(toasts.failed)} /> {/snippet}",
+      "{#snippet bar()} <ConnectionBar connection={current.connection} machineName={barMachine.name} demo={barMachine.demo} bind:height={barHeight} menuOpen={covers.shown === 'menu'} onmenu={steered && !split ? () => covers.menu() : undefined} onpick={picking ? (from) => covers.picker(from) : undefined} onleave={() => void demoExit.leave().catch(toasts.failed)} /> {#if tip.shown} <MenuTip text={TIP} below={barHeight} ondismiss={() => tip.dismiss()} /> {/if} {/snippet}",
     )
     expect(source).toContain('{:else} {#if barred} {@render bar()} {/if} <div class="page"')
     expect(source).toContain(
@@ -193,7 +307,7 @@ describe('App wiring', () => {
     )
     expect(source).toContain('{:else} <NoMachines onadded={added} ondemo={() => void tryDemo().catch(toasts.failed)} /> {/if}')
     expect(source).toContain(
-      '{#snippet board()} <Board machine={current.machine} agents={current.agents} connection={current.connection} {closer} {selected} below={barHeight} onopen={choose} onstart={start} /> {/snippet}',
+      "{#snippet board()} <Board machine={current.machine} agents={current.agents} connection={current.connection} {closer} {selected} below={!split || telling ? barHeight : 0} {failed} paired={pairedName(barMachine)} onopen={choose} onstart={start} onissues={startFromIssue} onmachines={() => covers.picker()} onscheduled={() => router.settle({ name: 'scheduled' })} press={commands.keys} onfailed={(message) => toasts.push({ level: 'error', message })} /> {/snippet}",
     )
     expect(source).toContain(
       'const toastsBelow = $derived(viewed !== undefined ? terminalHead : barred ? barHeight : 0)',
@@ -203,13 +317,13 @@ describe('App wiring', () => {
     )
   })
 
-  it('splits into two panes in a wide window over the board, unless the terminal takes the whole width', () => {
+  it('splits into two panes in a wide window over the board, unless the terminal takes the whole width, and marks the sidebar', () => {
     expect(source).toContain('$effect(() => layout.watch(globalThis))')
     expect(source).toContain(
       'const split = $derived(splits(layout.wide, router.base.name, layout.full && viewed !== undefined))',
     )
     expect(source).toContain(
-      "$effect(() => { const root = document.documentElement root.classList.toggle('split', split) return () => root.classList.remove('split') })",
+      "$effect(() => { const root = document.documentElement root.classList.toggle('split', split) root.classList.toggle('sided', nav === 'sidebar') return () => root.classList.remove('split', 'sided') })",
     )
   })
 
@@ -219,14 +333,14 @@ describe('App wiring', () => {
     )
   })
 
-  it('keeps the bar and the board in the side in two panes, beside the terminal too, following the keyboard', () => {
+  it('keeps the bar, while it tells, and the board in the side in two panes, right of the menu, beside the terminal too, following the keyboard', () => {
     expect(source).toContain(
-      '{#if split} <aside class="side" style:top={keyboard.covered ? `${keyboard.offset}px` : undefined} style:height={keyboard.covered ? `${keyboard.height}px` : undefined} > {@render bar()} {@render board()} </aside> {/if}',
+      '{#if split} <aside class="side" style:top={keyboard.covered ? `${keyboard.offset}px` : undefined} style:height={keyboard.covered ? `${keyboard.height}px` : undefined} > {#if telling} {@render bar()} {/if} {@render board()} </aside> {/if}',
     )
     expect(source).toContain('const keyboard = new Keyboard(globalThis)')
     expect(source).toContain('$effect(() => keyboard.watch())')
     expect(source).toContain(
-      '.side { position: fixed; top: 0; bottom: 0; left: 0; z-index: 2; box-sizing: border-box; width: var(--side); padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left); overflow-y: auto; overscroll-behavior: contain; border-right: 1px solid var(--border); }',
+      '.side { position: fixed; top: 0; bottom: 0; left: var(--nav); z-index: 2; box-sizing: border-box; width: var(--side); padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); overflow-y: auto; overscroll-behavior: contain; border-right: 1px solid var(--border); }',
     )
     expect(source).toContain('.page { margin-left: var(--pane-left); }')
     expect(source.match(/\{@render bar\(\)\}/g)).toHaveLength(2)
@@ -237,7 +351,7 @@ describe('App wiring', () => {
     expect(source).toContain('const side = (next: Route) => (split ? router.settle(next) : router.go(next))')
     expect(source).toContain("const agentOf = (pane: number): Route => ({ name: 'agent', machine: current.machine, pane })")
     expect(source).toContain('const choose = (pane: number) => side(agentOf(pane))')
-    expect(source).toContain("onmachines={() => side({ name: 'machines' })}")
+    expect(source).toContain("onadd={() => goFromCover({ name: 'add-machine' })}")
   })
 
   it('always stacks an agent opened from a chat, so it goes back to its parent', () => {
@@ -277,13 +391,13 @@ describe('App wiring', () => {
     )
     expect(source).not.toContain('LocalHistory')
     expect(source).toContain(
-      'const images: Images = { attach: commands.attach, paste: commands.pasteAttached, unpaste: commands.unpaste, discard: commands.discard, }',
+      'const images: Images = { attach: commands.attach, attachPasted: commands.attachPasted, acceptPastes: commands.acceptPastes, paste: commands.pasteAttached, unpaste: commands.unpaste, discard: commands.discard, }',
     )
     expect(source).toContain(
       'const asker: Asker = { open: commands.questionOpen, close: commands.questionClose, listen: (heard) => events.questionChanged.listen((event) => heard(event.payload)), }',
     )
     expect(source).toContain(
-      "<Agent {chat} agents={current.agents} connection={current.connection} {closer} {backTo} below={split ? 0 : barHeight} topmost={split} {rooted} {starting} onback={goBack} onopen={open} onfailed={(message) => toasts.push({ level: 'error', message })} ontoast={(toast) => toasts.push(toast)} onterminal={terminal} onchanges={review} onfiles={browse} onstart={startIn} />",
+      "<Agent {chat} {context} agents={current.agents} connection={current.connection} {closer} {backTo} below={split ? 0 : barHeight} topmost={split} {rooted} {starting} onback={goBack} onopen={open} onfailed={(message) => toasts.push({ level: 'error', message })} ontoast={(toast) => toasts.push(toast)} onterminal={terminal} onworkspace={enter} onstart={startIn} />",
     )
   })
 
@@ -319,7 +433,7 @@ describe('App wiring', () => {
     )
     expect(source).not.toContain('agents?.[0]?.boot')
     expect(source).toContain(
-      "{:else if route.name === 'start'} <Start connection={current.connection} issue={route.issue} workspace={route.workspace} {backTo} onback={goBack} onstarted={started} onissues={listIssues} /> {:else if route.name === 'issues'}",
+      "{:else if route.name === 'start'} <Start connection={current.connection} issue={route.issue} workspace={route.workspace} prompt={route.prompt} {backTo} onback={goBack} onstarted={started} onscheduled={scheduledLater} onissues={listIssues} {usage} /> {:else if route.name === 'issues'}",
     )
   })
 
@@ -343,7 +457,25 @@ describe('App wiring', () => {
       "const startOn = (starting: StartingIssue) => { if (issue !== null) { router.go({ name: 'start', machine: issue.machine, issue: starting }) } }",
     )
     expect(source).toContain(
-      "{:else if route.name === 'issues'} {#if issues !== null} <Issues {issues} {backTo} onback={goBack} onopen={openIssue} /> {/if} {:else if route.name === 'issue'} {#if issue !== null} <Issue {issue} where={whereOf(route)} {backTo} onback={goBack} onstart={startOn} /> {/if} {:else if route.name === 'machines'}",
+      "{:else if route.name === 'issues'} {#if issues !== null} <Issues {issues} {backTo} onback={goBack} onopen={openIssue} /> {/if} {:else if route.name === 'issue'} {#if issue !== null} <Issue {issue} where={whereOf(route)} {backTo} onback={goBack} onstart={startOn} /> {/if} {:else if route.name === 'usage'}",
+    )
+  })
+
+  it('keeps one usage state for the shown machine and reads it while the menu or Start shows, or at each screen of two panes, and the machine is connected', () => {
+    expect(source).toContain(
+      'const usage = $derived(shownMachine === null ? null : new UsageState(shownMachine, commands))',
+    )
+    expect(source).toContain("const metered = $derived(covers.shown === 'menu' || route.name === 'start')")
+    expect(source).toContain(
+      "$effect(() => { const state = usage if (state !== null && (metered || glanced !== null) && current.connection.state === 'connected') { untrack(() => void state.load('machine')) } })",
+    )
+    expect(source).toContain('const glanced = $derived(split ? route : null)')
+    expect(source).not.toContain('setInterval')
+  })
+
+  it('shows the usage of the shown machine under its name, read while connected', () => {
+    expect(source).toContain(
+      "{:else if route.name === 'usage'} {#if usage !== null} <Usage {usage} machineName={barMachine.name} connected={current.connection.state === 'connected'} {backTo} onback={goBack} /> {/if} {:else if route.name === 'recap'}",
     )
   })
 
@@ -357,7 +489,7 @@ describe('App wiring', () => {
       'const issue = $derived(shown === null ? null : new IssueState(shown.machine, shown, commands))',
     )
     expect(source).toContain(
-      'const kept = (state: IssuesState | IssueState | null) => { if (state === null) { return } untrack(() => void state.load()) return () => state.stop() }',
+      'const kept = (state: IssuesState | IssueState | RunState | null) => { if (state === null) { return } untrack(() => void state.load()) return () => state.stop() }',
     )
     expect(source).toContain('$effect(() => kept(issues)) $effect(() => kept(issue))')
   })
@@ -377,9 +509,15 @@ describe('App wiring', () => {
     )
   })
 
+  it('shows Scheduled in place of Start and all under it once scheduled, or says so when Start is gone', () => {
+    expect(source).toContain(
+      "const scheduledLater = () => { if (router.current.name === 'start') { router.settle({ name: 'scheduled' }) } else { toasts.push({ level: 'info', message: 'Scheduled' }) } }",
+    )
+  })
+
   it('reads again on a status change of its pane on its machine, or of the whole machine', () => {
     expect(source).toContain(
-      'events.paneStatusChanged.listen((event) => { if (chat !== null && touches(event.payload, chat.machine, chat.pane)) { void chat.refresh() } }),',
+      'events.paneStatusChanged.listen((event) => { if (chat !== null && touches(event.payload, chat.machine, chat.pane)) { void chat.refresh() } if (event.payload.pane === null) { bots?.reopened(event.payload.machine) } }),',
     )
     expect(source).not.toContain('chat.lose()')
   })
@@ -403,13 +541,17 @@ describe('App wiring', () => {
     )
   })
 
-  it("opens the changes of an agent's workspace on top of it, on the active machine, and their diff above them", () => {
+  it("opens the workspace of an agent on top of it, on the active machine, on its Changes tab unless told another", () => {
     expect(source).toContain(
-      "const review = (workspace: number, title: string, boot: string) => { if (current.machine !== null) { router.go({ name: 'changes', machine: current.machine, workspace, boot, title }) } }",
+      "const enter = (workspace: number, title: string, boot: string, tab: WorkspaceTab = 'changes') => { if (current.machine !== null) { router.go({ name: 'workspace', machine: current.machine, workspace, boot, title, tab }) } }",
     )
+  })
+
+  it('draws the workspace with its tab, swapping tabs in place, a diff and a file above it, and the whole file of a diff above the diff', () => {
     expect(source).toContain(
-      "{:else if route.name === 'changes'} {#if changes !== null} <Changes title={route.title} {changes} {backTo} onback={goBack} onopen={change} /> {/if} {:else if route.name === 'change'} {#if changes !== null} <Diff path={route.path} {changes} {backTo} onback={goBack} onfile={whole} /> {/if} {:else if route.name === 'files'}",
+      "{:else if route.name === 'workspace'} {#if changes !== null && files !== null && pullRequest !== null} <Workspace title={route.title} tab={route.tab} {changes} {files} pull={pullRequest} {backTo} onback={goBack} ontab={(tab) => router.retab(tab)} onchange={change} onfile={read} /> {/if} {:else if route.name === 'change'} {#if changes !== null} <Diff path={route.path} {changes} {backTo} onback={goBack} onfile={read} /> {/if} {:else if route.name === 'file'} {#if files !== null} <File path={route.path} {files} {backTo} onback={goBack} /> {/if} {:else if route.name === 'start'}",
     )
+    expect(source).not.toContain('const whole')
   })
 
   it("reads a file of the list and opens its diff in the list's mode", () => {
@@ -418,19 +560,68 @@ describe('App wiring', () => {
     )
   })
 
-  it('goes back through one action that drops the open diff only when leaving it', () => {
+  it('reads a file of the tree, of the search or of a diff each time it opens it', () => {
     expect(source).toContain(
-      "const goBack = () => { const top = router.current.name if (top === 'change') { changes?.closeDiff() }",
+      "const read = (path: string) => { if (files !== null) { void files.open(path) const { machine, workspace, boot } = files router.go({ name: 'file', machine, workspace, boot, path }) } }",
     )
-    expect(source.match(/onback=\{goBack\}/g)).toHaveLength(11)
-    expect(source).not.toContain('onback={() =>')
-    expect(source).not.toContain('leaveDiff')
   })
 
-  it('keeps one state of the reviewed workspace under its list and its diff, following it once it listens and leaving it after', () => {
-    expect(source).toContain('const reviewedMachine = $derived(reviewed?.machine ?? null)')
-    expect(source).toContain('const reviewedWorkspace = $derived(reviewed?.workspace ?? null)')
-    expect(source).toContain('const reviewedBoot = $derived(reviewed?.boot ?? null)')
+  it('goes back through one action that drops the open diff or file only when leaving it, listing nothing itself', () => {
+    expect(source).toContain(
+      "const goBack = () => { const top = router.current.name if (top === 'change') { changes?.closeDiff() } if (top === 'file') { files?.closeFile() } router.back() }",
+    )
+    expect(source.match(/onback=\{goBack\}/g)).toHaveLength(13)
+    expect(source).not.toContain('onback={() =>')
+    expect(source).not.toContain('leaveDiff')
+    expect(source).not.toContain('leaveFile')
+  })
+
+  it('keeps the queue of the machine that sent it, read at the first load and on every change', () => {
+    expect(source).toContain('let queued = $state<ScheduledChanged | null>(null)')
+    expect(source).toContain('if (state.machine !== null) { queued = { machine: state.machine, entries } }')
+    expect(source).toContain('events.scheduledChanged.listen((event) => (queued = event.payload)),')
+    expect(source).toContain(
+      'const scheduled = $derived(queued !== null && queued.machine === current.machine ? queued.entries : null)',
+    )
+    expect(source).toContain('const failed = $derived(failing(scheduled ?? []))')
+  })
+
+  it('runs, pauses and resumes for the shown machine, freeing a busy entry once a new list arrives', () => {
+    expect(source).toContain(
+      'const scheduling = $derived(shownMachine === null ? null : new Scheduling(commands, (toast) => toasts.push(toast)))',
+    )
+    expect(source).toContain(
+      '$effect(() => { if (scheduled !== null && scheduling !== null) { untrack(() => scheduling.seen()) } })',
+    )
+  })
+
+  it('shows the scheduled work under the bar, and the run asked for while it is in the stack', () => {
+    expect(source).toContain(
+      "{:else if route.name === 'scheduled'} {#if current.machine !== null} {@const machine = current.machine} <Scheduled entries={scheduled} agents={current.agents} connection={current.connection} {scheduling} below={split ? 0 : barHeight} onopen={open} onrun={(entry) => openRun(machine, entry.id, entry.label)} /> {/if} {:else if route.name === 'scheduled-run'} {#if run !== null} <Run {run} title={route.label} {backTo} onback={goBack} /> {/if} {:else if route.name === 'todo'}",
+    )
+    expect(source).toContain("const showing = $derived(router.latest('scheduled-run'))")
+    expect(source).toContain(
+      'const run = $derived(showing === null ? null : new RunState(showing.machine, showing.id, commands))',
+    )
+    expect(source).toContain('$effect(() => kept(issue)) $effect(() => kept(run))')
+    expect(source).toContain(
+      "const openRun = (machine: number, id: number, label: string) => router.go({ name: 'scheduled-run', machine, id, label })",
+    )
+  })
+
+  it('makes the three states of the entered workspace together, under any tab, a diff and a file', () => {
+    expect(source).toContain('const entered = $derived(router.workspace)')
+    expect(source).toContain('const enteredMachine = $derived(entered?.machine ?? null)')
+    expect(source).toContain('const enteredWorkspace = $derived(entered?.workspace ?? null)')
+    expect(source).toContain('const enteredBoot = $derived(entered?.boot ?? null)')
+    expect(
+      source.match(
+        /enteredMachine === null \|\| enteredWorkspace === null \|\| enteredBoot === null \? null : new (ChangesState|FilesState|PullRequestState)\( enteredMachine, enteredWorkspace, enteredBoot,/g,
+      ),
+    ).toHaveLength(3)
+  })
+
+  it('follows the changes from the moment the workspace opens, once it listens, and leaves them after', () => {
     expect(source).toContain(
       'follow: commands.changesFollow, unfollow: commands.changesUnfollow, read: commands.changesFile, mark: commands.changesViewed, }, (toast) => toasts.push(toast),',
     )
@@ -439,59 +630,41 @@ describe('App wiring', () => {
     )
   })
 
-  it("opens the files of an agent's workspace on top of it, on the active machine, and a file above them", () => {
-    expect(source).toContain(
-      "const browse = (workspace: number, title: string, boot: string) => { if (current.machine !== null) { router.go({ name: 'files', machine: current.machine, workspace, boot, title }) } }",
-    )
-    expect(source).toContain(
-      "{:else if route.name === 'files'} {#if files !== null} <Files title={route.title} {files} {backTo} onback={goBack} onopen={read} /> {/if} {:else if route.name === 'file'} {#if files !== null} <File path={route.path} {files} {backTo} onback={goBack} /> {/if} {:else if route.name === 'start'}",
-    )
-  })
-
-  it('reads a file of the tree each time it opens it', () => {
-    expect(source).toContain(
-      "const read = (path: string) => { if (files !== null) { void files.open(path) const { machine, workspace, boot } = files router.go({ name: 'file', machine, workspace, boot, path }) } }",
-    )
-  })
-
-  it('drops the open file before going back from it, then lists the tree again', () => {
-    expect(source).toContain(
-      "if (top === 'file') { files?.closeFile() } router.back() if (top === 'file') { void files?.refresh() } }",
-    )
-    expect(source).not.toContain('leaveFile')
-  })
-
-  it('opens the whole file of a diff above it, on the same workspace, keeping the diff and its state under it', () => {
-    expect(source).toContain(
-      "const whole = (path: string) => { if (changes !== null) { const { machine, workspace, boot } = changes router.go({ name: 'file', machine, workspace, boot, path }) } }",
-    )
-  })
-
-  it('keeps one state of the browsed workspace under its tree and its file, listing the tree or reading the file it opened on untracked, so its own writes do not stop it, and leaving it after', () => {
-    expect(source).toContain('const browsedMachine = $derived(browsed?.machine ?? null)')
-    expect(source).toContain('const browsedWorkspace = $derived(browsed?.workspace ?? null)')
-    expect(source).toContain('const browsedBoot = $derived(browsed?.boot ?? null)')
+  it('lists the tree each time its tab shows, untracked so its own writes do not stop it, and leaves the files after', () => {
     expect(source).toContain(
       '{ list: commands.filesList, read: commands.filesRead, search: commands.filesSearch, stopSearch: commands.filesSearchStop, }, (toast) => toasts.push(toast),',
     )
+    expect(source).toContain('$effect(() => { const state = files if (state === null) { return } return () => state.stop() })')
+    expect(source).toContain("const treeShown = $derived(route.name === 'workspace' && route.tab === 'files')")
     expect(source).toContain(
-      "untrack(() => { const top = router.current void (top.name === 'file' ? state.open(top.path) : state.start()) }) return () => state.stop()",
+      '$effect(() => { const state = files if (state !== null && treeShown) { untrack(() => void state.refresh()) } })',
     )
   })
 
-  it('goes back with the edge swipe only on iOS over another screen, and never while the scanner is open', () => {
-    expect(source).toContain('const swipeable = $derived(backSwipes(platform, router.below, split))')
+  it('asks for the pull request each time its tab shows, untracked, and leaves it after', () => {
+    expect(source).toContain('{ read: commands.pullRequest }, (toast) => toasts.push(toast),')
+    expect(source).toContain('$effect(() => { const state = pullRequest if (state === null) { return } return () => state.stop() })')
+    expect(source).toContain("const pullShown = $derived(route.name === 'workspace' && route.tab === 'pr')")
     expect(source).toContain(
-      "$effect(() => { if (!swipeable) { return } return watchBackSwipe(document, { enabled: () => !document.documentElement.classList.contains('scanning'), width: () => innerWidth, reduced: prefersReducedMotion, onshift: (next) => (shift = next), onback: goBack, }) })",
+      '$effect(() => { const state = pullRequest if (state !== null && pullShown) { untrack(() => void state.refresh()) } })',
+    )
+  })
+
+  it('goes back with the edge swipe on iOS over another screen, opens the menu with it on the board, and never while the scanner or a cover is open', () => {
+    expect(source).toContain('const edged = $derived(edgeSwipe(platform, route.name, router.below, split))')
+    expect(source).toContain(
+      "$effect(() => { if (edged === 'none') { return } const menu = edged === 'menu' return watchBackSwipe(document, { enabled: () => !document.documentElement.classList.contains('scanning') && covers.shown === null, width: () => (menu ? menuWidth : innerWidth), reduced: prefersReducedMotion, onshift: (next) => (menu ? (pull = next) : (shift = next)), onback: menu ? () => covers.menu() : goBack, }) })",
     )
     expect(source.match(/watchBackSwipe\(/g)).toHaveLength(1)
   })
 
-  it("takes android's back button only while it goes back or cancels the scanner, deciding when pressed", () => {
-    expect(source).toContain('const pressed = () => backPressed(platform, router.below, openScanner.scanning)')
+  it("takes android's back button only while it goes back, closes a cover or cancels the scanner, deciding when pressed", () => {
+    expect(source).toContain(
+      'const pressed = () => backPressed(platform, router.below, openScanner.scanning, covers.shown !== null)',
+    )
     expect(source).toContain('const backHandled = $derived(handled(pressed()))')
     expect(source).toContain(
-      '$effect(() => { if (!backHandled) { return } return watchBackButton({ pressed, onback: goBack, onscan: () => void openScanner.stop(), failed: toasts.failed }) })',
+      '$effect(() => { if (!backHandled) { return } return watchBackButton({ pressed, onback: goBack, onscan: () => void openScanner.stop(), oncover: () => covers.shut(), failed: toasts.failed, }) })',
     )
     expect(source.match(/watchBackButton\(/g)).toHaveLength(1)
   })
@@ -501,13 +674,16 @@ describe('App wiring', () => {
     expect(source).toContain(
       '{#if barred} {@render bar()} {/if} <div class="page" class:sliding={shift.x > 0} class:settling={shift.eased} style:transform={translated(shift)}>',
     )
-    expect(source).toContain('<NoMachines onadded={added} ondemo={() => void tryDemo().catch(toasts.failed)} /> {/if} </div> {/if} {/if} <ToastStack')
+    expect(source).toContain(
+      "<NoMachines onadded={added} ondemo={() => void tryDemo().catch(toasts.failed)} /> {/if} </div> {/if} {#if covers.shown === 'picker'}",
+    )
+    expect(source).toContain('let pull = $state<Shift>(RESTING)')
     expect(source.match(/translated\(shift\)/g)).toHaveLength(1)
   })
 
   it('shows a terminal of another machine as the gone agent', () => {
     expect(source).toContain(
-      "{:else if chatty} {#if chat !== null} <Agent {chat} agents={current.agents} connection={current.connection} {closer} {backTo} below={split ? 0 : barHeight} topmost={split} {rooted} {starting} onback={goBack} onopen={open} onfailed={(message) => toasts.push({ level: 'error', message })} ontoast={(toast) => toasts.push(toast)} onterminal={terminal} onchanges={review} onfiles={browse} onstart={startIn} /> {/if} {:else if route.name === 'changes'}",
+      "{:else if chatty} {#if chat !== null && context !== null} <Agent {chat} {context} agents={current.agents} connection={current.connection} {closer} {backTo} below={split ? 0 : barHeight} topmost={split} {rooted} {starting} onback={goBack} onopen={open} onfailed={(message) => toasts.push({ level: 'error', message })} ontoast={(toast) => toasts.push(toast)} onterminal={terminal} onworkspace={enter} onstart={startIn} /> {/if} {:else if route.name === 'workspace'}",
     )
   })
 })

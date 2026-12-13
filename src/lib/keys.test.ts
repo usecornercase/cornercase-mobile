@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import coreKeys from '../../crates/core/src/cli/keys.rs?raw'
-import { DIGIT_ROW, ROW, sendOnKey, sendsOn, type KeyButton } from './keys'
+import { DIGIT_ROW, ESC, ROW, sendOnKey, sendsOn, type KeyButton } from './keys'
 
 const KEY_NAMES = `enter, esc, tab, backspace, space, up, down, left, right, home, end, pageup,
 pagedown, delete, insert, f1 to f12 or one character, each after any of ctrl+, alt+ and shift+`
@@ -41,6 +41,10 @@ describe('ROW', () => {
 
   it('keeps the order of the row', () => {
     expect(ROW.map(({ key }) => key)).toEqual(['esc', 'tab', 'up', 'down', 'left', 'right', 'enter', 'ctrl+c'])
+  })
+
+  it('starts with ESC, the key a row of the board sends too', () => {
+    expect(ROW[0]).toBe(ESC)
   })
 })
 

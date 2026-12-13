@@ -7,7 +7,9 @@ use serde_json::json;
 
 use super::follow::{self, Followed};
 use super::world::World;
-use super::{changes, close, empty, files, queue, start, terminal};
+use super::{
+    bots, changes, close, context, empty, files, pull_request, queue, recap, scheduled, start, terminal, todo, usage,
+};
 use crate::cli::surface::Size;
 use crate::error::Error;
 use crate::transport::{Exit, Out, OutSink, Stdin, emit, only_stdout};
@@ -121,14 +123,27 @@ fn answer(world: &mut World, argv: &[String], stdin: Option<&str>) -> Answer {
         (Some("issue" | "flow"), _) => empty::answer(argv, world.shown_project()),
         (Some("changes"), _) => changes::answer(world, argv),
         (Some("files"), _) => files::answer(world, argv),
-        (Some("read"), Some(pane)) if flagged(argv, "--messages") && flagged(argv, "--json") => {
-            world.messages(pane, argv).map_or_else(Answer::failed, Answer::printed)
-        }
-        (Some("read"), Some(pane)) if flagged(argv, "--pending") && flagged(argv, "--json") => {
-            world.pending(pane).map_or_else(Answer::failed, Answer::printed)
-        }
+        (Some("pull-request"), _) if flagged(argv, "--json") => pull_request::answer(world, argv),
+        (Some("context"), Some(pane)) if flagged(argv, "--json") => context::answer(world, pane, argv),
+        (Some("usage"), _) => usage::answer(world, argv),
+        (Some("queue"), _) => scheduled::answer(world, argv),
+        (Some("recap"), _) => recap::answer(world, argv),
+        (Some("todo"), _) => todo::answer(world, argv),
+        (Some("bot"), _) => bots::answer(world, argv, stdin),
+        (Some("read"), Some(pane)) if flagged(argv, "--json") => read(world, pane, argv),
         _ => Answer::unknown(argv),
     }
+}
+
+fn read(world: &World, pane: u64, argv: &[String]) -> Answer {
+    let read = if flagged(argv, "--messages") {
+        world.messages(pane, argv)
+    } else if flagged(argv, "--pending") {
+        world.pending(pane)
+    } else {
+        return Answer::unknown(argv);
+    };
+    read.map_or_else(Answer::failed, Answer::printed)
 }
 
 fn viewed(argv: &[String]) -> Kind {

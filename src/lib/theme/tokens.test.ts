@@ -57,6 +57,7 @@ describe('tokens', () => {
     ['--edge', '#ffffff2b'],
     ['--hover', '#ffffff0f'],
     ['--selected', '#ffffff1a'],
+    ['--menu', '#15171b'],
     ['--text', '#eceef1'],
     ['--soft', '#b6bcc4'],
     ['--muted', '#8b929b'],
@@ -73,6 +74,7 @@ describe('tokens', () => {
     ['--done', '#58e6a0'],
     ['--failed', '#ff6b8b'],
     ['--merged', '#875fff'],
+    ['--merged-text', '#a587ff'],
     ['--diff-added', '#58e6a01a'],
     ['--diff-added-strong', '#58e6a052'],
     ['--diff-removed', '#ff6b8b1a'],
@@ -82,7 +84,10 @@ describe('tokens', () => {
     ['--radius-card', '12px'],
     ['--radius-sheet', '16px'],
     ['--inset-card', '28px'],
-    ['--side', 'calc(clamp(320px, 30vw, 380px) + env(safe-area-inset-left))'],
+    ['--rail', 'calc(72px + env(safe-area-inset-left))'],
+    ['--sidebar', 'calc(260px + env(safe-area-inset-left))'],
+    ['--nav', '0px'],
+    ['--side', 'clamp(320px, 36vw, 420px)'],
     ['--column', '760px'],
     ['--form', '520px'],
     ['--pane-left', '0px'],
@@ -144,11 +149,12 @@ describe('base styles', () => {
     expect(text.match(/:global\(html\.pointing\)[^{]*:hover/g)?.length).toBeGreaterThan(0)
   })
 
-  it('moves the pane right of the side in two panes, on the root so the gutters follow', () => {
+  it('moves the pane right of the menu column and the side in two panes, on the root so the gutters follow', () => {
     const style = base.replace(/\s+/g, ' ')
     expect(style).toContain(
-      'html.split { --pane-left: var(--side); --pane-width: calc(100vw - var(--side)); --pane-safe-left: 0px; }',
+      'html.split { --nav: var(--rail); --pane-left: calc(var(--nav) + var(--side)); --pane-width: calc(100vw - var(--nav) - var(--side)); --pane-safe-left: 0px; }',
     )
+    expect(style).toContain('html.split.sided { --nav: var(--sidebar); --side: clamp(320px, 32vw, 380px); }')
     expect(style).toContain('html.split body { padding-left: 0; }')
   })
 

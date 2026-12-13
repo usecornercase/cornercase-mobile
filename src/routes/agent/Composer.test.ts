@@ -5,6 +5,7 @@ import type { Chat } from '../../lib/chat.svelte'
 import { CHIPS, ROW, chatWith, flat } from './agentFakes'
 import Composer from './Composer.svelte'
 import composerSource from './Composer.svelte?raw'
+import shellSource from './ComposerShell.svelte?raw'
 import thumbnailsSource from './Thumbnails.svelte?raw'
 
 const draw = (chat: Chat) =>
@@ -31,13 +32,20 @@ const PLUS = '<path d="M5 12h14"></path><path d="M12 5v14"></path>'
 
 const ARROW_UP = '<path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path>'
 
+const ARROW_DOWN = '<path d="M12 5v14"></path><path d="m19 12-7 7-7-7"></path>'
+
+const NEWS = /<div class="news svelte-[\w-]+"><button class="button plain svelte-[\w-]+" type="button" aria-label="([^"]+)"[^>]*>(.*?)<\/button><\/div>/
+
 const done = (draft = '') => chatWith({ ...ROW, status: 'done' }, draft)
 
 const placed = (where: { below?: number; seen?: number; drop?: number } = {}) => ({
   chat: done(),
   agent: 'claude',
+  line: null,
+  oncontext: () => {},
   onfailed: () => {},
   ontoast: () => {},
+  onnews: () => {},
   ...where,
 })
 
@@ -75,10 +83,11 @@ describe('Composer, its capsule', () => {
     ]
     expect(capsule).toBeGreaterThan(-1)
     expect(order).toEqual([...order].sort((a, b) => a - b))
+    expect(body).toMatch(/<div class="field svelte-[\w-]+">/)
   })
 
   it('rounds the capsule with the edge and the field colour, ringed while its field has the focus', () => {
-    const source = flat(composerSource)
+    const source = flat(shellSource)
     expect(source).toContain(
       '.capsule { display: flex; flex: none; align-items: flex-end; border: 1px solid var(--edge); border-radius: var(--radius-sheet); background: var(--field); }',
     )
@@ -89,9 +98,16 @@ describe('Composer, its capsule', () => {
 
   it('keeps its buttons at the foot as the field grows, each 44 by 44 px', () => {
     expect(flat(composerSource)).toContain(
-      '.icon, .send { display: flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px;',
+      '.icon { display: flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px;',
     )
-    expect(flat(composerSource)).toContain('.field { flex: 1; min-width: 0; }')
+    expect(flat(shellSource)).toContain(
+      '.send { display: flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px;',
+    )
+    expect(flat(shellSource)).toContain('.field { flex: 1; min-width: 0; }')
+    expect(flat(shellSource)).toContain(
+      '{@render lead?.()} <div class="field" class:alone={lead === undefined}> {@render children()} </div>',
+    )
+    expect(flat(shellSource)).toContain('.alone { padding-left: var(--inset); }')
   })
 
   it('asks for the answer in a bare text area of the agent, the capsule drawing its frame', () => {
@@ -119,7 +135,7 @@ describe('Composer, its Send', () => {
   })
 
   it('draws a circle of 32 px, in the brand colour only while lit', () => {
-    const source = flat(composerSource)
+    const source = flat(shellSource)
     expect(source).toContain(
       '.disc { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: var(--hover); color: var(--faint); }',
     )
@@ -151,9 +167,10 @@ describe('Composer, its Send', () => {
   })
 
   it('takes no focus from the field on a tap, so the emptied field keeps the keyboard for the next text', () => {
-    const sendSource = flat(composerSource).match(/aria-label="Send".*?<\/button>/)?.[0]
+    const sendSource = flat(shellSource).match(/aria-label="Send".*?<\/button>/)?.[0]
     expect(sendSource).toContain('onmousedown={(event) => event.preventDefault()}')
-    expect(sendSource).toContain('onclick={() => void chat.send()}')
+    expect(sendSource).toContain('onclick={onsend}')
+    expect(flat(composerSource)).toContain('onsend={() => void chat.send()}')
   })
 
   it('takes no focus from the field on a tap on Keys either, so the keyboard stays open for Ctrl-C in mid-message', () => {
@@ -164,12 +181,12 @@ describe('Composer, its Send', () => {
 
   it('sends on Cmd+Return or Ctrl+Return from the field, Return alone adding a line', () => {
     expect(flat(composerSource)).toContain(
-      '<TextArea bare label="Answer" placeholder="Answer {agent}" bind:value={chat.draft} onkeydown={(event) => sendOnKey(event, chat)} />',
+      '<TextArea bare label="Answer" placeholder="Answer {agent}" bind:value={chat.draft} onkeydown={(event) => sendOnKey(event, chat)}',
     )
   })
 
   it('leaves a failed send to its bubble, with no toast', () => {
-    expect(flat(composerSource)).toContain('onclick={() => void chat.send()}')
+    expect(flat(composerSource)).toContain('onsend={() => void chat.send()}')
     expect(flat(composerSource)).not.toContain('await chat.send()')
   })
 
@@ -225,6 +242,44 @@ describe('Composer, its keys', () => {
   })
 })
 
+describe('Composer, the new messages after the background', () => {
+  const marked = (count: number) => {
+    const chat = done()
+    chat.see(1, [ROW])
+    chat.unseen = { first: 43, count }
+    return chat
+  }
+
+  it('marks them above the note, the keys and the capsule, as a plain button with an arrow down', () => {
+    const body = draw(marked(3))
+    const news = body.match(NEWS)
+    expect(news?.[1]).toBe('3 new messages, go to the first')
+    expect(news?.[2]).toContain(ARROW_DOWN)
+    expect(news?.[2]).toContain('+3 new')
+    expect(body.search(NEWS)).toBeLessThan(body.indexOf('class="note'))
+    expect(body.indexOf('class="note')).toBeLessThan(body.search(KEY_ROW))
+    expect(body.search(KEY_ROW)).toBeLessThan(body.indexOf('class="capsule'))
+  })
+
+  it('names a single one for VoiceOver', () => {
+    expect(draw(marked(1)).match(NEWS)?.[1]).toBe('1 new message, go to the first')
+  })
+
+  it('marks nothing when none waits', () => {
+    expect(draw(done())).not.toContain('class="news')
+  })
+
+  it('hands the tap over, its element to the thread, and centres its row', () => {
+    const source = flat(composerSource)
+    expect(source).toContain('onmousedown={(event) => event.preventDefault()} onclick={onnews}')
+    expect(flat(shellSource)).toContain('bind:this={foot}')
+    expect(flat(shellSource)).toContain('foot = $bindable(null),')
+    expect(source).toContain('<ComposerShell bind:foot')
+    expect(source).toContain('foot = $bindable(null),')
+    expect(source).toContain('.news { display: flex; flex: none; justify-content: center; }')
+  })
+})
+
 describe('Composer, its attachments', () => {
   it('offers attaching an image first in the capsule, as a picture with a plus named for every reader', () => {
     const found = attachButton(draw(done()))
@@ -246,6 +301,28 @@ describe('Composer, its attachments', () => {
     expect(found?.[2]).toContain('aria-busy="true"')
     expect(found?.[3]).toContain('class="spinner')
     expect(found?.[3]).not.toContain(IMAGE_PLUS)
+  })
+
+  it('shows a pasted image under way as an attaching one, Attach image busy and Send resting', () => {
+    const chat = done('look')
+    void chat.attachPasted()
+    const body = draw(chat)
+    expect(attachButton(body)?.[2]).toContain('aria-busy="true"')
+    expect(attachButton(body)?.[3]).toContain('class="spinner')
+    expect(send(body)?.[2]).toContain('disabled=""')
+  })
+
+  it('attaches the image the app says was pasted, handing the reason of a failure over', () => {
+    const source = flat(composerSource)
+    expect(source).toContain('$effect(() => onImagePaste(globalThis, () => void pasteImage()))')
+    expect(source).toContain('const failed = await chat.attachPasted() if (failed !== null) { onfailed(failed) }')
+  })
+
+  it('has the app accept pasted images only while its field has the focus, and no more once gone', () => {
+    const source = flat(composerSource)
+    expect(source).toContain('onfocus={() => void chat.attachments.accept(true)}')
+    expect(source).toContain('onblur={() => void chat.attachments.accept(false)}')
+    expect(source).toContain('const { attachments } = chat return () => void attachments.accept(false)')
   })
 
   it('takes no more images once four are kept', () => {
@@ -334,21 +411,21 @@ describe('Composer, its attachments', () => {
 
 describe('Composer, its place', () => {
   it('stays at the bottom of the screen while the message scrolls', () => {
-    expect(flat(composerSource)).toContain('.composer { position: sticky; bottom: 0;')
+    expect(flat(shellSource)).toContain('.composer { position: sticky; bottom: 0;')
   })
 
   it('never grows over the bar and the title, scrolling within itself instead', () => {
-    expect(flat(composerSource)).toContain(
+    expect(flat(shellSource)).toContain(
       'max-height: calc(var(--seen, 100dvh) - env(safe-area-inset-top) - var(--below) - var(--over-composer)); overflow-y: auto;',
     )
-    expect(flat(composerSource)).toContain('--over-composer: 132px;')
+    expect(flat(shellSource)).toContain('--over-composer: 132px;')
     expect(render(Composer, { props: placed({ below: 52 }) }).body).toMatch(
       /<div class="composer svelte-[\w-]+" style="--below: 52px;">/,
     )
   })
 
   it('keeps clear of the bottom safe area while the phone keyboard is closed', () => {
-    expect(flat(composerSource)).toContain(
+    expect(flat(shellSource)).toContain(
       'margin: 0 calc(-1 * var(--gutter)) calc(-1 * var(--inset-wide) - env(safe-area-inset-bottom)); padding: var(--gap) var(--gutter) calc(var(--inset-wide) + env(safe-area-inset-bottom));',
     )
     expect(render(Composer, { props: placed() }).body).toMatch(
@@ -360,16 +437,17 @@ describe('Composer, its place', () => {
     expect(render(Composer, { props: placed({ seen: 420, drop: 190 }) }).body).toContain('transform: translateY(190px);')
     expect(render(Composer, { props: placed({ seen: 420, drop: 190 }) }).body).toMatch(/class="composer svelte-[\w-]+ keyboard leaving"/)
     expect(render(Composer, { props: placed({ seen: 420 }) }).body).not.toContain('transform')
-    expect(flat(composerSource)).toContain('padding-bottom: var(--inset-wide); will-change: transform; }')
+    expect(flat(shellSource)).toContain('padding-bottom: var(--inset-wide); will-change: transform; }')
   })
 
   it('hides the caret while it rides down, since iOS draws it over the page and leaves it behind', () => {
-    expect(flat(composerSource)).toContain('.leaving :global(textarea) { caret-color: transparent; }')
+    expect(flat(shellSource)).toContain('.leaving :global(textarea) { caret-color: transparent; }')
     expect(render(Composer, { props: placed({ seen: 420 }) }).body).not.toContain('leaving')
   })
 
   it('sits right on the phone keyboard while it is open, with no gap for the safe area, within the height left', () => {
-    const source = flat(composerSource)
+    const source = flat(shellSource)
+    expect(flat(composerSource)).not.toContain('new Keyboard(')
     expect(source).not.toContain('new Keyboard(')
     expect(source).toContain('.keyboard { margin-bottom: calc(-1 * var(--inset-wide)); padding-bottom: var(--inset-wide); will-change: transform; }')
     expect(render(Composer, { props: placed({ seen: 420 }) }).body).toMatch(

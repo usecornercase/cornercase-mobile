@@ -5,19 +5,28 @@
   import type { AgentRow_Serialize as Agent, ConnectionView_Serialize } from '../../lib/bindings'
   import { items, label } from '../../lib/board'
   import { boardSearch } from '../../lib/boardSearch.svelte'
+  import type { PressKey } from '../../lib/chat.svelte'
   import type { CloseAgent } from '../../lib/closeAgent.svelte'
   import { folds } from '../../lib/folds.svelte'
   import { tap } from '../../lib/haptics'
   import { platform } from '../../lib/platform'
+  import { pressEsc } from '../../lib/rowEsc'
   import { rowGesture } from '../../lib/rowSwipe'
   import Button from '../../lib/ui/Button.svelte'
   import CloseConfirm from '../../lib/ui/CloseConfirm.svelte'
+  import Emblem from '../../lib/ui/Emblem.svelte'
   import Mark from '../../lib/ui/Mark.svelte'
   import SearchField from '../../lib/ui/SearchField.svelte'
   import { ENTER_MS, prefersReducedMotion } from '../../lib/ui/motion'
+  import type { Entry } from '../../lib/scheduled'
   import AgentRow from './AgentRow.svelte'
+  import RowMenu from './RowMenu.svelte'
+  import ScheduledRow from './ScheduledRow.svelte'
 
   const TICK_MS = 30_000
+
+  const PAIRED =
+    'No agents are running there yet. Start one from here, or from an issue; the ones you start on the computer show up too.'
 
   let {
     machine,
@@ -26,8 +35,15 @@
     closer,
     selected = null,
     below = 0,
+    failed = [],
+    paired = null,
     onopen,
     onstart,
+    onissues,
+    onmachines,
+    onscheduled,
+    press,
+    onfailed,
   }: {
     machine: number | null
     agents: Agent[] | null
@@ -35,8 +51,15 @@
     closer: CloseAgent | null
     selected?: number | null
     below?: number
+    failed?: Entry[]
+    paired?: string | null
     onopen: (pane: number) => void
     onstart: () => void
+    onissues: () => void
+    onmachines: () => void
+    onscheduled: () => void
+    press: PressKey
+    onfailed: (message: string) => void
   } = $props()
 
   let now = $state(Date.now())
@@ -64,7 +87,7 @@
     }
   }
 
-  const shown = $derived(agents === null ? [] : items(agents, opened, query))
+  const shown = $derived(agents === null ? [] : items(agents, opened, query, failed))
 
   const moving = { duration: prefersReducedMotion() ? 0 : ENTER_MS }
 
@@ -72,6 +95,7 @@
 
   let swiped = $state<{ pane: number; at: number } | null>(null)
   let anchor = $state<HTMLElement | null>(null)
+  let held = $state<number | null>(null)
 
   const placeOf = (pane: number) => shown.findIndex((item) => item.kind === 'row' && item.row.pane === pane)
 
@@ -112,18 +136,50 @@
 
   const gestureOf = (row: Agent) => (closes(row) ? gesture : null)
 
-  const opens = (row: Agent) => swiped?.pane === row.pane && closes(row) && closer?.offered(row) === true
+  const acts = (row: Agent) => closes(row) && closer?.offered(row) === true
+
+  const opens = (row: Agent) => swiped?.pane === row.pane && acts(row)
+
+  const menu = $derived(held === null ? null : (agents?.find((row) => row.pane === held && acts(row)) ?? null))
+
+  $effect(() => {
+    if (held !== null && menu === null) {
+      held = null
+    }
+  })
 
   const ask = (row: Agent, from: HTMLElement | null) => {
-    if (closer === null || !closes(row) || !closer.offered(row)) {
+    if (closer === null || !acts(row)) {
       return
     }
-    if (gesture === 'hold') {
-      void tap(haptics)
-    }
     shut()
+    held = null
     anchor = from
     void closer.ask(row, 'board')
+  }
+
+  const tell = (failed: string | null) => {
+    if (failed !== null) {
+      onfailed(failed)
+    }
+  }
+
+  const esc = (row: Agent) => {
+    if (!acts(row)) {
+      return
+    }
+    shut()
+    held = null
+    void pressEsc(press, haptics, row).then(tell)
+  }
+
+  const hold = (row: Agent, from: HTMLElement | null) => {
+    if (!acts(row)) {
+      return
+    }
+    void tap(haptics)
+    anchor = from
+    held = row.pane
   }
 
   const asking = $derived.by(() => {
@@ -142,11 +198,22 @@
     <h1 class="title">Agents</h1>
     <Button compact resting={connection.state !== 'connected'} onclick={onstart}>Start</Button>
   </div>
-  {#if agents === null}
+  {#if agents === null && machine === null}
+    <p class="empty">No machine chosen.</p>
+    <div class="choose">
+      <Button tone="plain" onclick={onmachines}>Choose a machine</Button>
+    </div>
+  {:else if agents === null}
     <div class="waiting">
       <Mark unit={5} pulsing={connection.state === 'connecting'} />
     </div>
-  {:else if agents.length === 0}
+  {:else if agents.length === 0 && failed.length === 0 && paired !== null}
+    <Emblem icon="layout-grid" tone="brand" title="{paired} is paired" lines={[PAIRED]} />
+    <div class="first">
+      <Button resting={connection.state !== 'connected'} onclick={onstart}>Start an agent</Button>
+      <Button tone="link" resting={connection.state !== 'connected'} onclick={onissues}>Start from an issue</Button>
+    </div>
+  {:else if agents.length === 0 && failed.length === 0}
     <p class="empty">No agents running.</p>
   {:else}
     <div class="find">
@@ -165,6 +232,8 @@
           <li class="item" animate:flip={moving}>
             {#if item.kind === 'header'}
               <h2 class="section">{item.section}</h2>
+            {:else if item.kind === 'scheduled'}
+              <ScheduledRow entry={item.entry} {now} onopen={onscheduled} />
             {:else}
               <AgentRow
                 {item}
@@ -179,6 +248,8 @@
                 onfold={fold}
                 onswipe={swipe}
                 onclose={ask}
+                onesc={esc}
+                onhold={hold}
               />
             {/if}
           </li>
@@ -195,6 +266,15 @@
       {anchor}
       oncancel={() => closer?.cancel(pane)}
       onconfirm={() => void closer?.confirm(pane, named)}
+    />
+  {/if}
+  {#if menu !== null}
+    <RowMenu
+      label={label(menu, agents ?? [])}
+      {anchor}
+      oncancel={() => (held = null)}
+      onesc={() => esc(menu)}
+      onclose={() => ask(menu, anchor)}
     />
   {/if}
 </section>
@@ -236,6 +316,19 @@
     margin: 40px 0 0;
     color: var(--muted);
     text-align: center;
+  }
+
+  .first {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--gap);
+  }
+
+  .choose {
+    display: flex;
+    justify-content: center;
+    margin-top: var(--inset);
   }
 
   .items {

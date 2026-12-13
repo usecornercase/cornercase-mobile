@@ -1,0 +1,46 @@
+{
+  "id": 51,
+  "at": 1797156000,
+  "zone": "Europe/Madrid",
+  "label": "Triage new issues",
+  "agent": "claude",
+  "command": "claude",
+  "program": "claude",
+  "mode": null,
+  "prompt": "Triage new issues",
+  "submit": true,
+  "place": {
+    "project": "/home/me/src/acme-store",
+    "workspace": null,
+    "workspace_name": null,
+    "workspace_id": null,
+    "server": "",
+    "branch": null
+  },
+  "flow": null,
+  "wait": null,
+  "machine": null,
+  "routine": 43,
+  "state": "removed",
+  "started": 1797156000,
+  "result_at": 1797156600,
+  "result": {
+    "at": 1797156600,
+    "text": "Labelled **4 issues** and closed 1 duplicate.",
+    "cut": true,
+    "written": "2026-12-13T10:10:00Z",
+    "agent": "claude",
+    "branch": "routine/triage-new-issues",
+    "pull_request": {
+      "number": 41,
+      "title": "Label the new issues",
+      "url": "https://example.com/acme/store/pull/41",
+      "state": "open",
+      "checks": "passed"
+    },
+    "conversation": false
+  },
+  "messages": null,
+  "earlier": false,
+  "note": null
+}

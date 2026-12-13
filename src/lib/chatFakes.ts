@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { AttachImage, Discard, Images, PasteAttached, Unpaste } from './attach.svelte'
+import type { AcceptPastes, AttachImage, AttachPasted, Discard, Images, PasteAttached, Unpaste } from './attach.svelte'
 import type {
   AgentRow_Serialize as AgentRow,
   CommandError,
@@ -43,6 +43,10 @@ export const row = (pane: number, status: string | null): AgentRow => ({
   depth: 0,
   role: null,
   rank_status: status,
+  pull_request: null,
+  context: null,
+  compacted: false,
+  conversation: null,
 })
 
 export const said = (id: number, role: Message['role'], text: string, written: string | null = null): Message => ({
@@ -102,6 +106,8 @@ export const THUMBNAIL = 'data:image/jpeg;base64,/9j/2w=='
 export const image = (id: number) => ({ id, name: 'IMG_0042.jpg', bytes: 48213, thumbnail: THUMBNAIL })
 
 export const attachedOk: AttachImage = () => Promise.resolve(ok(image(1)))
+
+export const acceptedOk: AcceptPastes = () => Promise.resolve(ok(null))
 
 export const pasteOf = (id: number) => id + 100
 
@@ -183,6 +189,8 @@ export type Calls = {
   pressKey?: PressKey
   markSeen?: MarkSeen
   attachImage?: AttachImage
+  attachPasted?: AttachPasted
+  acceptPastes?: AcceptPastes
   pasteAttached?: PasteAttached
   unpaste?: Unpaste
   discard?: Discard
@@ -194,11 +202,15 @@ export type Calls = {
 
 const imagesOf = ({
   attachImage = attachedOk,
+  attachPasted = attachedOk,
+  acceptPastes = acceptedOk,
   pasteAttached = pastedOk,
   unpaste = unpastedOk,
   discard = discardedOk,
 }: Calls): Images => ({
   attach: attachImage,
+  attachPasted,
+  acceptPastes,
   paste: pasteAttached,
   unpaste,
   discard,

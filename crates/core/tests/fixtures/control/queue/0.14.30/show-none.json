@@ -1,0 +1,31 @@
+{
+  "id": 45,
+  "at": 1797138000,
+  "zone": "Europe/Madrid",
+  "label": "Triage new issues",
+  "agent": "claude",
+  "command": "claude",
+  "program": "claude",
+  "mode": null,
+  "prompt": "Triage new issues",
+  "submit": true,
+  "place": {
+    "project": "/home/me/src/acme-store",
+    "workspace": null,
+    "workspace_name": null,
+    "workspace_id": null,
+    "server": "",
+    "branch": null
+  },
+  "flow": null,
+  "wait": null,
+  "machine": null,
+  "routine": 43,
+  "state": "failed",
+  "reason": "npm ci failed",
+  "started": 1797138000,
+  "result": null,
+  "messages": null,
+  "earlier": false,
+  "note": "the run failed before the agent started"
+}

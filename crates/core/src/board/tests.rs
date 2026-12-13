@@ -6,6 +6,7 @@ use crate::cli::status::fixtures::{STATUS, STATUS_TREE, WATCH};
 
 const EARLIER: &str = "2026-11-09T12:00:00.000Z";
 const LATER: &str = "2026-11-09T12:05:00.000Z";
+const CONVERSATION: &str = "0199f1c2-7a31-7e52-9b1f-3c5d8e2a4f60";
 
 fn parsed(text: &str) -> Snapshot {
     serde_json::from_str(text).expect("a status line")
@@ -71,6 +72,13 @@ mod a_row {
     }
 
     #[test]
+    fn carries_the_context_use_of_its_pane() {
+        let snapshot = snapshot(vec![Pane { context: Some(62), compacted: true, ..agent(4, "working") }]);
+        let row = only_row(&snapshot);
+        assert_eq!((row.context, row.compacted), (Some(62), true));
+    }
+
+    #[test]
     fn carries_the_since_of_its_pane() {
         let row = only_row(&snapshot(vec![dated(agent(4, "waiting"), EARLIER)]));
         assert_eq!(row.since.as_deref(), Some(EARLIER));
@@ -97,6 +105,7 @@ mod the_agents {
             tab_name: "agents".to_owned(),
             workspace_count: 1,
             agent: "claude".to_owned(),
+            conversation: None,
             title: title.map(str::to_owned),
             status: Some("working".to_owned()),
             since: None,
@@ -104,6 +113,9 @@ mod the_agents {
             depth: 0,
             role: None,
             rank_status: Some("working".to_owned()),
+            pull_request: None,
+            context: Some(23),
+            compacted: false,
         }
     }
 
@@ -111,7 +123,15 @@ mod the_agents {
     fn of_a_watched_session_are_a_row_per_agent() {
         let rows = agents(&parsed(WATCH));
         let coder = AgentRow { parent: Some(4), depth: 1, role: Some("coder".to_owned()), ..watched(5, None) };
-        assert_eq!(rows, vec![watched(4, Some("Claude Code")), coder]);
+        let lead = AgentRow { conversation: Some(CONVERSATION.to_owned()), ..watched(4, Some("Claude Code")) };
+        assert_eq!(rows, vec![lead, coder]);
+    }
+
+    #[test]
+    fn carry_the_conversation_of_their_pane() {
+        let conversations: Vec<Option<String>> =
+            agents(&parsed(WATCH)).into_iter().map(|row| row.conversation).collect();
+        assert_eq!(conversations, [Some(CONVERSATION.to_owned()), None]);
     }
 
     #[test]
@@ -266,5 +286,37 @@ mod the_tree {
         let rows = agents(&snapshot);
         let times: Vec<Option<&str>> = rows.iter().map(|row| row.since.as_deref()).collect();
         assert_eq!(times, vec![None, Some(EARLIER)]);
+    }
+}
+
+mod a_pull_request {
+    use super::*;
+    use crate::cli::pull_request::PullRequest;
+
+    fn opened(number: u64) -> PullRequest {
+        PullRequest { number, title: format!("pull request {number}"), ..PullRequest::default() }
+    }
+
+    fn pulls(snapshot: &Snapshot) -> Vec<(u64, Option<u64>)> {
+        agents(snapshot).iter().map(|row| (row.pane, row.pull_request.as_ref().map(|pull| pull.number))).collect()
+    }
+
+    #[test]
+    fn rides_on_each_row_of_its_workspace() {
+        let opened_one = Workspace {
+            pull_request: Some(opened(41)),
+            ..workspace(2, vec![tab(3, vec![agent(4, "done"), agent(5, "working")])])
+        };
+        let snapshot = session(vec![project(1, vec![opened_one])]);
+        assert_eq!(pulls(&snapshot), vec![(4, Some(41)), (5, Some(41))]);
+    }
+
+    #[test]
+    fn is_none_on_a_row_of_a_workspace_without_one() {
+        let opened_one =
+            Workspace { pull_request: Some(opened(38)), ..workspace(2, vec![tab(3, vec![agent(4, "done")])]) };
+        let without = workspace(5, vec![tab(6, vec![agent(7, "done")])]);
+        let snapshot = session(vec![project(1, vec![opened_one, without])]);
+        assert_eq!(pulls(&snapshot), vec![(4, Some(38)), (7, None)]);
     }
 }

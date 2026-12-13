@@ -1,0 +1,42 @@
+[
+  {
+    "agent": "claude",
+    "title": "Claude Code",
+    "label": "work",
+    "plan": "max",
+    "limits": [
+      { "label": "session (5h)", "percent": 34, "resets_in_minutes": 134 },
+      { "label": "week", "percent": 81, "resets_in_minutes": 4560 },
+      { "label": "week · Opus", "percent": 12, "resets_in_minutes": 4560 }
+    ]
+  },
+  {
+    "agent": "claude",
+    "title": "Claude Code",
+    "account": "personal",
+    "label": "personal",
+    "active": true,
+    "plan": "pro",
+    "limits": [
+      { "label": "session (5h)", "percent": 8, "resets_in_minutes": 263 },
+      { "label": "week", "percent": 19, "resets_in_minutes": 4560 }
+    ]
+  },
+  {
+    "agent": "claude",
+    "title": "Claude Code",
+    "account": "side-projects",
+    "label": "side projects",
+    "notice": "not signed in",
+    "limits": []
+  },
+  {
+    "agent": "codex",
+    "title": "Codex",
+    "plan": "plus",
+    "limits": [
+      { "label": "session (5h)", "percent": 22, "resets_in_minutes": 221 },
+      { "label": "week", "percent": 9, "resets_in_minutes": 6360 }
+    ]
+  }
+]

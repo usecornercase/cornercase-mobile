@@ -41,7 +41,7 @@
 <style>
   .keys {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(52px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(46px, 1fr));
     gap: 4px;
     padding: 4px;
     border-top: 1px solid var(--border);
@@ -53,7 +53,7 @@
     align-items: center;
     justify-content: center;
     min-height: 44px;
-    padding: 0 8px;
+    padding: 0 4px;
     border: 1px solid var(--border);
     border-radius: var(--radius-control);
     background: var(--hover);

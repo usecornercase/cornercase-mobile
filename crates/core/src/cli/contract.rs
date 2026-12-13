@@ -35,6 +35,11 @@ const SINCE: &[(Kind, &str, &str)] = &[
     (Kind::Feature, "close-agent-bound", "0.14.13"),
     (Kind::Feature, "status-since", "0.14.8"),
     (Kind::Operation, "agent-models", "0.13.52"),
+    (Kind::Operation, "queue-show", "0.13.51"),
+    (Kind::Feature, "queue-results", "0.13.51"),
+    (Kind::Feature, "queue-when-free", "0.14.0"),
+    (Kind::Operation, "bot", "0.13.77"),
+    (Kind::Feature, "bots", "0.13.77"),
 ];
 
 pub const REQUIRED: Required = Required {
@@ -72,6 +77,14 @@ pub const REQUIRED: Required = Required {
         "agents-reopen",
         "app-routes",
         "pending-question",
+        "pull-request",
+        "context",
+        "usage",
+        "queue",
+        "queue-show",
+        "recap",
+        "todo",
+        "bot",
     ],
     features: &[
         "boot",
@@ -100,6 +113,13 @@ pub const REQUIRED: Required = Required {
         "close-agent-keep",
         "close-agent-bound",
         "status-since",
+        "machine-usage",
+        "queue-routines",
+        "queue-when-free",
+        "queue-results",
+        "recap",
+        "todo-panel",
+        "bots",
     ],
     streams: &[("events", 1), ("watch", 1), ("app", 1), ("surface", 1), ("view", 1), ("changes", 1), ("files", 1)],
 };

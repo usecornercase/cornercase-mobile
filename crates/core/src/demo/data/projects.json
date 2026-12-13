@@ -11,7 +11,7 @@
         "name": "main",
         "custom_name": null,
         "path": "/Users/demo/src/acme-store",
-        "branch": "main",
+        "branch": "feat/apple-pay",
         "worktree": false,
         "tabs": [
           {
@@ -32,7 +32,8 @@
                 "role": null,
                 "active": true,
                 "dialog": false,
-                "at_prompt": null
+                "at_prompt": null,
+                "context": 62
               }
             ]
           },
@@ -54,7 +55,8 @@
                 "role": null,
                 "active": true,
                 "dialog": false,
-                "at_prompt": null
+                "at_prompt": null,
+                "context": 34
               }
             ]
           },
@@ -76,7 +78,8 @@
                 "role": null,
                 "active": true,
                 "dialog": false,
-                "at_prompt": null
+                "at_prompt": null,
+                "context": 81
               }
             ]
           },
@@ -130,7 +133,8 @@
                 "role": null,
                 "active": true,
                 "dialog": false,
-                "at_prompt": null
+                "at_prompt": null,
+                "context": 47
               }
             ]
           }
@@ -150,7 +154,7 @@
         "name": "main",
         "custom_name": null,
         "path": "/Users/demo/src/weather-kit",
-        "branch": "main",
+        "branch": "swift-6-cache",
         "worktree": false,
         "tabs": [
           {
@@ -171,7 +175,8 @@
                 "role": null,
                 "active": true,
                 "dialog": false,
-                "at_prompt": null
+                "at_prompt": null,
+                "context": 23
               }
             ]
           }

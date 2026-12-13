@@ -9,6 +9,7 @@
   --edge: #ffffff2b;
   --hover: #ffffff0f;
   --selected: #ffffff1a;
+  --menu: #15171b;
 
   --text: #eceef1;
   --soft: #b6bcc4;
@@ -28,6 +29,7 @@
   --done: #58e6a0;
   --failed: #ff6b8b;
   --merged: #875fff;
+  --merged-text: #a587ff;
 
   --diff-added: #58e6a01a;
   --diff-added-strong: #58e6a052;
@@ -44,7 +46,10 @@
   --inset-wide: 16px;
   --inset-card: 28px;
 
-  --side: calc(clamp(320px, 30vw, 380px) + env(safe-area-inset-left));
+  --rail: calc(72px + env(safe-area-inset-left));
+  --sidebar: calc(260px + env(safe-area-inset-left));
+  --nav: 0px;
+  --side: clamp(320px, 36vw, 420px);
   --column: 760px;
   --form: 520px;
   --pane-left: 0px;
@@ -57,6 +62,8 @@
   --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
 
   --enter: 180ms;
+  --sheet-in: 280ms;
+  --sheet-out: 200ms;
   --leave: 120ms;
   --pop: 110ms;
   --pulse: 1400ms;

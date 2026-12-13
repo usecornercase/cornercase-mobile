@@ -1,9 +1,9 @@
-import { CLAIM, decided, leans, listening, touched, type EdgeState, type Listened } from './backSwipe'
+import { CLAIM, decided, EDGE, leans, listening, touched, type EdgeState, type Listened } from './backSwipe'
 import { timers, type Clock } from './chat.svelte'
 import type { Platform } from './platform'
 import type { Point } from './terminal/pinch'
 
-export const OPEN_WIDTH = 88
+export const OPEN_WIDTH = 152
 
 export const STAY = 0.5
 
@@ -27,6 +27,7 @@ export class RowSwipe {
   #fingers: number[] = []
   #state: EdgeState = 'cancelled'
   #open = false
+  #edge = false
   #from: Point = [0, 0]
   #moved: Point = [0, 0]
   #offset = 0
@@ -35,6 +36,7 @@ export class RowSwipe {
     this.#fingers = [...this.#fingers, id]
     if (this.#fingers.length > 1) return this.#drop()
     this.#state = 'pending'
+    this.#edge = point[0] <= EDGE
     this.#open = open
     this.#from = point
     this.#moved = [0, 0]
@@ -46,7 +48,7 @@ export class RowSwipe {
     if (!this.#fingers.includes(id)) return this.#step()
     const moved: Point = [x - this.#from[0], y - this.#from[1]]
     this.#moved = moved
-    if (this.#state === 'pending') this.#state = decided(moved, (point) => sideways(point, this.#open))
+    if (this.#state === 'pending') this.#state = this.#decided(moved)
     if (this.#state === 'claimed') this.#offset = clamped(this.#rest() + moved[0])
     return this.#step()
   }
@@ -62,12 +64,18 @@ export class RowSwipe {
   }
 
   get holds() {
+    if (this.#edge) return false
     return this.#state === 'claimed' || (this.#state === 'pending' && sideways(this.#moved, this.#open))
   }
 
   cancel() {
     this.#fingers = []
     this.#drop()
+  }
+
+  #decided(moved: Point): EdgeState {
+    if (this.#edge) return far([0, 0], moved) ? 'cancelled' : 'pending'
+    return decided(moved, (point) => sideways(point, this.#open))
   }
 
   #rest() {

@@ -13,6 +13,10 @@ pub(super) const IDLE: &str = "idle";
 const SHORTEST: u64 = 2;
 const SPREAD: u64 = 3;
 
+pub(super) fn thinking(seed: u64) -> Duration {
+    Duration::from_secs(SHORTEST + seed % SPREAD)
+}
+
 impl World {
     pub(super) fn sent(&mut self, pane: u64, text: &str) {
         if !text.is_empty() && self.runs_agent(pane) {
@@ -22,7 +26,7 @@ impl World {
     }
 
     pub(super) fn worked(&mut self, pane: u64, then: &'static str) {
-        let thinking = Duration::from_secs(SHORTEST + (pane + self.turn(pane)) % SPREAD);
+        let thinking = thinking(pane + self.turn(pane));
         if self.moved(pane, WORKING) {
             self.due.insert(pane, (Instant::now() + thinking, then));
         }
@@ -47,10 +51,15 @@ impl World {
             self.replied.insert(pane, self.now());
             self.moved(pane, then);
         }
+        self.settle_bots(now);
     }
 
     pub(super) fn next_due(&self) -> Option<Instant> {
         self.due.values().map(|&(at, _)| at).min()
+    }
+
+    pub(super) fn woken_at(&self) -> Option<Instant> {
+        self.next_due().into_iter().chain(self.bots.due()).min()
     }
 
     fn turn(&self, pane: u64) -> u64 {

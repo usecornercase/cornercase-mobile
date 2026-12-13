@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { CLAIM } from './backSwipe'
+import { CLAIM, EDGE } from './backSwipe'
 import { fakeClock } from './chatFakes'
 import {
   LONG_PRESS_MS,
@@ -98,6 +98,10 @@ describe('RowSwipe', () => {
   })
 
   describe('opening', () => {
+    it('opens as wide as two actions of 76 px, Esc and Close', () => {
+      expect([OPEN_WIDTH, OPEN_WIDTH / 2]).toEqual([152, 76])
+    })
+
     it('follows the finger to the left', () => {
       expect(dragged(-OPEN_WIDTH / 2).move(1, [X - OPEN_WIDTH / 2, Y])).toEqual({
         state: 'claimed',
@@ -105,7 +109,7 @@ describe('RowSwipe', () => {
       })
     })
 
-    it('stops at the width of the button', () => {
+    it('stops at the width of the two actions', () => {
       expect(dragged(-OPEN_WIDTH * 3).move(1, [X - OPEN_WIDTH * 3, Y])).toEqual({ state: 'claimed', offset: OPEN })
     })
 
@@ -185,6 +189,47 @@ describe('RowSwipe', () => {
         { state: 'cancelled', offset },
         'none',
       ])
+    })
+
+    it.each([
+      ['at the left side', 0],
+      ['at the edge', EDGE],
+    ])('leaves a drag %s to the menu, never claiming or holding it', (_, x) => {
+      const swipe = new RowSwipe()
+      expect([swipe.press(1, [x, Y], false), swipe.move(1, [x + OPEN_WIDTH, Y]), swipe.holds, swipe.lift(1)]).toEqual([
+        'pending',
+        { state: 'cancelled', offset: 0 },
+        false,
+        'none',
+      ])
+    })
+
+    it.each([
+      ['a shut row', false, 0],
+      ['an open row', true, OPEN],
+    ])('leaves a drag left from the edge of %s alone too', (_, open, offset) => {
+      const swipe = new RowSwipe()
+      swipe.press(1, [EDGE, Y], open)
+      expect([swipe.move(1, [EDGE - CLAIM, Y]), swipe.holds]).toEqual([{ state: 'cancelled', offset }, false])
+    })
+
+    it.each([
+      ['a shut row', false],
+      ['an open row', true],
+    ])('keeps a still tap at the edge of %s a tap, with a tremor under the claim', (_, open) => {
+      const swipe = new RowSwipe()
+      swipe.press(1, [EDGE, Y], open)
+      expect([swipe.move(1, [EDGE + CLAIM - 1, Y]), swipe.holds, swipe.lift(1)]).toEqual([
+        { state: 'pending', offset: open ? OPEN : 0 },
+        false,
+        'tap',
+      ])
+    })
+
+    it('claims a touch one pixel past the edge', () => {
+      const swipe = new RowSwipe()
+      swipe.press(1, [EDGE + 1, Y], false)
+      expect(swipe.move(1, [EDGE + 1 - CLAIM, Y]).state).toBe('claimed')
     })
 
     it('takes a new touch after a lift', () => {
@@ -350,6 +395,24 @@ describe('watchRowSwipe', () => {
     touch('touchstart')
     touch('touchend')
     expect([settles, prevented()]).toEqual([[], 0])
+  })
+
+  it('lets a still tap at the edge of a shut row through to its button, and holds no move there', () => {
+    const { touch, drags, settles, prevented } = watchedRow()
+    touch('touchstart', EDGE)
+    touch('touchmove', EDGE + CLAIM)
+    touch('touchend', EDGE + CLAIM)
+    expect([drags, settles, prevented()]).toEqual([[null, null], [], 0])
+    touch('touchstart', 0)
+    touch('touchend', 0)
+    expect([settles, prevented()]).toEqual([[], 0])
+  })
+
+  it('shuts an open row on a still tap at the edge too, and swallows the click', () => {
+    const { touch, settles, prevented } = watchedRow(true)
+    touch('touchstart', EDGE)
+    touch('touchend', EDGE)
+    expect([settles, prevented()]).toEqual([[false], 1])
   })
 
   it('shuts an open row on a tap and swallows the click, so the chat and the fold stay put', () => {

@@ -236,6 +236,53 @@ describe('Chat, its attachments', () => {
   })
 })
 
+describe('Chat, an image pasted in its field', () => {
+  it('attaches it to its pane and shows its chip', async () => {
+    const attachPasted = vi.fn(attachedOk)
+    const attachImage = vi.fn(attachedOk)
+    const chat = seen({ attachImage, attachPasted })
+    expect(await chat.attachPasted()).toBeNull()
+    expect([attachPasted.mock.calls, attachImage.mock.calls]).toEqual([[[PANE]], []])
+    expect(chat.attachments.chips.map((chip) => chip.id)).toEqual([1])
+  })
+
+  it.each<[string, (chat: Chat) => void]>([
+    ['before its row is seen', () => {}],
+    ['once gone', (chat) => chat.see(MACHINE, [row(3, 'working')])],
+  ])('attaches nothing %s', async (_, leave) => {
+    const attachPasted = vi.fn(attachedOk)
+    const chat = fresh({ attachPasted })
+    leave(chat)
+    expect(await chat.attachPasted()).toBeNull()
+    expect(attachPasted).not.toHaveBeenCalled()
+  })
+
+  it('cannot send while it is read, and sends it once attached', async () => {
+    const pasted = gate<typeof PASTED>()
+    const sendText = vi.fn(sentOk)
+    const chat = seen({ sendText, attachPasted: () => pasted.promise })
+    chat.draft = 'look'
+    const attaching = chat.attachPasted()
+    expect(chat.canSend).toBe(false)
+    pasted.open(PASTED)
+    await attaching
+    expect(chat.canSend).toBe(true)
+    await chat.send()
+    expect(sendText.mock.calls).toEqual([[PANE, BOOT, 'look', [101]]])
+  })
+
+  it('forgets on the phone an image that arrives after the agent went away', async () => {
+    const pasted = gate<typeof PASTED>()
+    const discard = vi.fn(discardedOk)
+    const chat = seen({ discard, attachPasted: () => pasted.promise })
+    const attaching = chat.attachPasted()
+    chat.see(MACHINE, [row(3, 'working')])
+    pasted.open(PASTED)
+    await attaching
+    expect([chat.attachments.chips, discard.mock.calls]).toEqual([[], [[[1]]]])
+  })
+})
+
 const attachingAnother = async (calls: Calls = {}) => {
   const picked = gate<typeof PASTED>()
   const attachImage = vi.fn<AttachImage>().mockResolvedValueOnce(PASTED).mockReturnValueOnce(picked.promise)
@@ -765,6 +812,14 @@ describe('whileShown', () => {
     page.turn('hidden')
     page.turn('visible')
     expect([start.mock.calls.length, stop.mock.calls.length, page.listening]).toEqual([1, 1, 0])
+  })
+
+  it('tells the page hid when it stops for that, and nothing when it is left', () => {
+    const { page, stop, leave } = watched('visible')
+    page.turn('hidden')
+    page.turn('visible')
+    leave()
+    expect(stop.mock.calls).toEqual([[true], []])
   })
 
   it('stops nothing when it is left while the page is hidden', () => {

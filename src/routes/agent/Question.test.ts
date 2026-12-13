@@ -5,6 +5,7 @@ import type { Chat } from '../../lib/chat.svelte'
 import { MACHINE, PANE, asked, fakeAsker, fresh, row, settle } from '../../lib/chatFakes'
 import type { Question as Asked } from '../../lib/question.svelte'
 import Agent from './Agent.svelte'
+import { unmeasured } from './agentFakes'
 import agentSource from './Agent.svelte?raw'
 import composerSource from './Composer.svelte?raw'
 import Question from './Question.svelte'
@@ -83,6 +84,7 @@ const screen = (chat: Chat) =>
   render(Agent, {
     props: {
       chat,
+      context: unmeasured(chat.pane),
       connection: { state: 'connected', route: 'ws://mac:7000' },
       agents: null,
       closer: null,
@@ -91,8 +93,7 @@ const screen = (chat: Chat) =>
       backTo: 'Agents',
       onback: () => {},
       onopen: () => {},
-      onchanges: () => {},
-      onfiles: () => {},
+      onworkspace: () => {},
       onterminal: () => {},
       onstart: () => {},
     },

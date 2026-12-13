@@ -20,17 +20,21 @@ const agentTitle: Title<Extract<Route, { name: 'agent' }>> = (route, lookups) =>
 
 const TITLES: Titles = {
   home: () => 'Agents',
-  machines: () => 'Machines',
+  'add-machine': () => 'Add machine',
   start: () => 'Start',
-  changes: (route) => route.title,
+  workspace: (route) => route.title,
   agent: agentTitle,
   machine: (route, lookups) => lookups.machineName(route.id) ?? null,
   terminal: (route) => label(route.row),
   change: (route) => nameOf(route.path),
-  files: (route) => route.title,
   file: (route) => nameOf(route.path),
   issues: () => 'Issues',
+  recap: () => 'Recap',
+  todo: () => 'TODO',
+  bots: () => 'Bots',
   issue: (route) => route.key,
+  scheduled: () => 'Scheduled',
+  'scheduled-run': (route) => route.label,
 }
 
 export const titleOf = (route: Route | null, lookups: Lookups): string | null => {

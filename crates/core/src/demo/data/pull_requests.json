@@ -1,0 +1,41 @@
+[
+  {
+    "workspace": 2,
+    "pull_request": {
+      "all_checks": [
+        { "name": "e2e", "outcome": "pending", "url": "https://example.com/acme/acme-store/actions/runs/41/job/1", "workflow": "CI" },
+        { "name": "build", "outcome": "passed", "url": "https://example.com/acme/acme-store/actions/runs/41/job/2", "workflow": "CI" },
+        { "name": "unit tests", "outcome": "passed", "url": "https://example.com/acme/acme-store/actions/runs/41/job/3", "workflow": "CI" },
+        { "name": "lint", "outcome": "passed", "url": "https://example.com/acme/acme-store/actions/runs/41/job/4", "workflow": "CI" }
+      ],
+      "base": "main",
+      "checks": "pending",
+      "conflicts": false,
+      "failed": [],
+      "number": 41,
+      "provider": "github",
+      "state": "open",
+      "title": "Add Apple Pay to the checkout",
+      "url": "https://example.com/acme/acme-store/pull/41"
+    }
+  },
+  {
+    "workspace": 15,
+    "pull_request": {
+      "all_checks": [
+        { "name": "build", "outcome": "passed", "url": "https://example.com/acme/weather-kit/actions/runs/38/job/1", "workflow": "CI" },
+        { "name": "unit tests", "outcome": "passed", "url": "https://example.com/acme/weather-kit/actions/runs/38/job/2", "workflow": "CI" },
+        { "name": "lint", "outcome": "passed", "url": "https://example.com/acme/weather-kit/actions/runs/38/job/3", "workflow": "CI" }
+      ],
+      "base": "main",
+      "checks": "passing",
+      "conflicts": false,
+      "failed": [],
+      "number": 38,
+      "provider": "github",
+      "state": "open",
+      "title": "Move the forecast cache to Swift 6",
+      "url": "https://example.com/acme/weather-kit/pull/38"
+    }
+  }
+]

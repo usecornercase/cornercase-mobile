@@ -14,15 +14,19 @@
     value = $bindable(''),
     error = null,
     url = false,
+    noteId = null,
     ...rest
   }: {
     label: string
     value?: string
     error?: string | null
     url?: boolean
+    noteId?: string | null
   } & Omit<HTMLInputAttributes, 'value'> = $props()
 
   const id = $props.id()
+
+  const described = $derived([error === null ? null : `${id}-error`, noteId].filter((part) => part !== null).join(' '))
 </script>
 
 <Labelled {id} {label} {error}>
@@ -34,7 +38,7 @@
     {...(url ? URL_MODE : {})}
     {...rest}
     aria-invalid={error === null ? undefined : 'true'}
-    aria-describedby={error === null ? undefined : `${id}-error`}
+    aria-describedby={described || undefined}
     bind:value
   />
 </Labelled>

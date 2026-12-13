@@ -1,9 +1,10 @@
 use std::collections::HashMap;
 use std::time::SystemTime;
 
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::clock;
+use super::scheduled::Queued;
 use super::world::World;
 use crate::board::{Place, places};
 
@@ -11,11 +12,12 @@ pub(super) struct Told {
     since: SystemTime,
     statuses: HashMap<u64, String>,
     replies: HashMap<u64, SystemTime>,
+    bots: usize,
 }
 
 impl Told {
     pub(super) fn since(since: SystemTime) -> Self {
-        Self { since, statuses: HashMap::new(), replies: HashMap::new() }
+        Self { since, statuses: HashMap::new(), replies: HashMap::new(), bots: 0 }
     }
 }
 
@@ -26,8 +28,13 @@ impl World {
 
     pub(super) fn app(&self) -> String {
         let session = &self.session;
-        json!({ "revision": session.revision, "version": session.version, "boot": session.boot, "todos": [], "queue": [] })
-            .to_string()
+        let queue: Vec<Value> = self.queued.iter().map(Queued::listed).collect();
+        let mut app = json!({ "revision": session.revision, "version": session.version, "boot": session.boot, "todos": self.todos, "queue": queue });
+        let bots = self.bots.listed();
+        if !bots.is_empty() {
+            app["bots"] = json!(bots);
+        }
+        app.to_string()
     }
 
     pub(super) fn events(&self, told: &mut Told) -> Vec<String> {
@@ -37,6 +44,7 @@ impl World {
             .map(|(_, event)| event)
             .collect();
         lines.extend(places(&self.session).filter_map(|place| self.replied(&place, told)));
+        lines.extend(self.bots.told(told.since, &mut told.bots));
         lines
     }
 

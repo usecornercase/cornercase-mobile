@@ -1,10 +1,15 @@
 <script lang="ts">
   import type { AgentRow_Serialize as AgentRow } from '../../lib/bindings'
-  import { label, place, statusName } from '../../lib/board'
+  import { label, place, statusName, where } from '../../lib/board'
   import type { Progress } from '../../lib/closeAgent.svelte'
+  import { contextChip } from '../../lib/contextUse'
+  import { workspaceEntry } from '../../lib/pullRequest'
+  import type { WorkspaceTab } from '../../lib/router.svelte'
   import { compactHeader } from '../../lib/thread'
   import Button from '../../lib/ui/Button.svelte'
   import NavBar from '../../lib/ui/NavBar.svelte'
+  import ContextChip from './ContextChip.svelte'
+  import PullChip from './PullChip.svelte'
   import StatusDot from '../../lib/ui/StatusDot.svelte'
   import ToolButton from '../../lib/ui/ToolButton.svelte'
 
@@ -21,10 +26,10 @@
     progress,
     onback,
     onterminal,
-    onchanges,
-    onfiles,
+    onworkspace,
     onstart,
     onclose,
+    oncontext,
     bar = $bindable(null),
   }: {
     row: AgentRow
@@ -39,10 +44,10 @@
     progress: Progress
     onback: () => void
     onterminal: (row: AgentRow) => void
-    onchanges: (workspace: number, title: string, boot: string) => void
-    onfiles: (workspace: number, title: string, boot: string) => void
+    onworkspace: (workspace: number, title: string, boot: string, tab?: WorkspaceTab) => void
     onstart: (workspace: number) => void
     onclose: (from: HTMLElement | null) => void
+    oncontext: (from: HTMLElement) => void
     bar?: HTMLElement | null
   } = $props()
 
@@ -51,6 +56,8 @@
   let closing = $state<HTMLElement | null>(null)
 
   const compact = $derived(boxed || compactHeader(scrolled, tall))
+  const context = $derived(contextChip(row))
+  const entry = $derived(workspaceEntry(row.pull_request))
 
   $effect(() => {
     const seen = () => (scrolled = window.scrollY)
@@ -69,8 +76,12 @@
   {/snippet}
   {#snippet right()}
     <ToolButton label="Terminal" icon="square-terminal" onclick={() => onterminal(row)} />
-    <ToolButton label="Changes" icon="git-compare" onclick={() => onchanges(row.workspace, row.workspace_name, row.boot)} />
-    <ToolButton label="Files" icon="folder" onclick={() => onfiles(row.workspace, row.workspace_name, row.boot)} />
+    <ToolButton
+      label={entry.label}
+      icon="folder"
+      dot={entry.dot}
+      onclick={() => onworkspace(row.workspace, where(row), row.boot, entry.tab)}
+    />
     <ToolButton label="New agent" icon="plus" disabled={!sendable} onclick={() => onstart(row.workspace)} />
   {/snippet}
 </NavBar>
@@ -81,6 +92,16 @@
     <p class="place"><span class="status">{statusName(row.status)}</span> · {place(row)} › {row.tab_name}</p>
   </div>
 </header>
+{#if row.pull_request !== null || context !== null}
+  <div class="chips" class:spoken={boxed}>
+    {#if row.pull_request !== null}
+      <PullChip pull={row.pull_request} onopen={() => onworkspace(row.workspace, where(row), row.boot, 'pr')} />
+    {/if}
+    {#if context !== null}
+      <ContextChip chip={context} onopen={oncontext} />
+    {/if}
+  </div>
+{/if}
 <div class="close" class:spoken={boxed} bind:this={closing}>
   {#if progress === 'closing'}
     <Button tone="plain" quiet resting>Closing…</Button>
@@ -155,6 +176,13 @@
 
   .status {
     color: var(--soft);
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap);
+    padding-left: calc(20px + var(--inset));
   }
 
   .close {

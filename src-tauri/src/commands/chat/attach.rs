@@ -36,7 +36,24 @@ pub(crate) async fn attach<R: Runtime>(
     state: State<'_, AppState>,
     pane: u64,
 ) -> Result<Option<AttachedImage>, CommandError> {
-    attach_image(&state, pane, move || app.state::<Photos<R>>().pick()).await
+    attach_image(&state, pane, Error::Picker, move || app.state::<Photos<R>>().pick()).await
+}
+
+#[tauri::command(async)]
+#[specta::specta]
+pub(crate) async fn attach_pasted<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, AppState>,
+    pane: u64,
+) -> Result<Option<AttachedImage>, CommandError> {
+    attach_image(&state, pane, Error::Clipboard, move || app.state::<Photos<R>>().pasted()).await
+}
+
+#[tauri::command(async)]
+#[specta::specta]
+#[expect(clippy::needless_pass_by_value, reason = "tauri hands a command its arguments by value")]
+pub(crate) fn accept_pastes<R: Runtime>(app: AppHandle<R>, on: bool) -> Result<(), CommandError> {
+    Ok(app.state::<Photos<R>>().accept(on)?)
 }
 
 #[tauri::command(async)]
@@ -58,12 +75,17 @@ pub(crate) fn discard(state: State<'_, AppState>, ids: Vec<u64>) {
     state.attached().discard(&ids);
 }
 
-pub(crate) async fn attach_image<P>(state: &AppState, pane: u64, pick: P) -> Result<Option<AttachedImage>, CommandError>
+pub(crate) async fn attach_image<P>(
+    state: &AppState,
+    pane: u64,
+    failed: fn(String) -> Error,
+    pick: P,
+) -> Result<Option<AttachedImage>, CommandError>
 where
     P: FnOnce() -> Result<Option<Picked>, Error> + Send + 'static,
 {
     queue(state)?;
-    let Some(image) = picked(pick).await? else {
+    let Some(image) = picked(failed, pick).await? else {
         return Ok(None);
     };
     let bytes = u64::try_from(image.bytes.len()).unwrap_or(u64::MAX);
@@ -84,20 +106,20 @@ pub(crate) async fn take_back(state: &AppState, pane: u64, path: &str) -> Result
     json(&output)
 }
 
-async fn picked<P>(pick: P) -> Result<Option<Image>, CommandError>
+async fn picked<P>(failed: fn(String) -> Error, pick: P) -> Result<Option<Image>, CommandError>
 where
     P: FnOnce() -> Result<Option<Picked>, Error> + Send + 'static,
 {
-    let read = async_runtime::spawn_blocking(move || pick()?.as_ref().map(read).transpose())
+    let read = async_runtime::spawn_blocking(move || pick()?.as_ref().map(|picked| read(picked, failed)).transpose())
         .await
-        .map_err(|error| Error::Picker(error.to_string()))?;
+        .map_err(|error| failed(error.to_string()))?;
     Ok(read?)
 }
 
-fn read(picked: &Picked) -> Result<Image, Error> {
+fn read(picked: &Picked, failed: fn(String) -> Error) -> Result<Image, Error> {
     let read = taken(&picked.path);
     let thumbnail = picked.thumbnail_path.as_deref().map(taken).and_then(Result::ok);
-    let bytes = read.map_err(|error| Error::Picker(format!("the photo cannot be read: {error}")))?;
+    let bytes = read.map_err(|error| failed(format!("the image cannot be read: {error}")))?;
     Ok(Image {
         name: paste_file::output_name(picked.name.as_deref(), picked.kind),
         bytes: paste_file::checked(bytes)?,

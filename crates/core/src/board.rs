@@ -1,6 +1,7 @@
 use serde::Serialize;
 
 use self::tree::Node;
+use crate::cli::pull_request::PullRequest;
 use crate::cli::status::{Pane, Project, Snapshot, Tab, Workspace};
 
 #[cfg(test)]
@@ -25,6 +26,7 @@ pub struct AgentRow {
     #[cfg_attr(feature = "specta", specta(type = u32))]
     pub workspace_count: usize,
     pub agent: String,
+    pub conversation: Option<String>,
     pub title: Option<String>,
     pub status: Option<String>,
     pub since: Option<String>,
@@ -33,6 +35,9 @@ pub struct AgentRow {
     pub depth: u32,
     pub role: Option<String>,
     pub rank_status: Option<String>,
+    pub pull_request: Option<PullRequest>,
+    pub context: Option<u16>,
+    pub compacted: bool,
 }
 
 pub(crate) fn agents(snapshot: &Snapshot) -> Vec<AgentRow> {
@@ -80,6 +85,7 @@ impl Place<'_> {
             tab_name: shown(&self.tab.name, self.tab.custom_name.as_deref()),
             workspace_count: self.project.workspaces.len(),
             agent,
+            conversation: self.pane.conversation.clone(),
             title: agent_title(self.pane.title.as_deref()),
             since: self.pane.since.clone(),
             status,
@@ -87,11 +93,14 @@ impl Place<'_> {
             depth: node.depth,
             role: self.pane.role.clone(),
             rank_status: node.rank.status.map(str::to_owned),
+            pull_request: self.workspace.pull_request.clone(),
+            context: self.pane.context,
+            compacted: self.pane.compacted,
         })
     }
 }
 
-fn shown(name: &str, custom_name: Option<&str>) -> String {
+pub(crate) fn shown(name: &str, custom_name: Option<&str>) -> String {
     custom_name.unwrap_or(name).to_owned()
 }
 

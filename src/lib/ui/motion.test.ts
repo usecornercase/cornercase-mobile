@@ -107,6 +107,8 @@ describe('motion', () => {
     ['--leave', LEAVE_MS],
     ['--pop', POP_MS],
     ['--pulse', PULSE_MS],
+    ['--sheet-in', SHEET_IN_MS],
+    ['--sheet-out', SHEET_OUT_MS],
   ])('matches %s in tokens.css', (name, ms) => {
     expect(token(name)).toBe(String(ms))
   })
