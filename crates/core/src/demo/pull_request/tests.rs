@@ -78,6 +78,16 @@ mod the_answer {
         let stderr = "Error: there is no workspace 999; `cornercase status` lists them".to_owned();
         assert_eq!(asked(999).await, Err(Error::Failed { code: 1, stderr }));
     }
+
+    #[tokio::test]
+    async fn is_unknown_without_json() {
+        let plain: Vec<String> = pull_request::args(SHOP, BOOT).into_iter().filter(|word| word != "--json").collect();
+        let answer = json::<PullRead>(&DemoTransport::new(), plain).await;
+        assert!(
+            matches!(answer, Err(Error::Failed { ref stderr, .. }) if stderr.contains("the demo has no answer")),
+            "{answer:?}"
+        );
+    }
 }
 
 mod the_board {
