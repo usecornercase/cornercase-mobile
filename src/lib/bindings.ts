@@ -67,6 +67,7 @@ export const commands = {
 	queuePause: (id: number) => typedError<null, CommandError>(__TAURI_INVOKE("queue_pause", { id })),
 	queueResume: (id: number) => typedError<null, CommandError>(__TAURI_INVOKE("queue_resume", { id })),
 	queueShow: (id: number) => typedError<Shown_Serialize, CommandError>(__TAURI_INVOKE("queue_show", { id })),
+	recap: (range: Range, fresh: boolean) => typedError<Recap_Serialize, CommandError>(__TAURI_INVOKE("recap", { range, fresh })),
 };
 
 /** Events */
@@ -215,6 +216,7 @@ export type AgentRow_Deserialize = {
 	tab_name: string,
 	workspace_count: number,
 	agent: string,
+	conversation?: string | null,
 	title?: string | null,
 	status?: string | null,
 	since?: string | null,
@@ -236,6 +238,7 @@ export type AgentRow_Serialize = {
 	tab_name: string,
 	workspace_count: number,
 	agent: string,
+	conversation: string | null,
 	title: string | null,
 	status: string | null,
 	since: string | null,
@@ -1254,6 +1257,8 @@ export type QuestionChanged_Serialize = {
 	closed: boolean,
 };
 
+export type Range = "now" | "yesterday" | "week";
+
 export type Read = Read_Serialize | Read_Deserialize;
 
 export type ReadIssue = ReadIssue_Serialize | ReadIssue_Deserialize;
@@ -1298,6 +1303,52 @@ export type Read_Serialize = {
 	language: string | null,
 	text: string | null,
 	image: Image_Serialize | null,
+};
+
+export type Recap = Recap_Serialize | Recap_Deserialize;
+
+export type RecapPlace = RecapPlace_Serialize | RecapPlace_Deserialize;
+
+export type RecapPlace_Deserialize = {
+	label: string,
+	pull: boolean,
+	agent?: string | null,
+	conversation?: string | null,
+	pane?: number | null,
+	boot?: string | null,
+	url?: string | null,
+};
+
+export type RecapPlace_Serialize = {
+	label: string,
+	pull: boolean,
+	agent: string | null,
+	conversation: string | null,
+	pane: number | null,
+	boot: string | null,
+	url: string | null,
+};
+
+export type Recap_Deserialize = {
+	label?: string | null,
+	written_at?: string | null,
+	agent?: string | null,
+	text?: string | null,
+	places: { [key in string]: RecapPlace_Deserialize },
+	empty?: string | null,
+	error?: string | null,
+	outdated: boolean,
+};
+
+export type Recap_Serialize = {
+	label: string | null,
+	written_at: string | null,
+	agent: string | null,
+	text: string | null,
+	places: { [key in string]: RecapPlace_Serialize },
+	empty: string | null,
+	error: string | null,
+	outdated: boolean,
 };
 
 export type Role = Role_Serialize | Role_Deserialize;

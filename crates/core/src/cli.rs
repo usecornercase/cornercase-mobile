@@ -15,6 +15,7 @@ pub mod paste_file;
 pub(crate) mod pending;
 pub mod pull_request;
 pub mod queue;
+pub mod recap;
 pub mod send;
 pub mod start;
 pub mod status;

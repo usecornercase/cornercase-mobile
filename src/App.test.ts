@@ -138,10 +138,29 @@ describe('App wiring', () => {
 
   it('keeps the drawer mounted while the menu may open, out of the screens that slide, with the menu of the shown machine', () => {
     expect(source).toContain(
-      '{#if steered} <Drawer open={covers.shown === \'menu\'} {pull} label="Menu" bind:width={menuWidth} onclose={() => covers.shut()}> <Menu machineName={barMachine.name} demo={barMachine.demo} connection={current.connection} agents={current.agents} current={entryOf(route.name)} failed={failed.length} onmachines={() => covers.picker()} onentry={enterSection} /> {#if usage !== null} <UsageFooter {usage} onall={() => goFromCover({ name: \'usage\' })} /> {/if} </Drawer> {/if}',
+      '{#if steered} <Drawer open={covers.shown === \'menu\'} {pull} label="Menu" bind:width={menuWidth} onclose={() => covers.shut()}> <Menu machineName={barMachine.name} demo={barMachine.demo} connection={current.connection} agents={current.agents} current={entry} failed={failed.length} onmachines={() => covers.picker()} onentry={pickEntry} /> {#if usage !== null} <UsageFooter {usage} onall={() => goFromCover({ name: \'usage\' })} /> {/if} </Drawer> {/if}',
     )
     expect(source).toContain('const steered = $derived(menuable(split, route.name))')
     expect(source).toContain('const covers = new Covers()')
+  })
+
+  it('marks the entry of the screen over the board and settles a chosen entry over it, or goes back to the board, unless that screen already shows', () => {
+    expect(source).toContain('const entry = $derived(entryOf(router.over?.name ?? null))')
+    expect(source).toContain(
+      "const pickEntry = (id: EntryId) => { covers.shut() if (id === 'agents' ? entry === 'agents' : route.name === id) { return } if (id === 'agents') { router.root() } else { router.settle({ name: id }) } }",
+    )
+  })
+
+  it('keeps one recap state for the shown machine', () => {
+    expect(source).toContain(
+      'const recap = $derived(shownMachine === null ? null : new RecapState(shownMachine, commands))',
+    )
+  })
+
+  it('shows the recap of the shown machine under the bar, opening an agent or the pull request tab of a workspace over it', () => {
+    expect(source).toContain(
+      "{:else if route.name === 'recap'} {#if recap !== null} <Recap {recap} agents={current.agents} machineName={barMachine.name} connected={current.connection.state === 'connected'} below={split ? 0 : barHeight} onagent={open} onpull={(workspace, title, boot) => enter(workspace, title, boot, 'pr')} /> {/if} {:else if route.name === 'scheduled'}",
+    )
   })
 
   it('shuts any cover when the screen has no menu any more, as after leaving two panes over a detail', () => {
@@ -203,11 +222,12 @@ describe('App wiring', () => {
     expect(source).not.toMatch(/session/i)
   })
 
-  it('shows the connection bar on home, an agent and a terminal of another machine in one pane, and puts the board, the agent and the toasts below it', () => {
+  it('shows the connection bar on home, the recap, an agent and a terminal of another machine in one pane, and puts the board, the agent and the toasts below it', () => {
     expect(source).toContain("const chatty = $derived(route.name === 'agent' || route.name === 'terminal')")
-    expect(source).toContain("const barred = $derived(!split && (route.name === 'home' || route.name === 'scheduled' || chatty))")
+    expect(source).toContain('const barred = $derived(!split && (steered || chatty))')
+    expect(source).toContain('const picking = $derived(pickable(split, route.name))')
     expect(source).toContain(
-      "{#snippet bar()} <ConnectionBar connection={current.connection} machineName={barMachine.name} demo={barMachine.demo} bind:height={barHeight} menuOpen={covers.shown === 'menu'} onmenu={steered ? () => covers.menu() : undefined} onpick={pickable(split, route.name) ? (from) => covers.picker(from) : undefined} onleave={() => void demoExit.leave().catch(toasts.failed)} /> {/snippet}",
+      "{#snippet bar()} <ConnectionBar connection={current.connection} machineName={barMachine.name} demo={barMachine.demo} bind:height={barHeight} menuOpen={covers.shown === 'menu'} onmenu={steered ? () => covers.menu() : undefined} onpick={picking ? (from) => covers.picker(from) : undefined} onleave={() => void demoExit.leave().catch(toasts.failed)} /> {/snippet}",
     )
     expect(source).toContain('{:else} {#if barred} {@render bar()} {/if} <div class="page"')
     expect(source).toContain(
@@ -381,7 +401,7 @@ describe('App wiring', () => {
 
   it('shows the usage of the shown machine under its name, read while connected', () => {
     expect(source).toContain(
-      "{:else if route.name === 'usage'} {#if usage !== null} <Usage {usage} machineName={barMachine.name} connected={current.connection.state === 'connected'} {backTo} onback={goBack} /> {/if} {:else if route.name === 'scheduled'}",
+      "{:else if route.name === 'usage'} {#if usage !== null} <Usage {usage} machineName={barMachine.name} connected={current.connection.state === 'connected'} {backTo} onback={goBack} /> {/if} {:else if route.name === 'recap'}",
     )
   })
 
@@ -506,15 +526,6 @@ describe('App wiring', () => {
     expect(source).toContain('$effect(() => kept(issue)) $effect(() => kept(run))')
     expect(source).toContain(
       "const openRun = (machine: number, id: number, label: string) => router.go({ name: 'scheduled-run', machine, id, label })",
-    )
-    expect(source).toContain(
-      "const barred = $derived(!split && (route.name === 'home' || route.name === 'scheduled' || chatty))",
-    )
-  })
-
-  it('enters a section of the menu over the board, and stays when it is already there', () => {
-    expect(source).toContain(
-      "const enterSection = (id: EntryId) => { covers.shut() if (id === entryOf(route.name)) { return } if (id === 'agents') { router.root() } else { router.settle({ name: 'scheduled' }) } }",
     )
   })
 

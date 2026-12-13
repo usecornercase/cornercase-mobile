@@ -284,6 +284,12 @@ mod missing {
         assert_eq!(missing(&descriptor), [one("usage", Kind::Operation, None)]);
     }
 
+    #[test]
+    fn reports_a_server_that_cannot_write_a_recap() {
+        let descriptor = real_but(|value| without(value, "operations", "recap"));
+        assert_eq!(missing(&descriptor), [one("recap", Kind::Operation, None)]);
+    }
+
     #[rstest]
     #[case::views("views")]
     #[case::notices("notices")]
@@ -307,6 +313,7 @@ mod missing {
     #[case::machine_usage("machine-usage")]
     #[case::queue_routines("queue-routines")]
     #[case::queue_results("queue-results")]
+    #[case::recap("recap")]
     fn reports_a_feature_the_server_lacks(#[case] name: &str) {
         let descriptor = real_but(|value| without(value, "features", name));
         assert_eq!(missing(&descriptor), [one(name, Kind::Feature, None)]);
@@ -439,6 +446,13 @@ mod minimum_version {
             "streams": [{ "name": "events", "version": 1 }],
         });
         assert_eq!(versions(&descriptor), named(&[("app-routes", Some("0.13.78"))]));
+    }
+
+    #[rstest]
+    #[case::the_operation(Kind::Operation)]
+    #[case::the_feature(Kind::Feature)]
+    fn names_no_version_for_the_recap_that_every_accepted_server_has(#[case] kind: Kind) {
+        assert_eq!(Missing::new("recap", kind, None).since(), None);
     }
 
     #[rstest]

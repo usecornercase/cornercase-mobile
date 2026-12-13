@@ -266,6 +266,14 @@ pub(crate) fn spawned(task: Task) -> JoinHandle<()> {
     JoinHandle::Tokio(tokio::spawn(task))
 }
 
+pub(crate) async fn answering(argv: &[&str], answer: (&str, &str, i32)) -> Studio {
+    let (stdout, stderr, code) = answer;
+    let (stdout, stderr): (Vec<&str>, Vec<&str>) = (stdout.lines().collect(), stderr.lines().collect());
+    let studio = connected_to(serving(&[snapshot(BOOT, 7, "first")]).answer(argv, &stdout, &stderr, code));
+    settle().await;
+    studio
+}
+
 pub(crate) fn connected_to(fake: FakeTransport) -> Studio {
     let studio = Studio::new();
     let (launcher, _) = launcher(fake);

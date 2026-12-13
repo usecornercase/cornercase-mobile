@@ -29,6 +29,7 @@ const TITLES: Titles = {
   change: (route) => nameOf(route.path),
   file: (route) => nameOf(route.path),
   issues: () => 'Issues',
+  recap: () => 'Recap',
   issue: (route) => route.key,
   scheduled: () => 'Scheduled',
   'scheduled-run': (route) => route.label,

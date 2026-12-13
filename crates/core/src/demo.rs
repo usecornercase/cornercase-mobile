@@ -23,6 +23,7 @@ mod messages;
 mod pull_request;
 mod question;
 mod queue;
+mod recap;
 mod scheduled;
 mod start;
 mod status;

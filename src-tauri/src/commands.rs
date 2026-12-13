@@ -12,6 +12,7 @@ pub(crate) mod machines;
 pub(crate) mod probe;
 pub(crate) mod pull_request;
 pub(crate) mod reach;
+pub(crate) mod recap;
 pub(crate) mod routes;
 pub(crate) mod scheduled;
 pub(crate) mod start;

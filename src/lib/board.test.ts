@@ -30,6 +30,7 @@ const agent = (pane: number, status: string | null, more: Partial<AgentRow> = {}
   role: null,
   rank_status: status,
   pull_request: null,
+  conversation: null,
   ...more,
 })
 

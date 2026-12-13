@@ -542,6 +542,9 @@ describe('edgeSwipe', () => {
     ['does nothing on Android over another screen', 'android', 'agent', below, false, 'none'],
     ['does nothing in two panes, whose detail does not start at the edge', 'ios', 'agent', below, true, 'none'],
     ['opens no menu in two panes either', 'ios', 'home', null, true, 'none'],
+    ['opens the menu on iOS on the recap, a screen of the menu', 'ios', 'recap', below, false, 'menu'],
+    ['does nothing on the recap in two panes', 'ios', 'recap', below, true, 'none'],
+    ['does nothing on the recap on Android', 'android', 'recap', below, false, 'none'],
   ] as const)('%s', (_, on, top, under, split, swipe) => {
     expect(edgeSwipe(on, top, under, split)).toBe(swipe)
   })

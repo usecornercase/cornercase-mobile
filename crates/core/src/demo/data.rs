@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::time::Duration;
 
 use serde::Deserialize;
@@ -23,6 +23,7 @@ const ACCOUNTS: &str = include_str!("data/accounts.json");
 const PULL_REQUESTS: &str = include_str!("data/pull_requests.json");
 const USAGE: &str = include_str!("data/usage.json");
 const SCHEDULED: &str = include_str!("data/scheduled.json");
+const RECAP: &str = include_str!("data/recap.json");
 
 #[derive(Deserialize)]
 struct Age {
@@ -68,6 +69,14 @@ pub(super) struct Planned {
     pub(super) position: Option<u32>,
     pub(super) why: Option<String>,
     pub(super) result: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub(super) struct Written {
+    pub(super) agent: String,
+    pub(super) title: String,
+    pub(super) places: BTreeMap<String, Value>,
+    pub(super) texts: BTreeMap<String, String>,
 }
 
 #[derive(Deserialize)]
@@ -118,6 +127,10 @@ pub(super) fn usage() -> Vec<Sampled> {
 
 pub(super) fn scheduled() -> Vec<Planned> {
     read(SCHEDULED)
+}
+
+pub(super) fn recap() -> Written {
+    read(RECAP)
 }
 
 fn read<T: DeserializeOwned>(json: &str) -> T {

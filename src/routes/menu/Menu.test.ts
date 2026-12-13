@@ -77,9 +77,22 @@ describe('Menu', () => {
       expect(menu(agents)).not.toMatch(/badge|spoken/)
     })
 
-    it('lists Scheduled after Agents with its clock', () => {
+    it('lists Recap after Agents, with its four lines and no badge', () => {
       expect(menu()).toMatch(
-        /Agents<\/span>[^]*?<\/li><li><button class="entry svelte-[\w-]+" type="button"><svg[^>]*width="24"[^]*?<circle cx="12" cy="12" r="10"><\/circle>[^]*?<path d="M12 6v6l4 2"><\/path>[^]*?<span class="label svelte-[\w-]+">Scheduled<\/span>/,
+        /<span class="label svelte-[\w-]+">Agents<\/span>[^]*?<\/li><li><button class="entry svelte-[\w-]+" type="button"><svg[^>]*width="24"[^]*?<line x1="4" y1="18" x2="12" y2="18"><\/line>[^]*?<span class="label svelte-[\w-]+">Recap<\/span> <!--\[-1--><!--\]--> <!--\[-1--><!--\]--><\/button>/,
+      )
+    })
+
+    it('marks Recap current and not Agents when the recap is open', () => {
+      const body = menu(null, CONNECTED, 'Studio', false, 0, 'recap')
+      expect(body).toMatch(/<button class="entry svelte-[\w-]+ current" type="button" aria-current="page">[^]*?Recap<\/span>/)
+      expect(body).toMatch(/<button class="entry svelte-[\w-]+" type="button"><svg[^]*?Agents<\/span>/)
+      expect(body.match(/aria-current/g)).toHaveLength(1)
+    })
+
+    it('lists Scheduled after Recap with its clock', () => {
+      expect(menu()).toMatch(
+        /Recap<\/span>[^]*?<\/li><li><button class="entry svelte-[\w-]+" type="button"><svg[^>]*width="24"[^]*?<circle cx="12" cy="12" r="10"><\/circle>[^]*?<path d="M12 6v6l4 2"><\/path>[^]*?<span class="label svelte-[\w-]+">Scheduled<\/span>/,
       )
     })
 

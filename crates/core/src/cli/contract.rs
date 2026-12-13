@@ -78,6 +78,7 @@ pub const REQUIRED: Required = Required {
         "usage",
         "queue",
         "queue-show",
+        "recap",
     ],
     features: &[
         "boot",
@@ -109,6 +110,7 @@ pub const REQUIRED: Required = Required {
         "machine-usage",
         "queue-routines",
         "queue-results",
+        "recap",
     ],
     streams: &[("events", 1), ("watch", 1), ("app", 1), ("surface", 1), ("view", 1), ("changes", 1), ("files", 1)],
 };

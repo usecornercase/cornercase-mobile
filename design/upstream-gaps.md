@@ -16,3 +16,11 @@ What the app cannot do because cornercase lacks it. No workarounds: each gap nam
 - **A queued entry keeps only its time, not what it waits for**: `--at "claude reset"` is resolved to an absolute second when the entry is added, so the Scheduled screen shows such an entry's time like any timed one and cannot say `When Claude resets` as the mockup draws (see Scheduled work). Proposal: a `when` text on listed entries, as the user wrote it.
 - **A queued entry does not say whether it came from an issue**: a listed entry carries `label`, `prompt` and `flow`, so only the `flow` chip is drawn and the mockup's `issue` and `prompt` chips are not; the app does not guess from the label (see Scheduled work). Proposal: an `issue` key (the tracker's key) on listed entries.
 - **No short summary of a run in the list**: `queue list` and the app feed carry only `result_at`, on purpose, so a started row shows its time and state and the result's text only after `Open` (`queue show --json`), not the mockup's `labelled 4 issues`; one `queue show` per row was rejected (see Scheduled work). Proposal: a one-line `summary` beside `result_at`.
+- **`recap` has no cached read, takes no zone, and does not say that no agent can write it** (cornercase 0.14.31,
+  upstream `main` at `735b7169`, 2026-12-13; see [Recap](recap.md)). (a) `recap` cannot print the last result without
+  writing a due one, as `usage --cached` does, so the first screen of a range waits for the agent, up to a minute
+  or more. (b) `recap` takes no `--zone` of the client's (the CLI sends its own, and through `/cli` the CLI runs on the
+  machine), so `Yesterday` is the machine's day, not the phone's. (c) Nothing says "no agent can write a recap" as
+  data: `recap_agent` is `auto` by default, and the phone only sees a failed run's text in `error`, which it shows as
+  `No recap yet` with where to choose the agent. Proposal: `recap --cached`, `recap --zone`, and an `error` code (or
+  a field) for a missing or signed-out agent. No issue is open for them yet.
