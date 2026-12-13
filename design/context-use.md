@@ -105,13 +105,29 @@ of 2026-11-26, mockup `Chat.png` in the `mockups` branch, `navigation/`). Code: 
   `Context 84% used, near its end`, a button: the colour alone says why the line is there, and the header's chip,
   still in the page, already says `Context 84% used`. No live region (Chat › The thread keeps one): the line is
   found, not announced.
-  - **The band**: the line takes the 24 px between the thread and the capsule, which are empty in every state (the
-    screen's 16 px gap plus the composer's 8 px top padding). The composer reaches 16 px up with a negative top margin
-    and drops its top padding, and the band's negative bottom margin cancels the composer's own gap after it, so the
-    composer's outer box, the thread's height and the capsule's place are the same with and without the line
-    (`ComposerShell`'s optional `brim`, which a bot's composer leaves out). It must move neither the thread, which
-    follows its box's height while the keyboard is open, nor the field. Its content starts 12 px from the capsule's
-    left edge, where the attach icon starts.
+  - **The band**: the line takes the 24 px between the thread and the capsule (the screen's 16 px gap plus the
+    composer's 8 px top padding). The composer reaches 16 px up with a negative top margin and drops its top padding,
+    and the band's negative bottom margin cancels the composer's own gap after it, so the composer's outer box, the
+    thread's height and the capsule's place are the same with and without the line (`ComposerShell`'s optional
+    `brim`, which a bot's composer leaves out). It must move neither the thread, which follows its box's height while
+    the keyboard is open, nor the field. Its content starts 12 px from the capsule's left edge, where the attach icon
+    starts.
+    - **Empty only with the keyboard closed**: there the thread's end sits 16 px above the composer, so the band covers
+      nothing at the end. With the keyboard open the boxed thread's end reaches the composer's top (its `.room`, Chat ›
+      The keyboard follows the finger down), so only the 8 px are empty: while the line shows, `Agent.svelte` passes
+      `brimmed` to `Thread`, whose `.room` grows from `100vh` less the gap to the whole `100vh`, and the thread goes to
+      its end when the line comes or goes if it was there (its `$effect` follows `brimmed` as it follows `tall`; the
+      room is not the box, so `tall` does not change). Rejected: dropping the negative margin in that layout, which
+      grows the composer 16 px up and shrinks the thread's box, so the messages move as the line comes and goes.
+      Mid-scroll, in both layouts, the band's glass covers 16 px more of the thread than before: accepted, since it is
+      what the line costs.
+    - **The cap grows with it**: the composer's height is capped (`--over-composer`) on its border box, which the band
+      makes 16 px taller for the same content, so `.brimmed` lowers `--over-composer` by 16 px. Without it, a composer
+      at its cap (a long draft with the keys or a question, easy with the keyboard open) would lose 16 px of its view
+      and give them to the thread as the line comes.
+    - **Its focus ring is inside the band** (`outline-offset: -2px`, as the board row's actions): the composer scrolls
+      (`overflow-y: auto`) and has no top padding while brimmed, so a ring outside the button would be cut at the
+      top.
   - **The target is 24 px tall**, under the app's 44 px, because that band is all there is; it meets WCAG 2.2's
     minimum (2.5.8, 24 × 24), and the chip opens the same sheet at 44 px. Only the content's width plus 12 px on each
     side is tappable, not the whole band: a tap starts a fresh read and a second `claude` on the machine, so a miss

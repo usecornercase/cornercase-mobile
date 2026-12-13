@@ -7,6 +7,7 @@ import Composer from './Composer.svelte'
 import composerSource from './Composer.svelte?raw'
 import shellSource from './ComposerShell.svelte?raw'
 import lineSource from './ContextLine.svelte?raw'
+import agentSource from './Agent.svelte?raw'
 
 const done = () => chatWith({ ...ROW, status: 'done' })
 
@@ -43,7 +44,7 @@ describe('Composer, the context line', () => {
     expect(line?.[1]).toBeUndefined()
     expect(line?.[2]).toBe('Context 84% used, near its end')
     expect(line?.[3]).toContain('stroke-dasharray="84 100"')
-    expect(line?.[3]).toMatch(/<\/svg> <span class="words" aria-hidden="true">Context 84%<\/span>/)
+    expect(line?.[3]).toMatch(/<\/svg> <span aria-hidden="true">Context 84%<\/span>/)
   })
 
   it('turns critical from 90 % and fills the ring no further than full', () => {
@@ -67,13 +68,24 @@ describe('Composer, the context line', () => {
     expect(source).toContain('onclick={(event) => onopen(event.currentTarget)}')
   })
 
+  it('keeps its focus ring inside the band, which the composer clips at its top', () => {
+    expect(flat(lineSource)).toContain('.line:focus-visible { outline-offset: -2px; }')
+  })
+
   it('moves neither the thread nor the capsule: the band takes the room above the composer', () => {
     const source = flat(shellSource)
     const band =
-      '.brimmed { margin-top: calc(-1 * var(--inset-wide)); padding-top: 0; } .brim { display: flex; flex: none; height: calc(var(--inset-wide) + var(--gap)); margin-bottom: calc(-1 * var(--gap)); }'
+      '.brimmed { margin-top: calc(-1 * var(--inset-wide)); padding-top: 0; --over-composer: calc(132px - var(--inset-wide)); } .brim { display: flex; flex: none; height: calc(var(--inset-wide) + var(--gap)); margin-bottom: calc(-1 * var(--gap)); }'
     expect(source).toContain(band)
     expect(source.indexOf('.composer {')).toBeLessThan(source.indexOf('.brimmed {'))
     expect(flat(composerSource)).toContain('brim={line === null ? undefined : brim}')
+  })
+
+  it('tells the thread the band shows, so its end clears the band while the keyboard is open', () => {
+    const source = flat(agentSource)
+    expect(source).toContain('const line = $derived(row === null ? null : contextLine(row))')
+    expect(source).toContain('boxed={seen !== null} brimmed={line !== null}')
+    expect(source).toContain('{line} oncontext={measure}')
   })
 })
 

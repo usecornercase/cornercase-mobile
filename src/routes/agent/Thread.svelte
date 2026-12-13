@@ -32,6 +32,7 @@
     chat,
     now,
     boxed = false,
+    brimmed = false,
     drop = 0,
     bar = null,
     foot = null,
@@ -40,6 +41,7 @@
     chat: Threaded
     now: number
     boxed?: boolean
+    brimmed?: boolean
     drop?: number
     bar?: HTMLElement | null
     foot?: HTMLElement | null
@@ -181,6 +183,7 @@
 
   $effect(() => {
     void tall
+    void brimmed
     if (boxed === wasBoxed && !(boxed && pinned)) return
     const closing = wasBoxed && !boxed
     wasBoxed = boxed
@@ -225,7 +228,7 @@
     {/if}
     {@render tail()}
     {#if boxed}
-      <div class="room"></div>
+      <div class="room" class:brimmed></div>
     {/if}
   </div>
 </div>
@@ -259,6 +262,10 @@
   .room {
     flex: none;
     height: calc(100vh - var(--inset-wide));
+  }
+
+  .room.brimmed {
+    height: 100vh;
   }
 
   .message {

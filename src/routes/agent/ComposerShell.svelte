@@ -94,6 +94,7 @@
   .brimmed {
     margin-top: calc(-1 * var(--inset-wide));
     padding-top: 0;
+    --over-composer: calc(132px - var(--inset-wide));
   }
 
   .brim {

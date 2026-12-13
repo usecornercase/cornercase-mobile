@@ -457,7 +457,7 @@ describe('Thread', () => {
     const source = flat(threadSource)
     expect(source).toContain('let wasBoxed = untrack(() => boxed) let pinned = true let left = 0')
     expect(source).toContain(
-      '$effect(() => { void tall if (boxed === wasBoxed && !(boxed && pinned)) return const closing = wasBoxed && !boxed wasBoxed = boxed if (closing && !pinned) keepFromEnd(scroller(), left) else toEnd() })',
+      '$effect(() => { void tall void brimmed if (boxed === wasBoxed && !(boxed && pinned)) return const closing = wasBoxed && !boxed wasBoxed = boxed if (closing && !pinned) keepFromEnd(scroller(), left) else toEnd() })',
     )
   })
 
@@ -475,9 +475,15 @@ describe('Thread', () => {
   it('reaches behind the composer and the keys while the keyboard is open, with room at its end, so its end still sits above the composer', () => {
     const source = flat(threadSource)
     expect(source).toContain('.room { flex: none; height: calc(100vh - var(--inset-wide)); }')
-    expect(source).toContain('{#if boxed} <div class="room"></div> {/if}')
+    expect(source).toContain('{#if boxed} <div class="room" class:brimmed></div> {/if}')
     expect(thread(chatWith(ROW))).not.toContain('class="room')
     expect(render(Thread, { props: { chat: chatWith(ROW), now: LATER, boxed: true, tail } }).body).toMatch(/<div class="room svelte-[\w-]+">/)
+  })
+
+  it('takes 16 px more room at its end while the context line shows, since the composer reaches 16 px up', () => {
+    expect(flat(threadSource)).toContain('.room.brimmed { height: 100vh; }')
+    const props = { chat: chatWith(ROW), now: LATER, boxed: true, brimmed: true, tail }
+    expect(render(Thread, { props }).body).toMatch(/<div class="room svelte-[\w-]+ brimmed">/)
   })
 
   it('moves its messages down with the composer by a transform while a finger takes the keys down, showing older ones above', () => {

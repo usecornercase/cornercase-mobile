@@ -161,7 +161,7 @@ describe('Agent, its subagents', () => {
   })
 
   it('starts folded again for each agent opened, and opens its children like the board', () => {
-    expect(flat(agentSource)).toContain('{#key row.pane} <Subagents {row} agents={agents ?? []} {onopen} /> {/key} <Thread bind:this={thread} {chat} {now} boxed={seen !== null} {drop} {bar} {foot}> {#snippet tail()} <AgentLine {chat} {now} /> {/snippet} </Thread>')
+    expect(flat(agentSource)).toContain('{#key row.pane} <Subagents {row} agents={agents ?? []} {onopen} /> {/key} <Thread bind:this={thread} {chat} {now} boxed={seen !== null} brimmed={line !== null} {drop} {bar} {foot}> {#snippet tail()} <AgentLine {chat} {now} /> {/snippet} </Thread>')
   })
 
   it("hands the header's bar to the thread, to measure where a message starts", () => {
@@ -343,7 +343,7 @@ describe('Agent, its composer', () => {
     expect(body).toMatch(/<div class="composer svelte-[\w-]+" style="--below: 0px;">/)
     expect(body).toMatch(/<textarea class="area svelte-[\w-]+" rows="1" aria-label="Answer" placeholder="Answer claude"/)
     expect(body).toContain('go on</textarea>')
-    expect(flat(agentSource)).toContain('<Thread bind:this={thread} {chat} {now} boxed={seen !== null} {drop} {bar} {foot}> {#snippet tail()} <AgentLine {chat} {now} /> {/snippet} </Thread> <Composer bind:foot {chat} agent={row.agent} {below} {seen} {drop} line={contextLine(row)} oncontext={measure} {onfailed} {ontoast} onnews={() => thread?.toNew()} />')
+    expect(flat(agentSource)).toContain('<Thread bind:this={thread} {chat} {now} boxed={seen !== null} brimmed={line !== null} {drop} {bar} {foot}> {#snippet tail()} <AgentLine {chat} {now} /> {/snippet} </Thread> <Composer bind:foot {chat} agent={row.agent} {below} {seen} {drop} {line} oncontext={measure} {onfailed} {ontoast} onnews={() => thread?.toNew()} />')
   })
 
   it('offers no attaching without its agent, nor once it is gone', () => {
@@ -381,7 +381,7 @@ describe('Agent, with the phone keyboard open', () => {
     )
     expect(source).toContain('{@render children(seen, drop)}')
     expect(flat(agentSource)).toContain('<ChatPane {below} {topmost}> {#snippet children(seen, drop)}')
-    expect(flat(agentSource)).toContain('<Composer bind:foot {chat} agent={row.agent} {below} {seen} {drop} line={contextLine(row)} oncontext={measure} {onfailed} {ontoast} onnews={() => thread?.toNew()} />')
+    expect(flat(agentSource)).toContain('<Composer bind:foot {chat} agent={row.agent} {below} {seen} {drop} {line} oncontext={measure} {onfailed} {ontoast} onnews={() => thread?.toNew()} />')
     expect(source).toContain('$effect(() => keys.watch(globalThis))')
   })
 
@@ -646,8 +646,8 @@ describe('Agent, the new messages after the background', () => {
 
 describe('Agent, its live line', () => {
   it('draws the line at the end of the thread, above the composer', () => {
-    expect(flat(agentSource)).toContain('<Thread bind:this={thread} {chat} {now} boxed={seen !== null} {drop} {bar} {foot}> {#snippet tail()} <AgentLine {chat} {now} /> {/snippet} </Thread> <Composer bind:foot {chat} agent={row.agent} {below} {seen} {drop} line={contextLine(row)} oncontext={measure} {onfailed} {ontoast} onnews={() => thread?.toNew()} />')
-    expect(flat(threadSource)).toContain('{#if note !== null} <p class="reason">{note}</p> {/if} {@render tail()} {#if boxed} <div class="room"></div> {/if} </div> </div>')
+    expect(flat(agentSource)).toContain('<Thread bind:this={thread} {chat} {now} boxed={seen !== null} brimmed={line !== null} {drop} {bar} {foot}> {#snippet tail()} <AgentLine {chat} {now} /> {/snippet} </Thread> <Composer bind:foot {chat} agent={row.agent} {below} {seen} {drop} {line} oncontext={measure} {onfailed} {ontoast} onnews={() => thread?.toNew()} />')
+    expect(flat(threadSource)).toContain('{#if note !== null} <p class="reason">{note}</p> {/if} {@render tail()} {#if boxed} <div class="room" class:brimmed></div> {/if} </div> </div>')
   })
 
   it('tells the time by the chat clock', () => {

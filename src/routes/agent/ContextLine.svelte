@@ -13,7 +13,7 @@
   onclick={(event) => onopen(event.currentTarget)}
   ontouchstart={() => {}}
 >
-  <svg class="ring" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
     <circle class="track" cx="8" cy="8" r="6" />
     <circle
       class="arc"
@@ -25,7 +25,7 @@
       transform="rotate(-90 8 8)"
     />
   </svg>
-  <span class="words" aria-hidden="true">{line.text}</span>
+  <span aria-hidden="true">{line.text}</span>
 </button>
 
 <style>
@@ -42,6 +42,10 @@
     font-size: 13px;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+
+  .line:focus-visible {
+    outline-offset: -2px;
   }
 
   .line.critical {

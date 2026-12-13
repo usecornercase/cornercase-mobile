@@ -78,6 +78,7 @@
   })
 
   const row = $derived(chat.row)
+  const line = $derived(row === null ? null : contextLine(row))
 
   const asking = $derived(row === null ? null : (closer?.confirmingFor(row.pane, 'agent') ?? null))
 
@@ -143,7 +144,7 @@
       {#key row.pane}
         <Subagents {row} agents={agents ?? []} {onopen} />
       {/key}
-      <Thread bind:this={thread} {chat} {now} boxed={seen !== null} {drop} {bar} {foot}>
+      <Thread bind:this={thread} {chat} {now} boxed={seen !== null} brimmed={line !== null} {drop} {bar} {foot}>
         {#snippet tail()}
           <AgentLine {chat} {now} />
         {/snippet}
@@ -155,7 +156,7 @@
         {below}
         {seen}
         {drop}
-        line={contextLine(row)}
+        {line}
         oncontext={measure}
         {onfailed}
         {ontoast}
