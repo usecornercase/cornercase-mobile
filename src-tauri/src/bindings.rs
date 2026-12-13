@@ -50,6 +50,8 @@ macro_rules! app_commands {
             chat::keys,
             chat::mark_seen,
             chat::attach::attach::<Wry>,
+            chat::attach::attach_pasted::<Wry>,
+            chat::attach::accept_pastes::<Wry>,
             chat::attach::paste_attached,
             chat::attach::unpaste,
             chat::attach::discard,

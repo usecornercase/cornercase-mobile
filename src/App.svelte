@@ -73,6 +73,8 @@
   const toasts = new Toasts()
   const images: Images = {
     attach: commands.attach,
+    attachPasted: commands.attachPasted,
+    acceptPastes: commands.acceptPastes,
     paste: commands.pasteAttached,
     unpaste: commands.unpaste,
     discard: commands.discard,

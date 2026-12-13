@@ -26,6 +26,8 @@ export const commands = {
 	keys: (pane: number, boot: string, keys: string[]) => typedError<null, CommandError>(__TAURI_INVOKE("keys", { pane, boot, keys })),
 	markSeen: (pane: number, boot: string) => typedError<null, CommandError>(__TAURI_INVOKE("mark_seen", { pane, boot })),
 	attach: (pane: number) => typedError<AttachedImage_Serialize | null, CommandError>(__TAURI_INVOKE("attach", { pane })),
+	attachPasted: (pane: number) => typedError<AttachedImage_Serialize | null, CommandError>(__TAURI_INVOKE("attach_pasted", { pane })),
+	acceptPastes: (on: boolean) => typedError<null, CommandError>(__TAURI_INVOKE("accept_pastes", { on })),
 	pasteAttached: (pane: number, id: number) => typedError<Pasted_Serialize, CommandError>(__TAURI_INVOKE("paste_attached", { pane, id })),
 	unpaste: (pane: number, path: string) => typedError<Unpasted_Serialize, CommandError>(__TAURI_INVOKE("unpaste", { pane, path })),
 	discard: (ids: number[]) => __TAURI_INVOKE<void>("discard", { ids }),
@@ -458,7 +460,7 @@ export type Entry_Serialize = {
 	status: Status_Serialize | null,
 };
 
-export type ErrorCode = "not_paired" | "dropped" | "output_closed" | "rejected" | "timeout" | "connect" | "protocol" | "pairing_refused" | "pairing_failed" | "failed" | "stale_boot" | "stream_ended" | "outdated" | "contract_too_new" | "unanswered" | "settle_timeout" | "input_rejected" | "unknown_key" | "no_keys" | "image_empty" | "image_too_large" | "picker" | "json" | "store" | "secrets" | "no_token" | "certificate_changed" | "unencrypted" | "unknown_machine" | "unknown_route" | "last_route" | "name_empty" | "name_too_long" | "name_taken" | "identity" | "random" | "route_not_a_url" | "route_scheme" | "route_unencrypted" | "route_user_info" | "route_no_host" | "route_port" | "route_path" | "route_no_code" | "route_empty_code" | "route_code_twice" | "route_code_characters" | "route_also_empty" | "route_also_invalid" | "route_name_encoding" | "route_name_twice" | "route_no_fingerprint" | "route_fingerprint_twice" | "route_fingerprint_invalid" | "no_data_dir" | "machines_not_loaded" | "no_identity" | "not_connected" | "not_sent" | "no_digest" | "too_large_here" | "attached_full" | "attached_gone";
+export type ErrorCode = "not_paired" | "dropped" | "output_closed" | "rejected" | "timeout" | "connect" | "protocol" | "pairing_refused" | "pairing_failed" | "failed" | "stale_boot" | "stream_ended" | "outdated" | "contract_too_new" | "unanswered" | "settle_timeout" | "input_rejected" | "unknown_key" | "no_keys" | "image_empty" | "image_too_large" | "picker" | "clipboard" | "json" | "store" | "secrets" | "no_token" | "certificate_changed" | "unencrypted" | "unknown_machine" | "unknown_route" | "last_route" | "name_empty" | "name_too_long" | "name_taken" | "identity" | "random" | "route_not_a_url" | "route_scheme" | "route_unencrypted" | "route_user_info" | "route_no_host" | "route_port" | "route_path" | "route_no_code" | "route_empty_code" | "route_code_twice" | "route_code_characters" | "route_also_empty" | "route_also_invalid" | "route_name_encoding" | "route_name_twice" | "route_no_fingerprint" | "route_fingerprint_twice" | "route_fingerprint_invalid" | "no_data_dir" | "machines_not_loaded" | "no_identity" | "not_connected" | "not_sent" | "no_digest" | "too_large_here" | "attached_full" | "attached_gone";
 
 export type FileShown = FileShown_Serialize | FileShown_Deserialize;
 
