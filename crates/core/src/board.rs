@@ -26,6 +26,7 @@ pub struct AgentRow {
     #[cfg_attr(feature = "specta", specta(type = u32))]
     pub workspace_count: usize,
     pub agent: String,
+    pub conversation: Option<String>,
     pub title: Option<String>,
     pub status: Option<String>,
     pub since: Option<String>,
@@ -82,6 +83,7 @@ impl Place<'_> {
             tab_name: shown(&self.tab.name, self.tab.custom_name.as_deref()),
             workspace_count: self.project.workspaces.len(),
             agent,
+            conversation: self.pane.conversation.clone(),
             title: agent_title(self.pane.title.as_deref()),
             since: self.pane.since.clone(),
             status,

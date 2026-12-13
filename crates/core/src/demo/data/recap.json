@@ -1,0 +1,93 @@
+{
+  "agent": "claude",
+  "title": "Claude Code",
+  "places": {
+    "c1": {
+      "kind": "conversation",
+      "project": {
+        "label": "acme-store",
+        "path": "/Users/demo/src/acme-store"
+      },
+      "workspace": {
+        "label": "fix-cart-totals",
+        "path": "/Users/demo/src/acme-store-fix-cart-totals"
+      },
+      "tab": "claude",
+      "agent": "claude",
+      "pane": 13
+    },
+    "c2": {
+      "kind": "conversation",
+      "project": {
+        "label": "acme-store",
+        "path": "/Users/demo/src/acme-store"
+      },
+      "workspace": {
+        "label": "main",
+        "path": "/Users/demo/src/acme-store"
+      },
+      "tab": "checkout",
+      "agent": "claude",
+      "pane": 4
+    },
+    "c3": {
+      "kind": "conversation",
+      "project": {
+        "label": "acme-store",
+        "path": "/Users/demo/src/acme-store"
+      },
+      "workspace": {
+        "label": "main",
+        "path": "/Users/demo/src/acme-store"
+      },
+      "tab": "tests",
+      "agent": "claude",
+      "pane": 6
+    },
+    "c4": {
+      "kind": "conversation",
+      "project": {
+        "label": "weather-kit",
+        "path": "/Users/demo/src/weather-kit"
+      },
+      "workspace": {
+        "label": "main",
+        "path": "/Users/demo/src/weather-kit"
+      },
+      "tab": "claude",
+      "agent": "claude",
+      "pane": 17
+    },
+    "p1": {
+      "kind": "pull",
+      "project": {
+        "label": "acme-store",
+        "path": "/Users/demo/src/acme-store"
+      },
+      "workspace": {
+        "label": "main",
+        "path": "/Users/demo/src/acme-store"
+      },
+      "number": 41,
+      "url": "https://example.com/acme/acme-store/pull/41"
+    },
+    "p2": {
+      "kind": "pull",
+      "project": {
+        "label": "weather-kit",
+        "path": "/Users/demo/src/weather-kit"
+      },
+      "workspace": {
+        "label": "main",
+        "path": "/Users/demo/src/weather-kit"
+      },
+      "number": 38,
+      "url": "https://example.com/acme/weather-kit/pull/38"
+    }
+  },
+  "texts": {
+    "now": "## Needs you\n- [c1] asks how the cart should round its totals when several discounts apply.\n\n## In progress\n- [c2] added Apple Pay to the checkout; [p1] is open, e2e still running.\n- [c3] covers the new payment sheet with tests.\n\n## Done today\n- [c4] moved the forecast cache to Swift 6; [p2] is open, checks passing.",
+    "yesterday": "## Done\n- [c4] moved the forecast cache to Swift 6 and opened [p2].\n- [c3] fixed the flaky checkout tests after `npm ci`.\n\n## In progress\n- [c2] started on Apple Pay in the checkout.\n\n## On you\n- [c1] found the cart a cent off with three discounts and waits for a rounding rule.",
+    "week": "## acme-store\n- [c2] adds Apple Pay to the checkout in [p1], with the payment sheet covered by [c3].\n- [c1] traced the cart's totals to rounding each line before the discounts.\n\n## weather-kit\n- [c4] moved the forecast cache to Swift 6; [p2] is open, checks passing."
+  }
+}

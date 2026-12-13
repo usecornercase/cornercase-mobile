@@ -41,6 +41,7 @@ const RUNNING: AgentRow_Serialize[] = [
     role: null,
     rank_status: 'working',
     pull_request: null,
+    conversation: null,
     title: null,
     project_name: 'api',
     workspace_name: 'main',

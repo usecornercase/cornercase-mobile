@@ -5,6 +5,7 @@ use crate::cli::pull_request::{PullChecks, PullRequest};
 use crate::cli::status::fixtures::{STATUS, STATUS_TREE, VIEW, WATCH};
 
 const SINCE: &str = "2026-11-28T10:46:03.123Z";
+const CONVERSATION: &str = "0199f1c2-7a31-7e52-9b1f-3c5d8e2a4f60";
 
 fn parsed(text: &str) -> Snapshot {
     serde_json::from_str(text).expect("a status line")
@@ -14,6 +15,7 @@ fn agent(id: u64, title: Option<String>, parent: Option<u64>, active: bool) -> P
     Pane {
         id,
         agent: Some("claude".into()),
+        conversation: None,
         status: Some("working".into()),
         since: None,
         program: Some("claude".into()),
@@ -44,7 +46,7 @@ fn tab() -> Tab {
         status: Some("working".into()),
         active: true,
         panes: vec![
-            agent(4, Some("✳ Claude Code".into()), None, true),
+            Pane { conversation: Some(CONVERSATION.into()), ..agent(4, Some("✳ Claude Code".into()), None, true) },
             Pane { role: Some("coder".into()), ..agent(5, None, Some(4), false) },
         ],
     }
@@ -119,6 +121,13 @@ mod reading {
         let project = Project { id: 1, workspaces: vec![workspace], ..Project::default() };
         let expected = Snapshot { boot: "1-2".to_owned(), projects: vec![project], ..Snapshot::default() };
         assert_eq!(snapshot, expected);
+    }
+
+    #[test]
+    fn reads_the_conversation_of_a_pane_and_none_when_null() {
+        let snapshot = parsed(WATCH);
+        let conversations: Vec<Option<&str>> = panes(&snapshot).map(|pane| pane.conversation.as_deref()).collect();
+        assert_eq!(conversations, [Some(CONVERSATION), None]);
     }
 
     #[test]
@@ -206,6 +215,7 @@ mod writing {
         let expected = json!({
             "id": 5,
             "agent": "claude",
+            "conversation": null,
             "status": "working",
             "since": SINCE,
             "program": "claude",

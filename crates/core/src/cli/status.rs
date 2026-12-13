@@ -78,6 +78,7 @@ pub struct Pane {
     #[cfg_attr(feature = "specta", specta(type = u32))]
     pub id: u64,
     pub agent: Option<String>,
+    pub conversation: Option<String>,
     pub status: Option<String>,
     pub since: Option<String>,
     pub program: Option<String>,

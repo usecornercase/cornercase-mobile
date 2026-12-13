@@ -22,6 +22,7 @@ const ROW: AgentRow = {
   role: null,
   rank_status: null,
   pull_request: null,
+  conversation: null,
 }
 
 const asked: ChatOf[] = []
