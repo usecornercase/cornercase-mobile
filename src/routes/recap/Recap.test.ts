@@ -153,6 +153,38 @@ describe('Recap', () => {
       )
     })
 
+    it('rests Write again during the first read, since a tap would do nothing', () => {
+      expect(screen(reading())).toMatch(/<button class="button link svelte-[\w-]+ resting" type="button" disabled="" aria-disabled="true"><!--\[-1--><!--\]--> <!--\[0--><svg/)
+    })
+
+    it('shows that Try again reads, in place of the reason it showed', async () => {
+      let failing = true
+      const state = await stateOf(() => (failing ? refusal('cornercase did not answer.') : never()))
+      failing = false
+      void state.ask('now', false)
+      const body = text(screen(state))
+      expect(body).toContain('Getting the recap…')
+      expect(body).not.toContain('cornercase did not answer.')
+      expect(body).not.toContain('Try again')
+    })
+
+    it('leaves out the reason of an earlier read while not connected, since the bar says why', async () => {
+      const state = await stateOf(() => refusal('cornercase did not answer.'))
+      expect(text(screen(state, { connected: false }))).toBe('Recap Write again Now Yesterday Week')
+    })
+
+    it('spins the Try again of No recap yet while it reads, and rests it while not connected', async () => {
+      const failed = recap({ text: null, places: {}, written_at: null, agent: null, error: 'could not run claude' })
+      let first = true
+      const state = await stateOf(() => (first ? answer(failed) : never()))
+      expect(screen(state, { connected: false })).toMatch(
+        /<button class="button plain svelte-[\w-]+ resting" type="button" disabled="" aria-disabled="true">(?:<!--[^>]*-->\s*)*Try again/,
+      )
+      first = false
+      void state.ask('now', false)
+      expect(screen(state)).toMatch(/<button class="button plain svelte-[\w-]+ busy" type="button" disabled="" aria-busy="true"><!--\[0--><span class="spinner[^]*?Try again/)
+    })
+
     it('says why the command failed over the text it keeps', async () => {
       const state = await stateOf((_range, fresh) => (fresh ? refusal('a recap of now is already being written') : answer(recap())))
       await state.ask('now', true)

@@ -78,7 +78,11 @@ What the agents of the connected machine did, now, yesterday and this week, as c
   text of `yesterday` only (`yesterday · fri 31 oct`, since on a Monday it is Friday); cornercase's sentence when
   there is nothing to sum up; `Could not write it again: <error>` over the last good text; a command that failed, as
   Usage's (the reason with `Try again`, or over the text it keeps); nothing under the control while not connected,
-  since the bar says why.
+  since the bar says why, not even the reason of a read that failed before.
+- **A read that runs always shows** (UI review of #105): with nothing shown, `Getting the recap…` takes the place
+  of an earlier reason, so `Try again` and a returning connection say at once that they read; `Write again` rests
+  during that first read, since a tap would do nothing, and spins over a shown text. The `Try again` of `No recap
+  yet` spins while it reads and rests while not connected, as `Write again`.
 - **"None set up" is a failed run with nothing written**: cornercase has no "no recap agent" state (`recap_agent`
   defaults to `auto`), so what the phone can see is an `error` with no `text`. The screen says `No recap yet:
   <error>`, that an agent on the machine writes it, chosen in cornercase › Settings › Agents › Recap, and offers

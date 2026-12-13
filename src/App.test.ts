@@ -144,10 +144,10 @@ describe('App wiring', () => {
     expect(source).toContain('const covers = new Covers()')
   })
 
-  it('marks the entry of the screen over the board and settles a chosen entry over it, or goes back to the board', () => {
+  it('marks the entry of the screen over the board and settles a chosen entry over it, or goes back to the board, unless that screen already shows', () => {
     expect(source).toContain('const entry = $derived(entryOf(router.over?.name ?? null))')
     expect(source).toContain(
-      "const pickEntry = (id: EntryId) => { covers.shut() if (id === entry) { return } if (id === 'agents') { router.root() } else { router.settle({ name: id }) } }",
+      "const pickEntry = (id: EntryId) => { covers.shut() if (id === 'agents' ? entry === 'agents' : route.name === id) { return } if (id === 'agents') { router.root() } else { router.settle({ name: id }) } }",
     )
   })
 

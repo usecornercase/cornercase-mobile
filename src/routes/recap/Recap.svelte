@@ -60,27 +60,29 @@
 
   const again = () => void recap.ask(recap.range, true)
   const retry = () => void recap.ask(recap.range, false)
+  const writing = $derived(shown.reading && read !== null)
+  const getting = $derived(shown.reading && read === null)
 </script>
 
 <section class="screen" style:--below="{below}px">
   <div class="heading">
     <h1 class="title">Recap</h1>
-    <Button tone="link" busy={shown.reading && read !== null} resting={!connected} onclick={again}>
-      {#if !(shown.reading && read !== null)}<Icon name="rotate-cw" size={18} />{/if}
+    <Button tone="link" busy={writing} resting={!connected || getting} onclick={again}>
+      {#if !writing}<Icon name="rotate-cw" size={18} />{/if}
       Write again
     </Button>
   </div>
   <Segmented label="Which recap" options={RANGES} bind:value={recap.range} />
   <div class="body">
     {#if read === null}
-      {#if shown.error !== null}
+      {#if getting}
+        <p class="note"><Spinner />Getting the recap…</p>
+        <p class="note">{machineName} writes a new one when the last is old, which can take a minute.</p>
+      {:else if shown.error !== null && connected}
         <div class="failed">
           <p class="note reason">{shown.error}</p>
           <Button tone="plain" onclick={retry}>Try again</Button>
         </div>
-      {:else if shown.reading}
-        <p class="note"><Spinner />Getting the recap…</p>
-        <p class="note">{machineName} writes a new one when the last is old, which can take a minute.</p>
       {/if}
     {:else}
       {#if shown.error !== null}
@@ -91,7 +93,9 @@
         <p class="note">
           An agent on {machineName} writes the recap. Choose it in cornercase › Settings › Agents › Recap on that computer.
         </p>
-        <div class="retry"><Button tone="plain" onclick={retry}>Try again</Button></div>
+        <div class="retry">
+          <Button tone="plain" busy={writing} resting={!connected} onclick={retry}>Try again</Button>
+        </div>
       {:else if text === null && read.empty !== null}
         <p class="note">{read.empty}</p>
       {:else if text !== null}

@@ -370,7 +370,7 @@
 
   const pickEntry = (id: EntryId) => {
     covers.shut()
-    if (id === entry) {
+    if (id === 'agents' ? entry === 'agents' : route.name === id) {
       return
     }
     if (id === 'agents') {
