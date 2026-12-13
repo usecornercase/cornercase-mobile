@@ -173,6 +173,18 @@ Issue #94, mockups `Wide.png` and `WideRail.png` (an iPad of 1,180 × 820 pt), m
   exists only with a hardware keyboard, so this never opens the on-screen keyboard on a touch-only device. It takes
   Tab and Enter only once the focus has left the controls, on the page or the grid.
 - **Cmd+Return or Ctrl+Return sends in the chat** (`sendsOn`), Return still adds a line (`design/chat/answering.md`).
+- **The iPad's shortcut bar is a cover, not a keyboard** (#97): it takes 55 to 70 pt from `visualViewport` while a
+  field has the focus, and iOS pans the page over it as over a keyboard. It moves the layout as any cover does (the
+  side, the menu column, the connection bar, the chat's column and the terminal's row sit above it), it never counts
+  as `open` (`GAP`, Terminal › Typing), and since #97 no screen loses its `NavBar` over it (`design/look.md` ›
+  `NavBar`). Rejected:
+  - ignoring covers of 100 px or less: iOS pans the page all the same, so the fixed parts would be left behind and the
+    composer and the row of keys would sit under the bar;
+  - hiding the bar from the `keyboard` plugin (emptying the content view's `inputAssistantItem`): it takes the
+    system's shortcuts from people who use them, and could not be tried in #97's run;
+  - undoing the pan with `scrollTo`, rejected for the chat already, and the pan is the visual viewport's, not the
+    page's scroll;
+  - each form as a fixed column with its own scroller, as the chat: a rewrite of every screen for one bar.
 
 ## Pointer
 
@@ -216,7 +228,7 @@ Issue #94, mockups `Wide.png` and `WideRail.png` (an iPad of 1,180 × 820 pt), m
   the pane's width with their back buttons, and Start in its 520 px column. The iPad's floating shortcut bar, shown
   while a field has the focus with a hardware keyboard, counts as a keyboard: the side followed the visual viewport,
   and the page scrolled so that Start's sticky bar left the view until the field lost the focus, as a phone's keyboard
-  does on that screen.
+  does on that screen. Since #97 the bar follows the visual viewport too (Hardware keyboard), not checked live.
 - **Not checked live yet**: portrait, Split View and Stage Manager crossing 720 px, the terminal's `Full width` and
   `stty size`, typing with a hardware keyboard into the terminal and Cmd+Return in the chat, the pointer's hover,
   the popover and `Esc`, an iPhone in landscape, and an Android tablet (`pixel_tablet` emulator). Unit tests cover
@@ -229,6 +241,12 @@ Issue #94, mockups `Wide.png` and `WideRail.png` (an iPad of 1,180 × 820 pt), m
   the demo in two panes, the bar over the board; the ring against the footer's top line; VoiceOver on the rail; ⌃⌘S
   in the chat's field and over the terminal (whether iPadOS hands the key to the page); a foldable folding and
   unfolding with a chat open.
+- **Not checked live, the bar over a keyboard** (#97): the run could start no simulator or device. To check: on an
+  iPad, simulator and real, in landscape and portrait, with a hardware keyboard (the shortcut bar) and without (the
+  on-screen keyboard), focus Start's `Prompt` and a field lower in the form: `‹ Agents` and `Start` stay at the top
+  and the side and the menu column stay whole; on an iPhone, Start, Add machine, a machine's form and the issues'
+  search with the keyboard open, also after scrolling the form; the chat and the terminal with the keyboard open, in
+  one pane and two, as before; an Android phone and tablet, unchanged.
 
 ## Limits
 

@@ -2,9 +2,12 @@
   import type { Snippet } from 'svelte'
   import { backLabel, fitsLabel } from '../navigation'
   import { platform, type Platform } from '../platform'
+  import { Keyboard } from '../terminal/keyboard.svelte'
   import Icon from './Icon.svelte'
 
   const TAP = 44
+
+  const keyboard = new Keyboard(globalThis)
 
   let {
     backTo,
@@ -41,6 +44,8 @@
 
   const ios = $derived(variant === 'ios')
   const fits = $derived(fitsLabel(labelWidth, room - TAP))
+
+  $effect(() => keyboard.watch())
 </script>
 
 <div
@@ -52,6 +57,7 @@
   class:form={measure === 'form'}
   class:edge
   style:--below="{below}px"
+  style:--lifted={keyboard.covered ? `${keyboard.offset}px` : undefined}
 >
   <div class="start" bind:clientWidth={room}>
     {#if !rooted}
@@ -91,14 +97,14 @@
 
   .fixed {
     position: sticky;
-    top: calc(env(safe-area-inset-top) + var(--below));
+    top: calc(env(safe-area-inset-top) + var(--below) + var(--lifted, 0px));
     z-index: 4;
     margin: calc(-1 * var(--gap)) calc(-1 * var(--inset-wide));
     padding: var(--gap) calc(var(--inset-wide) - var(--inset));
   }
 
   .fixed.topmost {
-    top: 0;
+    top: var(--lifted, 0px);
     margin-top: calc(-1 * var(--gap) - env(safe-area-inset-top));
     padding-top: calc(var(--gap) + env(safe-area-inset-top));
   }
