@@ -18,8 +18,9 @@ failed entry run again, a routine paused or resumed, a run's result read. Code: 
   `place.bot`, `waiting.position`, `waiting.why`, `there.machine`. **Not read**: `prompt`, `command`, `accounts`
   and the rest; the prompt stays in the core and never reaches the WebView. Read leniently, as the other answers:
   an element of the wrong shape is skipped, the others kept.
-- **A bot's entries are left out** (`place.bot`): they belong to Bots (#92), as upstream's own Queue modal leaves
-  them out.
+- **A bot's entries are left out** (`place.bot`), as upstream's own Queue modal leaves them out. Bots (#92) does not
+  list them either: it shows the bots and their chats, and a bot's routines are left out there too ([Bots](bots.md)
+  › Left out).
 - **The project's name** is the session's project whose path matches, its custom name first (as the board names
   it), else the path's last segment.
 - **`Store::scheduled`** reads the last app line with the session in one lock; it is the app feed's first reader.
