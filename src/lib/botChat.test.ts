@@ -271,6 +271,15 @@ describe('BotChat, marking seen', () => {
     expect(botSeen).toHaveBeenCalledTimes(2)
   })
 
+  it('marks the same count again once it fell to zero in between', async () => {
+    const botSeen = vi.fn(() => answer(null))
+    const chat = chatOf({ botSeen })
+    await chat.markSeen(1)
+    await chat.markSeen(0)
+    await chat.markSeen(1)
+    expect(botSeen.mock.calls).toEqual([['reviewer'], ['reviewer']])
+  })
+
   it('marks the same count again after a mark failed', async () => {
     const botSeen = vi.fn(() => refusal('offline'))
     const chat = chatOf({ botSeen })

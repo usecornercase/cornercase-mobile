@@ -192,7 +192,11 @@ export class BotChat implements Threaded {
 
   async markSeen(unread: number) {
     this.#wanted = unread
-    if (unread <= 0 || unread === this.#marked || this.#marking) {
+    if (unread <= 0) {
+      this.#marked = null
+      return
+    }
+    if (unread === this.#marked || this.#marking) {
       return
     }
     this.#marking = true
