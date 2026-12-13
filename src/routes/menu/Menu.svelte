@@ -2,6 +2,7 @@
   import type { AgentRow_Serialize as AgentRow, ConnectionView_Serialize } from '../../lib/bindings'
   import { heading, status } from '../../lib/connection'
   import { ENTRIES, needing, needingText, type EntryId } from '../../lib/menu'
+  import { failedText } from '../../lib/scheduled'
   import { retryClock } from '../../lib/retryClock.svelte'
   import DemoTag from '../../lib/ui/DemoTag.svelte'
   import Icon from '../../lib/ui/Icon.svelte'
@@ -13,6 +14,7 @@
     connection,
     agents,
     current,
+    failed = 0,
     onmachines,
     onentry,
   }: {
@@ -21,6 +23,7 @@
     connection: ConnectionView_Serialize
     agents: AgentRow[] | null
     current: EntryId
+    failed?: number
     onmachines: () => void
     onentry: (id: EntryId) => void
   } = $props()
@@ -62,6 +65,9 @@
           {#if entry.id === 'agents' && count > 0}
             <span class="badge" aria-hidden="true">{count}</span>
             <span class="spoken">, {needingText(count)}</span>
+          {/if}
+          {#if entry.id === 'scheduled' && failed > 0}
+            <span class="note">{failedText(failed)}</span>
           {/if}
         </button>
       </li>
@@ -177,6 +183,12 @@
 
   .label {
     flex: 1;
+  }
+
+  .note {
+    flex: none;
+    color: var(--failed);
+    font-size: 15px;
   }
 
   .badge {

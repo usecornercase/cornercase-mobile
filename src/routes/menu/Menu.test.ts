@@ -2,6 +2,7 @@ import { render } from 'svelte/server'
 import { describe, expect, it } from 'vitest'
 import type { AgentRow_Serialize as AgentRow, ConnectionView_Serialize } from '../../lib/bindings'
 import { row } from '../../lib/chatFakes'
+import type { EntryId } from '../../lib/menu'
 import Menu from './Menu.svelte'
 import menuSource from './Menu.svelte?raw'
 
@@ -12,9 +13,11 @@ const menu = (
   connection: ConnectionView_Serialize = CONNECTED,
   machineName = 'Studio',
   demo = false,
+  failed = 0,
+  current: EntryId = 'agents',
 ) =>
   render(Menu, {
-    props: { machineName, demo, connection, agents, current: 'agents', onmachines: () => {}, onentry: () => {} },
+    props: { machineName, demo, connection, agents, current, failed, onmachines: () => {}, onentry: () => {} },
   }).body
 
 const flat = (text: string) => text.replace(/\s+/g, ' ')
@@ -74,6 +77,32 @@ describe('Menu', () => {
       expect(menu(agents)).not.toMatch(/badge|spoken/)
     })
 
+    it('lists Scheduled after Agents with its clock', () => {
+      expect(menu()).toMatch(
+        /Agents<\/span>[^]*?<\/li><li><button class="entry svelte-[\w-]+" type="button"><svg[^>]*width="24"[^]*?<circle cx="12" cy="12" r="10"><\/circle>[^]*?<path d="M12 6v6l4 2"><\/path>[^]*?<span class="label svelte-[\w-]+">Scheduled<\/span>/,
+      )
+    })
+
+    it.each([
+      [1, '1 failed'],
+      [2, '2 failed'],
+    ])('notes %i failed scheduled entries beside Scheduled, as text readers say', (failed, text) => {
+      expect(menu(null, CONNECTED, 'Studio', false, failed)).toMatch(
+        new RegExp(`Scheduled</span> <!--\\[-1--><!--\\]--> <!--\\[0?--><span class="note svelte-[\\w-]+">${text}</span>`),
+      )
+    })
+
+    it('notes nothing without a failed entry, and never beside Agents', () => {
+      expect(menu(null)).not.toContain('class="note')
+      expect(menu([row(1, 'waiting')], CONNECTED, 'Studio', false, 3).match(/class="note/g)).toHaveLength(1)
+    })
+
+    it('marks Scheduled as the current entry on its screen', () => {
+      const body = menu(null, CONNECTED, 'Studio', false, 0, 'scheduled')
+      expect(body).toMatch(/<button class="entry svelte-[\w-]+ current" type="button" aria-current="page">[^]*?Scheduled</)
+      expect(body).not.toMatch(/current"[^>]*>[^]*?Agents</)
+    })
+
     it('tells which entry was chosen', () => {
       expect(flat(menuSource)).toContain('onclick={() => onentry(entry.id)}')
     })
@@ -90,6 +119,7 @@ describe('Menu', () => {
     ':global(html.pointing) .entry:not(.current):hover { background: var(--hover); }',
     'min-width: 22px; height: 22px;',
     'background: var(--waiting); color: var(--glass); font-size: 13px; font-weight: 700;',
+    '.note { flex: none; color: var(--failed); font-size: 15px; }',
   ])('holds %s', (text) => {
     expect(flat(menuSource)).toContain(text)
   })

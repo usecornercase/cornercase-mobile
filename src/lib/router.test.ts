@@ -529,6 +529,29 @@ describe('Router, the usage', () => {
   })
 })
 
+describe('Router, the scheduled work', () => {
+  const SCHEDULED = { name: 'scheduled' } as const
+  const RUN = { name: 'scheduled-run', machine: 1, id: 37, label: 'Triage new issues' } as const
+
+  it('settles over the board from wherever it is, and goes back to it', () => {
+    const router = routed(AGENT)
+    router.settle(SCHEDULED)
+    expect(router.current).toEqual(SCHEDULED)
+    expect(router.below).toEqual(HOME)
+    router.back()
+    expect(router.current).toEqual(HOME)
+  })
+
+  it('opens a run over it and finds the run, then returns to the board with root', () => {
+    const router = routed(SCHEDULED, RUN)
+    expect(router.latest('scheduled-run')).toEqual(RUN)
+    expect(router.below).toEqual(SCHEDULED)
+    router.root()
+    expect(router.current).toEqual(HOME)
+    expect(router.latest('scheduled-run')).toBeNull()
+  })
+})
+
 describe('Router.settle', () => {
   it('leaves only the started agent on the base, so going back reaches the board', () => {
     const router = routed(START, ISSUES, ISSUE, ON_ISSUE)

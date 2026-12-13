@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { row } from './chatFakes'
-import { ENTRIES, menuable, needing, needingText } from './menu'
+import { ENTRIES, entryOf, menuable, needing, needingText, pickable } from './menu'
 
 describe('needing', () => {
   it('counts the agents waiting or failed', () => {
@@ -37,13 +37,41 @@ describe('menuable', () => {
     ['over a chat in one pane', false, 'agent', false],
     ['with no machine at all', false, 'no-machines', false],
     ['in two panes, whatever is open', true, 'agent', true],
+    ['on the scheduled work in one pane', false, 'scheduled', true],
+    ['over a scheduled run in one pane', false, 'scheduled-run', false],
   ] as const)('%s', (_, split, top, shown) => {
     expect(menuable(split, top)).toBe(shown)
+  })
+})
+
+describe('pickable', () => {
+  it.each([
+    ['on the board', false, 'home', true],
+    ['on the scheduled work in one pane', false, 'scheduled', false],
+    ['over a chat in one pane', false, 'agent', false],
+    ['in two panes, whatever is open', true, 'scheduled', true],
+  ] as const)('%s', (_, split, top, shown) => {
+    expect(pickable(split, top)).toBe(shown)
+  })
+})
+
+describe('entryOf', () => {
+  it.each([
+    ['home', 'agents'],
+    ['scheduled', 'scheduled'],
+    ['scheduled-run', 'scheduled'],
+    ['agent', 'agents'],
+  ] as const)('marks %s as %s', (top, entry) => {
+    expect(entryOf(top)).toBe(entry)
   })
 })
 
 describe('ENTRIES', () => {
   it('starts with the agents, the board', () => {
     expect(ENTRIES[0]).toEqual({ id: 'agents', label: 'Agents', icon: 'layout-grid' })
+  })
+
+  it('goes on with the scheduled work and its clock', () => {
+    expect(ENTRIES[1]).toEqual({ id: 'scheduled', label: 'Scheduled', icon: 'clock' })
   })
 })

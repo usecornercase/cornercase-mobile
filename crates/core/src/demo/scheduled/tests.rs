@@ -168,7 +168,10 @@ mod showing {
 
     #[tokio::test]
     async fn shows_the_result_of_a_run() {
-        let result = shown(TRIAGED).await.result.expect("the run's result");
+        let shown = shown(TRIAGED).await;
+        let started = shown.started.expect("the run started");
+        let result = shown.result.expect("the run's result");
+        assert_eq!(result.at - started, 10 * 60);
         assert!(result.text.starts_with("Labelled **4 issues**"), "{}", result.text);
         assert_eq!((result.cut, result.agent.as_deref(), result.pull_request), (false, Some("claude"), None));
     }

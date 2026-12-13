@@ -30,6 +30,8 @@ const TITLES: Titles = {
   file: (route) => nameOf(route.path),
   issues: () => 'Issues',
   issue: (route) => route.key,
+  scheduled: () => 'Scheduled',
+  'scheduled-run': (route) => route.label,
 }
 
 export const titleOf = (route: Route | null, lookups: Lookups): string | null => {

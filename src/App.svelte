@@ -8,6 +8,7 @@
     events,
     type AgentRow_Serialize as AgentRow,
     type MachineView_Serialize,
+    type ScheduledChanged_Serialize as ScheduledChanged,
     type Started_Serialize as Started,
   } from './lib/bindings'
   import type { Images } from './lib/attach.svelte'
@@ -25,13 +26,16 @@
   import { latestWins } from './lib/join'
   import { dismiss, exit, ready } from './lib/launch'
   import { layout, splits } from './lib/layout.svelte'
-  import { menuable } from './lib/menu'
+  import { entryOf, menuable, pickable, type EntryId } from './lib/menu'
   import { titleOf, type Lookups } from './lib/navigation'
   import { platform } from './lib/platform'
   import { watchPointer } from './lib/pointer'
   import { chatOf, openedTerminal, Router, routeFor, type Route, type StartingIssue, type Where } from './lib/router.svelte'
   import type { Asker } from './lib/question.svelte'
   import { openScanner } from './lib/scanner.svelte'
+  import { failing } from './lib/scheduled'
+  import { Scheduling } from './lib/scheduled.svelte'
+  import { RunState } from './lib/scheduledRun.svelte'
   import { Keyboard } from './lib/terminal/keyboard.svelte'
   import { Toasts } from './lib/toasts.svelte'
   import { UsageState } from './lib/usage.svelte'
@@ -51,6 +55,8 @@
   import Menu from './routes/menu/Menu.svelte'
   import UsageFooter from './routes/menu/UsageFooter.svelte'
   import NoMachines from './routes/NoMachines.svelte'
+  import Run from './routes/scheduled/Run.svelte'
+  import Scheduled from './routes/scheduled/Scheduled.svelte'
   import Start from './routes/start/Start.svelte'
   import Terminal from './routes/terminal/Terminal.svelte'
   import Usage from './routes/usage/Usage.svelte'
@@ -70,6 +76,7 @@
   let shift = $state<Shift>(RESTING)
   let pull = $state<Shift>(RESTING)
   let menuWidth = $state(0)
+  let queued = $state<ScheduledChanged | null>(null)
   const covers = new Covers()
   const router = new Router(routeFor(idle, 0))
   const toasts = new Toasts()
@@ -116,7 +123,7 @@
   const inView = $derived(chatOf(route) === null ? null : chat)
   const viewed = $derived(openedTerminal(route, current))
   const split = $derived(splits(layout.wide, router.base.name, layout.full && viewed !== undefined))
-  const barred = $derived(!split && (route.name === 'home' || chatty))
+  const barred = $derived(!split && (route.name === 'home' || route.name === 'scheduled' || chatty))
   const selected = $derived(split && pane !== null && owner === current.machine ? pane : null)
   const rooted = $derived(split && router.below?.name === 'home')
   const steered = $derived(menuable(split, route.name))
@@ -180,6 +187,11 @@
   const shown = $derived(router.latest('issue'))
   const issue = $derived(shown === null ? null : new IssueState(shown.machine, shown, commands))
   const usage = $derived(shownMachine === null ? null : new UsageState(shownMachine, commands))
+  const scheduled = $derived(queued !== null && queued.machine === current.machine ? queued.entries : null)
+  const failed = $derived(failing(scheduled ?? []))
+  const scheduling = $derived(shownMachine === null ? null : new Scheduling(commands, (toast) => toasts.push(toast)))
+  const showing = $derived(router.latest('scheduled-run'))
+  const run = $derived(showing === null ? null : new RunState(showing.machine, showing.id, commands))
   const metered = $derived(covers.shown === 'menu' || route.name === 'start')
 
   $effect(() => {
@@ -281,7 +293,13 @@
     }
   })
 
-  const kept = (state: IssuesState | IssueState | null) => {
+  $effect(() => {
+    if (scheduled !== null && scheduling !== null) {
+      untrack(() => scheduling.seen())
+    }
+  })
+
+  const kept = (state: IssuesState | IssueState | RunState | null) => {
     if (state === null) {
       return
     }
@@ -292,6 +310,8 @@
   $effect(() => kept(issues))
 
   $effect(() => kept(issue))
+
+  $effect(() => kept(run))
 
   $effect(() => {
     const connected = current.connection.state === 'connected'
@@ -459,11 +479,15 @@
   })
 
   const load = async () => {
-    const [list, state, agents] = await Promise.all([
+    const [list, state, agents, entries] = await Promise.all([
       commands.machinesList(),
       commands.connectionState(),
       commands.agents(),
+      commands.scheduled(),
     ])
+    if (state.machine !== null) {
+      queued = { machine: state.machine, entries }
+    }
     const known = remember(list)
     const first = firstToConnect(known, state)
     show(first === null ? screen(state, agents) : connecting(first))
@@ -490,6 +514,20 @@
     Promise.all([commands.machinesList().then(remember), demoExit.switched(from, join(machine))]).catch(toasts.failed)
   }
 
+  const enterSection = (id: EntryId) => {
+    covers.shut()
+    if (id === entryOf(route.name)) {
+      return
+    }
+    if (id === 'agents') {
+      router.root()
+    } else {
+      router.settle({ name: 'scheduled' })
+    }
+  }
+
+  const openRun = (machine: number, id: number, label: string) => router.go({ name: 'scheduled-run', machine, id, label })
+
   const goFromCover = (next: Route) => {
     covers.shut()
     side(next)
@@ -512,6 +550,7 @@
     const listening = [
       events.connectionChanged.listen((event) => show(apply(current, event.payload))),
       events.agentsChanged.listen((event) => show(apply(current, event.payload))),
+      events.scheduledChanged.listen((event) => (queued = event.payload)),
       events.paneStatusChanged.listen((event) => {
         if (chat !== null && touches(event.payload, chat.machine, chat.pane)) {
           void chat.refresh()
@@ -537,7 +576,7 @@
     bind:height={barHeight}
     menuOpen={covers.shown === 'menu'}
     onmenu={steered ? () => covers.menu() : undefined}
-    onpick={steered ? (from) => covers.picker(from) : undefined}
+    onpick={pickable(split, route.name) ? (from) => covers.picker(from) : undefined}
     onleave={() => void demoExit.leave().catch(toasts.failed)}
   />
 {/snippet}
@@ -550,9 +589,11 @@
     {closer}
     {selected}
     below={barHeight}
+    {failed}
     onopen={choose}
     onstart={start}
     onmachines={() => covers.picker()}
+    onscheduled={() => router.settle({ name: 'scheduled' })}
   />
 {/snippet}
 
@@ -661,6 +702,23 @@
               onback={goBack}
             />
           {/if}
+        {:else if route.name === 'scheduled'}
+          {#if current.machine !== null}
+            {@const machine = current.machine}
+            <Scheduled
+              entries={scheduled}
+              agents={current.agents}
+              connection={current.connection}
+              {scheduling}
+              below={split ? 0 : barHeight}
+              onopen={open}
+              onrun={(entry) => openRun(machine, entry.id, entry.label)}
+            />
+          {/if}
+        {:else if route.name === 'scheduled-run'}
+          {#if run !== null}
+            <Run {run} title={route.label} {backTo} onback={goBack} />
+          {/if}
         {:else if route.name === 'add-machine'}
           <AddMachine
             taken={machines.map((machine) => machine.name)}
@@ -698,9 +756,10 @@
           demo={barMachine.demo}
           connection={current.connection}
           agents={current.agents}
-          current="agents"
+          current={entryOf(route.name)}
+          failed={failed.length}
           onmachines={() => covers.picker()}
-          onentry={() => covers.shut()}
+          onentry={enterSection}
         />
         {#if usage !== null}
           <UsageFooter {usage} onall={() => goFromCover({ name: 'usage' })} />

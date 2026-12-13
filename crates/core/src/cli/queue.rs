@@ -43,6 +43,8 @@ pub struct Scheduled {
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(default)]
 pub struct Shown {
+    #[cfg_attr(feature = "specta", specta(type = Option<u32>))]
+    pub started: Option<i64>,
     pub result: Option<Outcome>,
     pub note: Option<String>,
 }

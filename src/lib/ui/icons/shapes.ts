@@ -11,6 +11,16 @@ export const icons = {
     { kind: 'line', x1: 6, y1: 6, x2: 6.01, y2: 6 },
     { kind: 'line', x1: 6, y1: 18, x2: 6.01, y2: 18 },
   ],
+  clock: [
+    { kind: 'circle', cx: 12, cy: 12, r: 10 },
+    { kind: 'path', d: 'M12 6v6l4 2' },
+  ],
+  repeat: [
+    { kind: 'path', d: 'm17 2 4 4-4 4' },
+    { kind: 'path', d: 'M3 11v-1a4 4 0 0 1 4-4h14' },
+    { kind: 'path', d: 'm7 22-4-4 4-4' },
+    { kind: 'path', d: 'M21 13v1a4 4 0 0 1-4 4H3' },
+  ],
   'loader-circle': [{ kind: 'path', d: 'M21 12a9 9 0 1 1-6.219-8.56' }],
   'scan-qr-code': [
     { kind: 'path', d: 'M17 12v4a1 1 0 0 1-1 1h-4' },

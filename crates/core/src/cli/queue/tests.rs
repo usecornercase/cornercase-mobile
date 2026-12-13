@@ -307,13 +307,13 @@ mod showing {
                 checks: Some("passed".to_owned()),
             }),
         };
-        assert_eq!(shown, Shown { result: Some(expected), note: None });
+        assert_eq!(shown, Shown { started: Some(1_797_156_000), result: Some(expected), note: None });
     }
 
     #[test]
     fn reads_why_a_run_has_no_result() {
         let shown: Shown = serde_json::from_str(SHOW_NONE).expect("a shown entry");
         let note = Some("the run failed before the agent started".to_owned());
-        assert_eq!(shown, Shown { result: None, note });
+        assert_eq!(shown, Shown { started: Some(1_797_138_000), result: None, note });
     }
 }

@@ -138,7 +138,7 @@ describe('App wiring', () => {
 
   it('keeps the drawer mounted while the menu may open, out of the screens that slide, with the menu of the shown machine', () => {
     expect(source).toContain(
-      '{#if steered} <Drawer open={covers.shown === \'menu\'} {pull} label="Menu" bind:width={menuWidth} onclose={() => covers.shut()}> <Menu machineName={barMachine.name} demo={barMachine.demo} connection={current.connection} agents={current.agents} current="agents" onmachines={() => covers.picker()} onentry={() => covers.shut()} /> {#if usage !== null} <UsageFooter {usage} onall={() => goFromCover({ name: \'usage\' })} /> {/if} </Drawer> {/if}',
+      '{#if steered} <Drawer open={covers.shown === \'menu\'} {pull} label="Menu" bind:width={menuWidth} onclose={() => covers.shut()}> <Menu machineName={barMachine.name} demo={barMachine.demo} connection={current.connection} agents={current.agents} current={entryOf(route.name)} failed={failed.length} onmachines={() => covers.picker()} onentry={enterSection} /> {#if usage !== null} <UsageFooter {usage} onall={() => goFromCover({ name: \'usage\' })} /> {/if} </Drawer> {/if}',
     )
     expect(source).toContain('const steered = $derived(menuable(split, route.name))')
     expect(source).toContain('const covers = new Covers()')
@@ -198,16 +198,16 @@ describe('App wiring', () => {
   })
 
   it('loads the agents with the state, and never the session', () => {
-    expect(source).toContain('commands.connectionState(), commands.agents(), ])')
+    expect(source).toContain('commands.connectionState(), commands.agents(), commands.scheduled(), ])')
     expect(source).toContain('screen(state, agents)')
     expect(source).not.toMatch(/session/i)
   })
 
   it('shows the connection bar on home, an agent and a terminal of another machine in one pane, and puts the board, the agent and the toasts below it', () => {
     expect(source).toContain("const chatty = $derived(route.name === 'agent' || route.name === 'terminal')")
-    expect(source).toContain("const barred = $derived(!split && (route.name === 'home' || chatty))")
+    expect(source).toContain("const barred = $derived(!split && (route.name === 'home' || route.name === 'scheduled' || chatty))")
     expect(source).toContain(
-      "{#snippet bar()} <ConnectionBar connection={current.connection} machineName={barMachine.name} demo={barMachine.demo} bind:height={barHeight} menuOpen={covers.shown === 'menu'} onmenu={steered ? () => covers.menu() : undefined} onpick={steered ? (from) => covers.picker(from) : undefined} onleave={() => void demoExit.leave().catch(toasts.failed)} /> {/snippet}",
+      "{#snippet bar()} <ConnectionBar connection={current.connection} machineName={barMachine.name} demo={barMachine.demo} bind:height={barHeight} menuOpen={covers.shown === 'menu'} onmenu={steered ? () => covers.menu() : undefined} onpick={pickable(split, route.name) ? (from) => covers.picker(from) : undefined} onleave={() => void demoExit.leave().catch(toasts.failed)} /> {/snippet}",
     )
     expect(source).toContain('{:else} {#if barred} {@render bar()} {/if} <div class="page"')
     expect(source).toContain(
@@ -215,7 +215,7 @@ describe('App wiring', () => {
     )
     expect(source).toContain('{:else} <NoMachines onadded={added} ondemo={() => void tryDemo().catch(toasts.failed)} /> {/if}')
     expect(source).toContain(
-      '{#snippet board()} <Board machine={current.machine} agents={current.agents} connection={current.connection} {closer} {selected} below={barHeight} onopen={choose} onstart={start} onmachines={() => covers.picker()} /> {/snippet}',
+      "{#snippet board()} <Board machine={current.machine} agents={current.agents} connection={current.connection} {closer} {selected} below={barHeight} {failed} onopen={choose} onstart={start} onmachines={() => covers.picker()} onscheduled={() => router.settle({ name: 'scheduled' })} /> {/snippet}",
     )
     expect(source).toContain(
       'const toastsBelow = $derived(viewed !== undefined ? terminalHead : barred ? barHeight : 0)',
@@ -381,7 +381,7 @@ describe('App wiring', () => {
 
   it('shows the usage of the shown machine under its name, read while connected', () => {
     expect(source).toContain(
-      "{:else if route.name === 'usage'} {#if usage !== null} <Usage {usage} machineName={barMachine.name} connected={current.connection.state === 'connected'} {backTo} onback={goBack} /> {/if} {:else if route.name === 'add-machine'}",
+      "{:else if route.name === 'usage'} {#if usage !== null} <Usage {usage} machineName={barMachine.name} connected={current.connection.state === 'connected'} {backTo} onback={goBack} /> {/if} {:else if route.name === 'scheduled'}",
     )
   })
 
@@ -395,7 +395,7 @@ describe('App wiring', () => {
       'const issue = $derived(shown === null ? null : new IssueState(shown.machine, shown, commands))',
     )
     expect(source).toContain(
-      'const kept = (state: IssuesState | IssueState | null) => { if (state === null) { return } untrack(() => void state.load()) return () => state.stop() }',
+      'const kept = (state: IssuesState | IssueState | RunState | null) => { if (state === null) { return } untrack(() => void state.load()) return () => state.stop() }',
     )
     expect(source).toContain('$effect(() => kept(issues)) $effect(() => kept(issue))')
   })
@@ -470,10 +470,52 @@ describe('App wiring', () => {
     expect(source).toContain(
       "const goBack = () => { const top = router.current.name if (top === 'change') { changes?.closeDiff() } if (top === 'file') { files?.closeFile() } router.back() }",
     )
-    expect(source.match(/onback=\{goBack\}/g)).toHaveLength(11)
+    expect(source.match(/onback=\{goBack\}/g)).toHaveLength(12)
     expect(source).not.toContain('onback={() =>')
     expect(source).not.toContain('leaveDiff')
     expect(source).not.toContain('leaveFile')
+  })
+
+  it('keeps the queue of the machine that sent it, read at the first load and on every change', () => {
+    expect(source).toContain('let queued = $state<ScheduledChanged | null>(null)')
+    expect(source).toContain('if (state.machine !== null) { queued = { machine: state.machine, entries } }')
+    expect(source).toContain('events.scheduledChanged.listen((event) => (queued = event.payload)),')
+    expect(source).toContain(
+      'const scheduled = $derived(queued !== null && queued.machine === current.machine ? queued.entries : null)',
+    )
+    expect(source).toContain('const failed = $derived(failing(scheduled ?? []))')
+  })
+
+  it('runs, pauses and resumes for the shown machine, freeing a busy entry once a new list arrives', () => {
+    expect(source).toContain(
+      'const scheduling = $derived(shownMachine === null ? null : new Scheduling(commands, (toast) => toasts.push(toast)))',
+    )
+    expect(source).toContain(
+      '$effect(() => { if (scheduled !== null && scheduling !== null) { untrack(() => scheduling.seen()) } })',
+    )
+  })
+
+  it('shows the scheduled work under the bar, and the run asked for while it is in the stack', () => {
+    expect(source).toContain(
+      "{:else if route.name === 'scheduled'} {#if current.machine !== null} {@const machine = current.machine} <Scheduled entries={scheduled} agents={current.agents} connection={current.connection} {scheduling} below={split ? 0 : barHeight} onopen={open} onrun={(entry) => openRun(machine, entry.id, entry.label)} /> {/if} {:else if route.name === 'scheduled-run'} {#if run !== null} <Run {run} title={route.label} {backTo} onback={goBack} /> {/if} {:else if route.name === 'add-machine'}",
+    )
+    expect(source).toContain("const showing = $derived(router.latest('scheduled-run'))")
+    expect(source).toContain(
+      'const run = $derived(showing === null ? null : new RunState(showing.machine, showing.id, commands))',
+    )
+    expect(source).toContain('$effect(() => kept(issue)) $effect(() => kept(run))')
+    expect(source).toContain(
+      "const openRun = (machine: number, id: number, label: string) => router.go({ name: 'scheduled-run', machine, id, label })",
+    )
+    expect(source).toContain(
+      "const barred = $derived(!split && (route.name === 'home' || route.name === 'scheduled' || chatty))",
+    )
+  })
+
+  it('enters a section of the menu over the board, and stays when it is already there', () => {
+    expect(source).toContain(
+      "const enterSection = (id: EntryId) => { covers.shut() if (id === entryOf(route.name)) { return } if (id === 'agents') { router.root() } else { router.settle({ name: 'scheduled' }) } }",
+    )
   })
 
   it('makes both states of the entered workspace together, under either tab, a diff and a file', () => {

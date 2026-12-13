@@ -1335,11 +1335,13 @@ export type Shape_Serialize = {
 export type Shown = Shown_Serialize | Shown_Deserialize;
 
 export type Shown_Deserialize = {
+	started?: number | null,
 	result?: Outcome_Deserialize | null,
 	note?: string | null,
 };
 
 export type Shown_Serialize = {
+	started: number | null,
 	result: Outcome_Serialize | null,
 	note: string | null,
 };
