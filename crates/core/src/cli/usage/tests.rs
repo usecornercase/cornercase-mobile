@@ -184,6 +184,7 @@ mod every_machine {
     #[rstest]
     #[case::an_earlier_reading(Some("2026-12-13T10:00:00.000Z"), 7)]
     #[case::no_reading(None, 7)]
+    #[case::the_same_reading(Some("2026-12-13T11:00:00.000Z"), 7)]
     #[case::a_later_reading(Some("2026-12-13T12:00:00.000Z"), 50)]
     fn takes_the_numbers_of_the_most_recent_reading(#[case] read_at: Option<&str>, #[case] expected: u16) {
         let value = json!({

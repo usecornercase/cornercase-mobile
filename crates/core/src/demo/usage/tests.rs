@@ -59,3 +59,28 @@ async fn tells_the_signed_out_account_apart() {
     assert_eq!(read[2].notice.as_deref(), Some("not signed in"));
     assert_eq!(read[0].plan.as_deref(), Some("max"));
 }
+
+fn seconds_of(stamp: &str) -> i64 {
+    let number = |range: std::ops::Range<usize>| stamp[range].parse::<i64>().expect("a number in the stamp");
+    let (year, month, day) = (number(0..4), number(5..7), number(8..10));
+    let (year, month) = if month <= 2 { (year - 1, month + 9) } else { (year, month - 3) };
+    let era = year.div_euclid(400);
+    let of_era = year - era * 400;
+    let of_year = (153 * month + 2) / 5 + day - 1;
+    let days = era * 146_097 + of_era * 365 + of_era / 4 - of_era / 100 + of_year;
+    days * 86_400 + number(11..13) * 3_600 + number(14..16) * 60 + number(17..19)
+}
+
+#[tokio::test]
+async fn resets_each_limit_after_its_minutes() {
+    let read = accounts(false, false).await;
+    let minutes: Vec<Vec<i64>> = read
+        .iter()
+        .map(|account| {
+            let read_at = seconds_of(account.read_at.as_deref().expect("every account was read"));
+            let resets = account.limits.iter().filter_map(|limit| limit.resets_at.as_deref());
+            resets.map(|resets_at| (seconds_of(resets_at) - read_at) / 60).collect()
+        })
+        .collect();
+    assert_eq!(minutes, [vec![134, 4560, 4560], vec![263, 4560], vec![], vec![221, 6360]]);
+}
