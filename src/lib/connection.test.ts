@@ -219,6 +219,16 @@ describe('onTheBar', () => {
   })
 })
 
+describe('pairedName', () => {
+  it.each<[string, { name: string; demo: boolean }, string | null]>([
+    ['the name of a machine', { name: 'MacBook', demo: false }, 'MacBook'],
+    ['nothing for the demo', { name: 'Demo machine', demo: true }, null],
+    ['nothing while the name is not known', { name: '', demo: false }, null],
+  ])('gives %s', (_, shown, name) => {
+    expect(connection.pairedName(shown)).toBe(name)
+  })
+})
+
 describe('routeAddress', () => {
   it.each([
     ['ws://192.168.1.20:7000/', '192.168.1.20:7000'],

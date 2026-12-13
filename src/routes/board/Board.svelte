@@ -14,6 +14,7 @@
   import { rowGesture } from '../../lib/rowSwipe'
   import Button from '../../lib/ui/Button.svelte'
   import CloseConfirm from '../../lib/ui/CloseConfirm.svelte'
+  import Emblem from '../../lib/ui/Emblem.svelte'
   import Mark from '../../lib/ui/Mark.svelte'
   import SearchField from '../../lib/ui/SearchField.svelte'
   import { ENTER_MS, prefersReducedMotion } from '../../lib/ui/motion'
@@ -24,6 +25,9 @@
 
   const TICK_MS = 30_000
 
+  const PAIRED =
+    'No agents are running there yet. Start one from here, or from an issue; the ones you start on the computer show up too.'
+
   let {
     machine,
     agents,
@@ -32,8 +36,10 @@
     selected = null,
     below = 0,
     failed = [],
+    paired = null,
     onopen,
     onstart,
+    onissues,
     onmachines,
     onscheduled,
     press,
@@ -46,8 +52,10 @@
     selected?: number | null
     below?: number
     failed?: Entry[]
+    paired?: string | null
     onopen: (pane: number) => void
     onstart: () => void
+    onissues: () => void
     onmachines: () => void
     onscheduled: () => void
     press: PressKey
@@ -199,6 +207,12 @@
     <div class="waiting">
       <Mark unit={5} pulsing={connection.state === 'connecting'} />
     </div>
+  {:else if agents.length === 0 && failed.length === 0 && paired !== null}
+    <Emblem icon="layout-grid" tone="brand" title="{paired} is paired" lines={[PAIRED]} />
+    <div class="first">
+      <Button resting={connection.state !== 'connected'} onclick={onstart}>Start an agent</Button>
+      <Button tone="link" resting={connection.state !== 'connected'} onclick={onissues}>Start from an issue</Button>
+    </div>
   {:else if agents.length === 0 && failed.length === 0}
     <p class="empty">No agents running.</p>
   {:else}
@@ -302,6 +316,13 @@
     margin: 40px 0 0;
     color: var(--muted);
     text-align: center;
+  }
+
+  .first {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--gap);
   }
 
   .choose {

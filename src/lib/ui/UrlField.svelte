@@ -11,27 +11,20 @@
     error = null,
     disabled = false,
     onscanned,
+    scanner = new Scanner(barcode, pageClasses),
   }: {
     value?: string
     error?: string | null
     disabled?: boolean
     onscanned: (url: string) => void
+    scanner?: Scanner
   } = $props()
 
-  const scanner = new Scanner(barcode, pageClasses)
-
   $effect(() => () => void scanner.stop())
-
-  const scan = async () => {
-    const url = await scanner.scan()
-    if (url !== null) {
-      onscanned(url)
-    }
-  }
 </script>
 
 <div class="url">
-  <Button tone="plain" resting={disabled} onclick={() => void scan()}>
+  <Button tone="plain" resting={disabled} onclick={() => void scanner.scanTo(onscanned)}>
     <Icon name="scan-qr-code" size={18} />
     Scan QR code
   </Button>

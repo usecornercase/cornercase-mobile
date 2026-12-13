@@ -1,4 +1,5 @@
-import type { CommandError, MergeView, SameWhy } from './bindings'
+import type { CommandError, ErrorCode, MergeView, ReachView, SameWhy } from './bindings'
+import { routeAddress } from './connection'
 
 export type Checked = { ok: true; url: string } | { ok: false; error: string }
 
@@ -21,6 +22,8 @@ export const NAME_TAKEN = 'another machine already has that name'
 
 export const UNCHECKED = 'cornercase did not answer, so it could not be asked which machine it is.'
 export const NEW_MACHINE = 'Add as a new machine'
+
+export const NO_ANSWER: ErrorCode = 'connect'
 
 const NAME = 'Name'
 
@@ -65,14 +68,24 @@ const isTaken = (name: string, taken: readonly string[]) => taken.some((other) =
 
 const cut = (name: string) => [...name.trim()].slice(0, LONGEST_NAME).join('').trim()
 
-const suggested = (raw: string, taken: readonly string[]) => {
+const codeUrl = (raw: string) => {
   const checked = checkUrl(raw)
-  if (!checked.ok) {
-    return ''
-  }
-  const url = new URL(checked.url)
-  const named = cut(url.searchParams.get('name') ?? '')
-  return named !== '' && !isTaken(named, taken) ? named : url.hostname
+  return checked.ok ? new URL(checked.url) : null
+}
+
+const named = (url: URL, taken: readonly string[]) => {
+  const name = cut(url.searchParams.get('name') ?? '')
+  return name !== '' && !isTaken(name, taken) ? name : null
+}
+
+const suggested = (raw: string, taken: readonly string[]) => {
+  const url = codeUrl(raw)
+  return url === null ? '' : (named(url, taken) ?? url.hostname)
+}
+
+export const givenName = (raw: string, taken: readonly string[] = []) => {
+  const url = codeUrl(raw)
+  return url !== null && named(url, taken) !== null
 }
 
 export const nameFor = (name: string, url: string, taken: readonly string[] = []) =>
@@ -120,3 +133,12 @@ export const fieldOf = (error: CommandError): Field => {
   }
   return error.code.startsWith('name_') ? 'name' : 'form'
 }
+
+export const reachText = (reach: ReachView): string | null => {
+  if (reach.lan) {
+    return reach.tailscale ? 'On Wi-Fi, and on Tailscale when you are away' : 'On Wi-Fi. Away from it, both need Tailscale on.'
+  }
+  return reach.tailscale ? 'On Tailscale, wherever you are' : null
+}
+
+export const codeLine = (url: string) => `${routeAddress(url)} · from the camera`

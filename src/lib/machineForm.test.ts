@@ -212,6 +212,42 @@ describe('mergedText', () => {
   })
 })
 
+describe('reachText', () => {
+  it.each<[string, boolean, boolean, string | null]>([
+    ['a LAN and a Tailscale address', true, true, 'On Wi-Fi, and on Tailscale when you are away'],
+    ['a LAN address alone', true, false, 'On Wi-Fi. Away from it, both need Tailscale on.'],
+    ['a Tailscale address alone', false, true, 'On Tailscale, wherever you are'],
+    ['neither', false, false, null],
+  ])('tells how a code with %s is reached', (_, lan, tailscale, text) => {
+    expect(form.reachText({ lan, tailscale })).toBe(text)
+  })
+})
+
+describe('codeLine', () => {
+  it('shows the first address of the code and where it came from, never its secrets or its name', () => {
+    const line = form.codeLine(named('Studio'))
+    expect(line).toBe('192.168.1.20:47682 · from the camera')
+    expect(line).not.toMatch(/code=|fp=|name=|4f9a/)
+  })
+})
+
+describe('givenName', () => {
+  it.each<[string, string, string[], boolean]>([
+    ['the name of the code', named('Studio'), [], true],
+    ['a name of the code already taken', named('Studio'), ['studio'], false],
+    ['a code without a name', URL_TEXT, [], false],
+    ['no code at all', '', [], false],
+  ])('says whether the machine is named after %s', (_, url, taken, given) => {
+    expect(form.givenName(url, taken)).toBe(given)
+  })
+})
+
+describe('NO_ANSWER', () => {
+  it('is the code of a pairing that reached no address', () => {
+    expect(form.NO_ANSWER).toBe('connect')
+  })
+})
+
 describe('the texts of adding a machine', () => {
   it('speak of the machine and its code, never of routes, URLs or the bridge', () => {
     const texts = [form.EMPTY, form.OLD_CODE, form.NO_SCHEME, form.NOT_A_URL, form.NO_CODE, form.UNCHECKED]

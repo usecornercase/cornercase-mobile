@@ -124,3 +124,28 @@ mod reach {
         assert!(Reach::Tailscale < Reach::Other);
     }
 }
+
+mod reaches {
+    use rstest::rstest;
+
+    use super::*;
+
+    const LAN: (bool, bool) = (true, false);
+    const TAILNET: (bool, bool) = (false, true);
+    const BOTH: (bool, bool) = (true, true);
+    const NEITHER: (bool, bool) = (false, false);
+
+    #[rstest]
+    #[case::a_lan_and_a_tailscale_address(&["192.168.1.20", "100.101.102.103"], BOTH)]
+    #[case::a_lan_address_alone(&["10.0.0.4"], LAN)]
+    #[case::a_tailscale_address_alone(&["100.64.0.1"], TAILNET)]
+    #[case::a_tailscale_v6_address(&["fd7a:115c:a1e0::1"], TAILNET)]
+    #[case::a_name(&["studio.local"], NEITHER)]
+    #[case::a_public_address_beside_a_lan_one(&["8.8.8.8", "172.16.0.1"], LAN)]
+    #[case::no_routes(&[], NEITHER)]
+    fn says_which_kinds_of_address_the_routes_have(#[case] hosts: &[&str], #[case] expected: (bool, bool)) {
+        let routes: Vec<Route> = hosts.iter().map(|host| cli(host, 8765, None)).collect();
+        let (lan, tailscale) = expected;
+        assert_eq!(crate::machines::reaches(&routes), Reaches { lan, tailscale });
+    }
+}

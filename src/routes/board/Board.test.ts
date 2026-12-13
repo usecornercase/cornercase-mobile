@@ -63,6 +63,7 @@ const draw = (
   closer: CloseAgent | null = null,
   selected: number | null = null,
   failed: Entry[] = [],
+  paired: string | null = null,
 ) =>
   render(Board, {
     props: {
@@ -73,8 +74,10 @@ const draw = (
       selected,
       below,
       failed,
+      paired,
       onopen: () => {},
       onstart: () => {},
+      onissues: () => {},
       onmachines: () => {},
       onscheduled: () => {},
       press: () => new Promise<never>(() => {}),
@@ -120,6 +123,53 @@ describe('Board', () => {
   it('says so when no agent runs', () => {
     expect(draw([])).toMatch(/<p class="empty svelte-[\w-]+">No agents running\.<\/p>/)
     expect(draw([])).not.toContain('<ul')
+  })
+
+  const paired = (connection: ConnectionView_Serialize = CONNECTED, failed: Entry[] = []) =>
+    draw([], connection, 0, 1, null, null, failed, 'Studio')
+
+  const firstButtons = (body: string) =>
+    [...body.matchAll(/<button class="button (\w+) svelte-[\w-]+( resting)?"[^>]*>(?:<!--[^>]*-->| )*([^<]+)</g)]
+      .map((match) => [match[3], match[1], match[2] !== undefined])
+
+  it('says a paired machine is ready when no agent runs there, and offers starting one or one from an issue', () => {
+    const body = paired()
+    expect(body).toMatch(/<div class="disc svelte-[\w-]+ brand">/)
+    expect(body).toMatch(/<h2 class="title svelte-[\w-]+">Studio is paired<\/h2>/)
+    expect(body).toContain(
+      'No agents are running there yet. Start one from here, or from an issue; the ones you start on the computer show up too.',
+    )
+    expect(firstButtons(body)).toEqual([
+      ['Start an agent', 'primary', false],
+      ['Start from an issue', 'link', false],
+    ])
+    expect(body).not.toContain('No agents running.')
+  })
+
+  it('rests both while the machine is not connected', () => {
+    expect(firstButtons(paired({ state: 'connecting' }))).toEqual([
+      ['Start an agent', 'primary', true],
+      ['Start from an issue', 'link', true],
+    ])
+  })
+
+  it('starts an agent and lists the issues from the empty board', () => {
+    expect(flat(boardSource)).toContain(
+      '<Button resting={connection.state !== \'connected\'} onclick={onstart}>Start an agent</Button> <Button tone="link" resting={connection.state !== \'connected\'} onclick={onissues}>Start from an issue</Button>',
+    )
+  })
+
+  it('keeps the plain line for the demo, with no buttons', () => {
+    const body = draw([])
+    expect(body).not.toContain('is paired')
+    expect(body).not.toContain('Start an agent')
+  })
+
+  it('lists the failed entries of a paired machine instead', () => {
+    const failed = [entry(31, { label: 'Nightly dependency bump', state: 'failed', at: (NOW - 6 * 3_600_000) / 1000 })]
+    const body = paired(CONNECTED, failed)
+    expect(body).not.toContain('is paired')
+    expect(body).toContain('Nightly dependency bump')
   })
 
   it('lists a failed scheduled entry without any agent, under Waiting, with the search', () => {

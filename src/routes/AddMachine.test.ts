@@ -34,11 +34,11 @@ describe('AddMachine', () => {
   })
 
   it('opens the form at once, in a card under its heading', async () => {
-    expect(await screen()).toMatch(/<h2 class="heading adding svelte-[\w-]+">Add machine<\/h2> <form class="form/)
+    expect(await screen()).toMatch(/<h2 class="heading svelte-[\w-]+">Add machine<\/h2>(<!--[^>]*-->)* <form class="form/)
   })
 
   it('goes back on the form’s Cancel, and passes the names taken', () => {
-    expect(flat(addMachineSource)).toContain('<MachineForm {taken} {onadded} onrouted={() => onrouted()} oncancel={onback} />')
+    expect(flat(addMachineSource)).toContain('<MachineForm {taken} heading="Add machine" {onadded} onrouted={() => onrouted()} oncancel={onback} />')
   })
 
   it('shows the fingerprint of this device in monospace', async () => {

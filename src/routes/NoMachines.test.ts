@@ -13,6 +13,8 @@ import MachineForm from './MachineForm.svelte'
 import NoMachines from './NoMachines.svelte'
 import formSource from './MachineForm.svelte?raw'
 import noMachinesSource from './NoMachines.svelte?raw'
+import unreachableSource from '../lib/ui/Unreachable.svelte?raw'
+import contractSource from '../../crates/core/src/cli/contract.rs?raw'
 
 type Permission = Awaited<ReturnType<ScannerApi['checkPermissions']>>
 
@@ -43,30 +45,52 @@ const flat = (text: string) => text.replace(/\s+/g, ' ')
 const button = (body: string, label: string) =>
   body.match(new RegExp(`<button class="([^"]*)" type="(\\w+)"[^>]*>(?:<!--[^>]*-->| )*${label}<!---->`))
 
+const words = (markup: string) =>
+  markup
+    .replace(/<svg[^]*?<\/svg>/g, '')
+    .replace(/<!--[^]*?-->/g, '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+const newest = () => {
+  const since = /const SINCE[^=]*=([^;]*);/.exec(contractSource)?.[1] ?? ''
+  const versions = [...since.matchAll(/"(\d+)\.(\d+)\.(\d+)"/g)].map((match) => match.slice(1).map(Number))
+  const [highest] = versions.sort((a, b) => b[0] - a[0] || b[1] - a[1] || b[2] - a[2])
+  return highest.join('.')
+}
+
 describe('NoMachines', () => {
   const body = render(NoMachines, { props: { onadded: () => {}, ondemo: () => {} } }).body
 
-  it('offers adding a machine, ready to be pressed', () => {
-    const add = button(body, 'Add machine')
-    expect(add?.[1]).toMatch(/^button primary svelte-[\w-]+$/)
-    expect(add?.[2]).toBe('button')
-    expect(add?.[0]).not.toMatch(/disabled|aria-/)
+  it('says what the app is under the brand, then how to pair a computer, step by step', () => {
+    expect(words(body)).toBe(
+      [
+        'cornercase Follow, answer and start your agents from your phone.',
+        'Pair your computer',
+        '1 Open cornercase on your computer Linux or macOS, version 0.14.13 or later',
+        '2 Settings › Remote › Phone app Turn it on and it shows a code',
+        '3 Scan that code With the phone on the same Wi-Fi, or on Tailscale',
+        'Scan the code Paste the code instead',
+        'No machine nearby? Try a demo',
+        'New to cornercase? usecornercase.dev',
+      ].join(' '),
+    )
   })
 
-  it('keeps only Add machine in the card, and offers the demo as a line of text under it', () => {
+  it('asks for the version of cornercase the app needs, the newest it relies on', () => {
+    expect(body).toContain(`version ${newest()} or later`)
+  })
+
+  it('scans first, with the primary ready to be pressed, and offers pasting, the demo and the site as links', () => {
     expect(body).toMatch(
-      /Add machine<!----><\/button><!----><\/div><!--\]--><!----><\/div><!----> <!--\[0?--><p class="offer svelte-[\w-]+">No machine nearby\? <button class="button link svelte-[\w-]+" type="button">(?:<!--[^>]*-->| )*Try a demo<!---->/,
+      /<button class="button primary svelte-[\w-]+" type="button">(?:<!--[^>]*-->| )*<svg[^]*?<\/svg><!----> Scan the code<!---->/,
     )
-    expect(body.match(/<button/g)).toHaveLength(2)
-  })
-
-  it('asks for the demo on Try a demo, and hides the line with the form', () => {
-    const markup = flat(noMachinesSource)
-    expect(markup).toContain(
-      '<Button onclick={() => (open = true)}>Add machine</Button> </div> {/if} </Glass> {#if !open} <DemoOffer {ondemo} /> {/if} </div>',
-    )
-    expect(markup).toContain('.card { display: flex; flex-direction: column; gap: var(--inset);')
-    expect(markup).toContain('.actions { display: flex; justify-content: center; padding: 0 var(--inset-card) var(--inset-card); }')
+    expect(button(body, 'Paste the code instead')?.[1]).toMatch(/^button link svelte-[\w-]+$/)
+    expect(button(body, 'Try a demo')?.[1]).toMatch(/^button link svelte-[\w-]+$/)
+    expect(button(body, 'usecornercase.dev')?.[1]).toMatch(/^button link svelte-[\w-]+$/)
+    expect(body.match(/<button/g)).toHaveLength(4)
+    expect(body).not.toMatch(/disabled|aria-(disabled|busy)/)
   })
 
   it('shows no form yet', () => {
@@ -74,18 +98,45 @@ describe('NoMachines', () => {
     expect(body).not.toContain('Machine code')
   })
 
-  it('sends to Phone app in cornercase for the code, never to the bridge', () => {
-    expect(body).toContain('It needs Phone app turned on in cornercase › Settings › Remote on your computer (Linux or macOS), and the code it shows.')
-    const sources = [noMachinesSource, formSource, urlFieldSource, overlaySource]
-    expect(sources.filter((source) => /bridge/i.test(source))).toEqual([])
+  const markup = flat(noMachinesSource)
+
+  it('opens the form with the code scanned, or empty to paste one, and goes back to the steps on Cancel', () => {
+    expect(markup).toContain('<Button onclick={() => void scanner.scanTo((url) => (open = { scanned: url }))}>')
+    expect(markup).toContain('<Button tone="link" onclick={() => (open = {})}>Paste the code instead</Button>')
+    expect(markup).toContain(
+      '<MachineForm heading="Add machine" scanned={open.scanned} {scanner} {onadded} onrouted={onadded} oncancel={() => (open = null)} />',
+    )
   })
 
-  it('swaps the button for the form inside the card, under the emblem, and back on Cancel', () => {
-    const markup = flat(noMachinesSource)
+  it('shows why the camera did not open under Scan the code', () => {
+    expect(markup).toContain('Scan the code </Button> <ScanOverlay {scanner} />')
+  })
+
+  it('hides the tagline, the demo and the foot with the form, and keeps the wordmark for the screen readers', () => {
+    expect(markup).toContain('{:else} <Mark unit={3} /> <h1 class="spoken"><Wordmark size={22} /></h1> {/if} </header>')
     expect(markup).toContain(
-      '<Emblem icon="server" title="No machines yet" lines={LINES} /> {#if open} <MachineForm {onadded} onrouted={onadded} oncancel={() => (open = false)} /> {:else}',
+      '</Glass> {#if open === null} <DemoOffer {ondemo} /> {/if} </div> {#if open === null} <p class="foot">',
     )
-    expect(markup).toContain('<Button onclick={() => (open = true)}>Add machine</Button>')
+  })
+
+  it('opens the site in the browser', () => {
+    expect(markup).toContain("const SITE = 'https://usecornercase.dev'")
+    expect(markup).toContain('<Button tone="link" onclick={() => void follow(opener, SITE)}>usecornercase.dev</Button>')
+  })
+
+  it.each([
+    '.tagline { max-width: 330px; margin: 0; color: var(--soft); font-size: 16px; text-align: center; text-wrap: pretty; }',
+    '.heading { margin: 0; color: var(--text); font-size: 17px; font-weight: 600; }',
+    'min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));',
+    'margin: auto 0 0; color: var(--muted); font-size: 14px;',
+  ])('holds %s', (text) => {
+    expect(markup).toContain(text)
+  })
+
+  it('sends to Phone app in cornercase for the code, never to the bridge', () => {
+    expect(body).toContain('Settings › Remote › Phone app')
+    const sources = [noMachinesSource, formSource, urlFieldSource, overlaySource, unreachableSource]
+    expect(sources.filter((source) => /bridge/i.test(source))).toEqual([])
   })
 })
 
@@ -93,7 +144,13 @@ describe('MachineForm', () => {
   const body = render(MachineForm, { props: { onadded: () => {}, onrouted: () => {}, oncancel: () => {} } }).body
 
   it('is a form', () => {
-    expect(body).toMatch(/^<!--\[--><form class="form svelte-[\w-]+">/)
+    expect(body).toMatch(/^(<!--[^>]*-->| )*<form class="form svelte-[\w-]+" tabindex="-1">/)
+  })
+
+  it('puts its heading above it when given one', () => {
+    const props = { heading: 'Add machine', onadded: () => {}, onrouted: () => {}, oncancel: () => {} }
+    const headed = render(MachineForm, { props }).body
+    expect(headed).toMatch(/^(<!--[^>]*-->)*<h2 class="heading svelte-[\w-]+">Add machine<\/h2>(<!--[^>]*-->)* <form/)
   })
 
   it('asks for the machine code in a field that leaves it as pasted', () => {
@@ -134,7 +191,7 @@ describe('MachineForm', () => {
   })
 
   it('forgets the secret a code was traded for as it goes away', () => {
-    expect(script).toContain('onMount(() => () => void form.close())')
+    expect(script).toContain('return () => { void scanner.stop() void form.close() }')
   })
 
   it('takes no names as taken unless told', () => {
@@ -143,21 +200,55 @@ describe('MachineForm', () => {
 
   it('holds still while adding: fields and Cancel off, the spinner and Adding… on Add', () => {
     expect(script).toContain(
-      '<UrlField bind:value={form.url} error={form.urlError} disabled={form.held} onscanned={(url) => void form.fill(url, taken)} />',
+      '<UrlField bind:value={form.url} error={form.urlError} disabled={form.held} {scanner} onscanned={fill} />',
     )
+    expect(script).toContain('const fill = (url: string) => void form.fill(url, taken)')
     expect(script).toContain(
-      '<Field label="Name" bind:value={form.name} error={form.nameError} placeholder={placeholderName(form.url, taken)} disabled={form.held} />',
+      '<Field label="Name" bind:value={form.name} error={form.nameError} placeholder={placeholderName(form.url, taken)} disabled={form.held} noteId={form.answered === null ? null : `${id}-note`} />',
     )
     expect(script).toContain('<Button tone="plain" resting={form.busy} onclick={oncancel}>Cancel</Button>')
-    expect(script).toContain("<Button type=\"submit\" busy={form.busy}>{form.busy ? 'Adding…' : 'Add'}</Button>")
+    expect(script).toContain('<Button type="submit" busy={form.busy}>{label}</Button>')
+    expect(script).toContain("const label = $derived(form.checking ? 'Checking…' : form.busy ? 'Adding…' : 'Add')")
   })
 
   it('announces a problem of the form below its fields', () => {
     expect(script).toContain('{#if form.formError !== null} <p class="problem" role="alert">{form.formError}</p> {/if}')
   })
 
+  it('checks a code scanned before it opened at once', () => {
+    expect(script).toContain('onMount(() => { if (scanned !== undefined) { fill(scanned) }')
+  })
+
+  it('shows the answer and the code as a read-only line in the place of the code field once a scan answered', () => {
+    expect(script).toContain(
+      '{#if form.answered !== null} <Answered name={form.answered.name} line={reachText(form.answered.reach)} /> <Field label="Machine code" value={codeLine(form.url)} readonly /> {:else} <UrlField',
+    )
+  })
+
+  it('notes under the name where it came from once a scan answered', () => {
+    expect(script).toContain('{#if form.answered !== null} <p class="note" id="{id}-note">{note}</p> {/if}')
+    expect(script).toContain(
+      "const note = $derived(givenName(form.url, taken) ? 'The name cornercase gave it. Change it if you like.' : 'Change it if you like.')",
+    )
+  })
+
+  it('gives the focus back to the form when it comes back from the panel, and never on opening', () => {
+    expect(script).toContain('$effect(() => { if (form.unreachable) { panelled = true } })')
+    expect(script).toContain('const focusBack = (node: HTMLElement) => { if (panelled) { node.focus() } }')
+    expect(script).toContain('<form class="form" tabindex="-1" onsubmit={submit} {@attach focusBack}>')
+    expect(script).toContain('.form:focus { outline: none; }')
+  })
+
+  it('gives its place, heading included, to the panel when the machine did not answer, with the notices of the camera', () => {
+    expect(script).toContain(
+      '{#if form.unreachable} <Unreachable name={form.called} busy={form.busy} onretry={() => void form.retry(taken)} onrescan={() => void scanner.scanTo(fill)} onpaste={() => form.restart()} > <ScanOverlay {scanner} /> </Unreachable> {:else} {#if heading !== undefined} <h2 class="heading">{heading}</h2> {/if} <form',
+    )
+  })
+
   it.each([
     'padding: 0 var(--inset-card) var(--inset-card);',
+    '.heading { margin: 0; padding: var(--inset-card) var(--inset-card) var(--gap); color: var(--text); font-size: 17px; font-weight: 600; }',
+    '.note { margin: -2px 0 0; color: var(--muted); font-size: 13px; }',
     '.problem { margin: 0; color: var(--failed); font-size: 13px; }',
     'justify-content: flex-end; gap: var(--gap);',
   ])('holds %s', (text) => {
@@ -213,13 +304,14 @@ describe('the same machine offer', () => {
 })
 
 describe('scanning a QR code', () => {
-  it('fills the URL with the code read and sends it like a pasted one', async () => {
+  it('fills the URL with the code read and stops at the answer, adding nothing yet', async () => {
     const add = vi.fn(() => Promise.resolve({ status: 'ok' as const, data: 5 }))
     const onadded = vi.fn()
+    const reach = { lan: false, tailscale: false }
     const form = new AddMachine(
       {
         machineAdd: add,
-        machineMatch: () => Promise.resolve({ status: 'ok', data: { found: { kind: 'none' }, checked: true } }),
+        machineMatch: () => Promise.resolve({ status: 'ok', data: { found: { kind: 'none' }, checked: true, reach } }),
         machineMerge: () => Promise.resolve({ status: 'ok', data: { added: [], token_updated: false, skipped: [] } }),
         machineFormClosed: () => Promise.resolve(),
       },
@@ -229,15 +321,19 @@ describe('scanning a QR code', () => {
     )
     const url = await camera('granted', qrCode).scan()
     await form.fill(url ?? '')
-    expect([form.url, add.mock.calls, onadded.mock.calls]).toEqual([SCANNED, [[SCANNED, 'studio.lan']], [[5]]])
+    expect([form.url, form.answered, add.mock.calls, onadded.mock.calls]).toEqual([
+      SCANNED,
+      { name: 'studio.lan', reach },
+      [],
+      [],
+    ])
   })
 
   it('hands the code read to the form, and nothing when there is none', () => {
     const script = flat(urlFieldSource)
-    expect(script).toContain('const scanner = new Scanner(barcode, pageClasses)')
+    expect(script).toContain('scanner = new Scanner(barcode, pageClasses), }')
     expect(script).toContain('$effect(() => () => void scanner.stop())')
-    expect(script).toContain('const url = await scanner.scan() if (url !== null) { onscanned(url) }')
-    expect(script).toContain('<Button tone="plain" resting={disabled} onclick={() => void scan()}>')
+    expect(script).toContain('<Button tone="plain" resting={disabled} onclick={() => void scanner.scanTo(onscanned)}>')
   })
 
   it('shows nothing over the form until a scan starts', () => {

@@ -17,20 +17,25 @@ describe('App', () => {
       /<h1 class="name svelte-[\w-]+"><span class="wordmark svelte-[\w-]+" style="font-size: 22px;">cornercase<\/span><\/h1>/,
     )
     expect(body).toContain('--unit: 5px;')
-    expect(body).toMatch(/<h2 class="title svelte-[\w-]+">No machines yet<\/h2>/)
+    expect(body).toMatch(/<h2 class="heading svelte-[\w-]+">Pair your computer<\/h2>/)
   })
 
-  it('says what a machine is and what it needs', () => {
-    expect(body).toContain('A machine is a computer running cornercase whose agents you follow from here.')
-    expect(body).toContain('It needs Phone app turned on in cornercase › Settings › Remote on your computer (Linux or macOS), and the code it shows.')
+  it('says what the app is and how to pair a computer', () => {
+    expect(body).toContain('Follow, answer and start your agents from your phone.')
+    expect(body).toContain('Settings › Remote › Phone app')
   })
 
-  it('offers adding a machine, ready to be pressed', () => {
-    expect(body).toMatch(/<button class="button primary svelte-[\w-]+" type="button">(<!--[^>]*-->)* Add machine<\/button>/)
+  it('offers scanning the code, ready to be pressed', () => {
+    expect(body).toMatch(/<button class="button primary svelte-[\w-]+" type="button">(?:<!--[^>]*-->| )*<svg[^]*?<\/svg> Scan the code/)
+  })
+
+  it('draws no connection bar and so no menu on the screen with no machines', () => {
+    expect(body).not.toContain('class="bar')
+    expect(body).not.toContain('aria-label="Menu"')
   })
 
   it('neither calls nor listens to Tauri while rendering on the server', () => {
-    expect(render(App).body).toContain('No machines yet')
+    expect(render(App).body).toContain('Pair your computer')
     expect(invoke).not.toHaveBeenCalled()
     expect(listen).not.toHaveBeenCalled()
   })
@@ -77,9 +82,22 @@ describe('App wiring', () => {
 
   it('goes home with a new machine, reloads the machines for its name and connects to it, leaving the demo out of the list', () => {
     expect(source).toContain(
-      'const added = (machine: number) => { const from = current.machine show(connecting(machine)) Promise.all([commands.machinesList().then(remember), demoExit.switched(from, join(machine))]).catch(toasts.failed) }',
+      'const added = (machine: number) => { const from = current.machine const first = firstMachine(machines) show(connecting(machine)) tip.offer(first) Promise.all([commands.machinesList().then(remember), demoExit.switched(from, join(machine))]).catch(toasts.failed) }',
     )
     expect(source).toContain('const barMachine = $derived(onTheBar(machines, current.machine))')
+  })
+
+  it('offers the tip of the menu for the first machine, and ends it off the board or under a cover', () => {
+    expect(source).toContain('const tip = new Tip()')
+    expect(source).toContain(
+      "$effect(() => { const onBoard = route.name === 'home' && covers.shown === null untrack(() => tip.see(onBoard)) })",
+    )
+  })
+
+  it('opens the issues of the machine from the empty board, beside Start', () => {
+    expect(source).toContain(
+      "const startFromIssue = () => { if (current.machine !== null) { side({ name: 'issues', machine: current.machine }) } }",
+    )
   })
 
   it('reads the machines before the first screen, so saved machines never show the empty screen', () => {
@@ -250,7 +268,7 @@ describe('App wiring', () => {
     expect(source).toContain('const barred = $derived(!split && (steered || chatty))')
     expect(source).toContain('const picking = $derived(pickable(split, route.name))')
     expect(source).toContain(
-      "{#snippet bar()} <ConnectionBar connection={current.connection} machineName={barMachine.name} demo={barMachine.demo} bind:height={barHeight} menuOpen={covers.shown === 'menu'} onmenu={steered ? () => covers.menu() : undefined} onpick={picking ? (from) => covers.picker(from) : undefined} onleave={() => void demoExit.leave().catch(toasts.failed)} /> {/snippet}",
+      "{#snippet bar()} <ConnectionBar connection={current.connection} machineName={barMachine.name} demo={barMachine.demo} bind:height={barHeight} menuOpen={covers.shown === 'menu'} onmenu={steered ? () => covers.menu() : undefined} onpick={picking ? (from) => covers.picker(from) : undefined} onleave={() => void demoExit.leave().catch(toasts.failed)} /> {#if tip.shown} <MenuTip text={TIP} below={barHeight} ondismiss={() => tip.dismiss()} /> {/if} {/snippet}",
     )
     expect(source).toContain('{:else} {#if barred} {@render bar()} {/if} <div class="page"')
     expect(source).toContain(
@@ -258,7 +276,7 @@ describe('App wiring', () => {
     )
     expect(source).toContain('{:else} <NoMachines onadded={added} ondemo={() => void tryDemo().catch(toasts.failed)} /> {/if}')
     expect(source).toContain(
-      "{#snippet board()} <Board machine={current.machine} agents={current.agents} connection={current.connection} {closer} {selected} below={barHeight} {failed} onopen={choose} onstart={start} onmachines={() => covers.picker()} onscheduled={() => router.settle({ name: 'scheduled' })} press={commands.keys} onfailed={(message) => toasts.push({ level: 'error', message })} /> {/snippet}",
+      "{#snippet board()} <Board machine={current.machine} agents={current.agents} connection={current.connection} {closer} {selected} below={barHeight} {failed} paired={pairedName(barMachine)} onopen={choose} onstart={start} onissues={startFromIssue} onmachines={() => covers.picker()} onscheduled={() => router.settle({ name: 'scheduled' })} press={commands.keys} onfailed={(message) => toasts.push({ level: 'error', message })} /> {/snippet}",
     )
     expect(source).toContain(
       'const toastsBelow = $derived(viewed !== undefined ? terminalHead : barred ? barHeight : 0)',
