@@ -49,6 +49,8 @@ const agentIn = (status: string | null, since: string | null = null): AgentRow =
   role: null,
   rank_status: status,
   pull_request: null,
+  context: null,
+  compacted: false,
   conversation: null,
 })
 

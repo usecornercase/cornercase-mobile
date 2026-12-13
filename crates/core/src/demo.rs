@@ -14,6 +14,7 @@ mod changes;
 mod chat;
 mod clock;
 mod close;
+mod context;
 mod data;
 mod dispatch;
 mod empty;

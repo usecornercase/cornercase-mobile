@@ -75,6 +75,7 @@ pub const REQUIRED: Required = Required {
         "app-routes",
         "pending-question",
         "pull-request",
+        "context",
         "usage",
         "queue",
         "queue-show",

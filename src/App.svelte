@@ -19,6 +19,7 @@
   import { Covers } from './lib/covers.svelte'
   import { Chat, timers, touches, whileShown } from './lib/chat.svelte'
   import { apply, connecting, firstToConnect, onTheBar, pairedName, screen, type Screen } from './lib/connection'
+  import { ContextState } from './lib/contextUse.svelte'
   import { DemoExit, zoneOffset } from './lib/demoExit'
   import { FilesState } from './lib/files.svelte'
   import { PullRequestState } from './lib/pullRequest.svelte'
@@ -136,6 +137,7 @@
           asker,
         ),
   )
+  const context = $derived(chat === null ? null : new ContextState(chat.pane, { read: commands.contextUse }))
   const seen = $derived(chat?.row != null)
   const inView = $derived(chatOf(route) === null ? null : chat)
   const viewed = $derived(openedTerminal(route, current))
@@ -717,9 +719,10 @@
             <p class="unchosen">Choose an agent</p>
           {/if}
         {:else if chatty}
-          {#if chat !== null}
+          {#if chat !== null && context !== null}
             <Agent
               {chat}
+              {context}
               agents={current.agents}
               connection={current.connection}
               {closer}

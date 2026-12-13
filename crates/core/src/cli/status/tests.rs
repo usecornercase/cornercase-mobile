@@ -26,6 +26,8 @@ fn agent(id: u64, title: Option<String>, parent: Option<u64>, active: bool) -> P
         active,
         dialog: false,
         at_prompt: None,
+        context: Some(23),
+        compacted: false,
     }
 }
 
@@ -184,6 +186,25 @@ mod reading {
     }
 
     #[test]
+    fn reads_the_context_use_of_a_pane() {
+        let line = json!({ "projects": [{ "workspaces": [{ "tabs": [{ "panes": [{
+            "id": 4,
+            "context": 62,
+            "compacted": true,
+        }] }] }] }] });
+        let snapshot = Snapshot::deserialize(line).expect("a status line");
+        let pane = &snapshot.projects[0].workspaces[0].tabs[0].panes[0];
+        assert_eq!((pane.context, pane.compacted), (Some(62), true));
+    }
+
+    #[test]
+    fn reads_no_context_use_when_null_or_left_out() {
+        let snapshot = parsed(STATUS);
+        let read: Vec<(Option<u16>, bool)> = panes(&snapshot).map(|pane| (pane.context, pane.compacted)).collect();
+        assert!(!read.is_empty() && read.iter().all(|read| *read == (None, false)), "{read:?}");
+    }
+
+    #[test]
     fn leaves_what_is_missing_empty() {
         assert_eq!(parsed("{}"), Snapshot::default());
     }
@@ -226,6 +247,8 @@ mod writing {
             "active": false,
             "dialog": false,
             "at_prompt": true,
+            "context": 23,
+            "compacted": false,
         });
         assert_eq!(serde_json::to_value(pane).expect("JSON"), expected);
     }

@@ -130,6 +130,10 @@ export const icons = {
     { kind: 'path', d: 'M10 14 21 3' },
     { kind: 'path', d: 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6' },
   ],
+  gauge: [
+    { kind: 'path', d: 'm12 14 4-4' },
+    { kind: 'path', d: 'M3.34 19a10 10 0 1 1 17.32 0' },
+  ],
   'maximize-2': [
     { kind: 'path', d: 'M15 3h6v6' },
     { kind: 'path', d: 'M9 21H3v-6' },

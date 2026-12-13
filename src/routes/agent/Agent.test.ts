@@ -8,8 +8,7 @@ import { closerAt } from '../../lib/closeFakes'
 import { pullRequest } from '../../lib/pullFakes'
 import Agent from './Agent.svelte'
 import agentSource from './Agent.svelte?raw'
-import { CHIPS, ROW, SINCE, chatWith, clockAt, flat, lineChat } from './agentFakes'
-import ChatHeader from './ChatHeader.svelte'
+import { CHIPS, ROW, SINCE, chatWith, clockAt, flat, header, lineChat, unmeasured } from './agentFakes'
 import chatHeaderSource from './ChatHeader.svelte?raw'
 import toolButtonSource from '../../lib/ui/ToolButton.svelte?raw'
 import Children from './Children.svelte'
@@ -46,6 +45,7 @@ const draw = (
     props: {
       ...panes,
       chat,
+      context: unmeasured(chat.pane),
       agents,
       connection,
       closer,
@@ -351,24 +351,6 @@ describe('Agent, its composer', () => {
   })
 })
 
-const header = (boxed: boolean, row: AgentRow = ROW) =>
-  render(ChatHeader, {
-    props: {
-      row,
-      agents: [],
-      backTo: 'Agents',
-      boxed,
-      sendable: true,
-      closable: true,
-      progress: null,
-      onback: () => {},
-      onterminal: () => {},
-      onworkspace: () => {},
-      onstart: () => {},
-      onclose: () => {},
-    },
-  }).body
-
 describe('Agent, with the phone keyboard open', () => {
   it('lays the composer\'s ground under it down to the bottom, moving with it, so a frame of lag behind the keys shows no gap', () => {
     const source = flat(agentSource)
@@ -498,7 +480,7 @@ describe('Agent, without its row', () => {
   it('offers opening the terminal and the workspace of its agent, beside going back', () => {
     expect(draw(chatWith(ROW))).toMatch(TERMINAL)
     expect(flat(agentSource)).toContain(
-      "{:else} <ChatHeader bind:bar {row} agents={agents ?? []} {backTo} {below} {topmost} {rooted} boxed={seen !== null} sendable={connection.state === 'connected'} {closable} progress={closer?.progress(row.pane) ?? null} {onback} {onterminal} {onworkspace} {onstart} onclose={ask} /> {#key row.pane}",
+      "{:else} <ChatHeader bind:bar {row} agents={agents ?? []} {backTo} {below} {topmost} {rooted} boxed={seen !== null} sendable={connection.state === 'connected'} {closable} progress={closer?.progress(row.pane) ?? null} {onback} {onterminal} {onworkspace} {onstart} onclose={ask} oncontext={measure} /> {#key row.pane}",
     )
     const source = flat(chatHeaderSource)
     expect(source).toContain('label="Terminal" icon="square-terminal" onclick={() => onterminal(row)}')
@@ -789,6 +771,8 @@ describe('ChatHeader, with a pull request', () => {
     expect(source).toContain(
       "<PullChip pull={row.pull_request} onopen={() => onworkspace(row.workspace, where(row), row.boot, 'pr')} />",
     )
-    expect(source).toContain('{#if row.pull_request !== null} <div class="chips" class:spoken={boxed}>')
+    expect(source).toContain(
+      '{#if row.pull_request !== null || context !== null} <div class="chips" class:spoken={boxed}> {#if row.pull_request !== null}',
+    )
   })
 })

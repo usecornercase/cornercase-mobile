@@ -55,6 +55,7 @@ export const commands = {
 	filesSearch: (workspace: number, boot: string, query: string) => typedError<Searched_Serialize, CommandError>(__TAURI_INVOKE("files_search", { workspace, boot, query })),
 	filesSearchStop: (workspace: number) => __TAURI_INVOKE<void>("files_search_stop", { workspace }),
 	pullRequest: (workspace: number, boot: string) => typedError<PullRead_Serialize, CommandError>(__TAURI_INVOKE("pull_request", { workspace, boot })),
+	contextUse: (pane: number, boot: string, cached: boolean) => typedError<ContextUse_Serialize, CommandError>(__TAURI_INVOKE("context_use", { pane, boot, cached })),
 	issueSources: (project: number, boot: string) => typedError<Sources_Serialize, CommandError>(__TAURI_INVOKE("issue_sources", { project, boot })),
 	issueList: (boot: string, filter: ListFilter_Deserialize) => typedError<Lists_Serialize, CommandError>(__TAURI_INVOKE("issue_list", { boot, filter })),
 	issuePage: (project: number, boot: string, filter: ListFilter_Deserialize, after: string) => typedError<Lists_Serialize, CommandError>(__TAURI_INVOKE("issue_page", { project, boot, filter, after })),
@@ -229,6 +230,8 @@ export type AgentRow_Deserialize = {
 	role?: string | null,
 	rank_status?: string | null,
 	pull_request?: PullRequest_Deserialize | null,
+	context?: number | null,
+	compacted: boolean,
 };
 
 export type AgentRow_Serialize = {
@@ -251,6 +254,8 @@ export type AgentRow_Serialize = {
 	role: string | null,
 	rank_status: string | null,
 	pull_request: PullRequest_Serialize | null,
+	context: number | null,
+	compacted: boolean,
 };
 
 export type AgentsChanged = AgentsChanged_Serialize | AgentsChanged_Deserialize;
@@ -458,6 +463,94 @@ export type ConnectionView = ConnectionView_Serialize | ConnectionView_Deseriali
 export type ConnectionView_Deserialize = { state: "none" } | { state: "connecting" } | { state: "connected"; route: string } | { state: "retrying"; in_ms: number; error: CommandError } | { state: "missing"; missing: MissingView_Deserialize[] } | { state: "not_paired" } | { state: "pair_again"; error: CommandError } | { state: "incompatible"; error: CommandError } | { state: "offline" };
 
 export type ConnectionView_Serialize = { state: "none" } | { state: "connecting" } | { state: "connected"; route: string } | { state: "retrying"; in_ms: number; error: CommandError } | { state: "missing"; missing: MissingView_Serialize[] } | { state: "not_paired" } | { state: "pair_again"; error: CommandError } | { state: "incompatible"; error: CommandError } | { state: "offline" };
+
+export type ContextBreakdown = ContextBreakdown_Serialize | ContextBreakdown_Deserialize;
+
+export type ContextBreakdown_Deserialize = {
+	conversation?: string | null,
+	total_tokens?: number,
+	max_tokens?: number,
+	percent?: number,
+	categories?: ContextCategory_Deserialize[],
+	memory_files?: ContextFile_Deserialize[],
+	mcp_servers?: ContextServer_Deserialize[],
+};
+
+export type ContextBreakdown_Serialize = {
+	conversation: string | null,
+	total_tokens: number,
+	max_tokens: number,
+	percent: number,
+	categories: ContextCategory_Serialize[],
+	memory_files: ContextFile_Serialize[],
+	mcp_servers: ContextServer_Serialize[],
+};
+
+export type ContextCategory = ContextCategory_Serialize | ContextCategory_Deserialize;
+
+export type ContextCategory_Deserialize = {
+	name?: string,
+	tokens?: number,
+	kind?: string,
+};
+
+export type ContextCategory_Serialize = {
+	name: string,
+	tokens: number,
+	kind: string,
+};
+
+export type ContextFile = ContextFile_Serialize | ContextFile_Deserialize;
+
+export type ContextFile_Deserialize = {
+	path?: string,
+	tokens?: number,
+};
+
+export type ContextFile_Serialize = {
+	path: string,
+	tokens: number,
+};
+
+export type ContextServer = ContextServer_Serialize | ContextServer_Deserialize;
+
+export type ContextServer_Deserialize = {
+	name?: string,
+	tools?: number,
+	loaded?: number,
+	tokens?: number,
+};
+
+export type ContextServer_Serialize = {
+	name: string,
+	tools: number,
+	loaded: number,
+	tokens: number,
+};
+
+export type ContextUse = ContextUse_Serialize | ContextUse_Deserialize;
+
+export type ContextUse_Deserialize = {
+	title?: string | null,
+	model?: string | null,
+	percent?: number | null,
+	compacted?: boolean,
+	age?: number | null,
+	breakdown?: ContextBreakdown_Deserialize | null,
+	notice?: string | null,
+	error?: string | null,
+};
+
+export type ContextUse_Serialize = {
+	title: string | null,
+	model: string | null,
+	percent: number | null,
+	compacted: boolean,
+	age: number | null,
+	breakdown: ContextBreakdown_Serialize | null,
+	notice: string | null,
+	error: string | null,
+};
 
 export type Cursor = Cursor_Serialize | Cursor_Deserialize;
 

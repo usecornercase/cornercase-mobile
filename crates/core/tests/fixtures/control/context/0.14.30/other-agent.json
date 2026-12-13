@@ -1,0 +1,14 @@
+{
+  "age": 0,
+  "agent": "codex",
+  "breakdown": null,
+  "compacted": false,
+  "error": null,
+  "loading": false,
+  "model": "gpt-5",
+  "notice": "Codex does not say what fills its context",
+  "pane": 7,
+  "percent": 42,
+  "read_at": "2026-12-13T09:41:07Z",
+  "title": "Codex"
+}

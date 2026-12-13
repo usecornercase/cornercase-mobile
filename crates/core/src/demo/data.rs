@@ -10,6 +10,7 @@ use super::files::Tree;
 use super::pull_request::Pulled;
 use super::question::Question;
 use super::surface::Row;
+use crate::cli::context::{ContextCategory, ContextFile, ContextServer};
 use crate::cli::status::Project;
 use crate::cli::todo::TodoItem;
 
@@ -26,6 +27,7 @@ const USAGE: &str = include_str!("data/usage.json");
 const SCHEDULED: &str = include_str!("data/scheduled.json");
 const RECAP: &str = include_str!("data/recap.json");
 const TODOS: &str = include_str!("data/todos.json");
+const CONTEXT: &str = include_str!("data/context.json");
 
 #[derive(Deserialize)]
 struct Age {
@@ -79,6 +81,17 @@ pub(super) struct Written {
     pub(super) title: String,
     pub(super) places: BTreeMap<String, Value>,
     pub(super) texts: BTreeMap<String, String>,
+}
+
+#[derive(Deserialize)]
+pub(super) struct Filled {
+    pub(super) title: String,
+    pub(super) model: String,
+    pub(super) max_tokens: u64,
+    pub(super) buffer: u64,
+    pub(super) categories: Vec<ContextCategory>,
+    pub(super) memory_files: Vec<ContextFile>,
+    pub(super) mcp_servers: Vec<ContextServer>,
 }
 
 #[derive(Deserialize)]
@@ -138,6 +151,10 @@ pub(super) fn recap() -> Written {
 pub(super) fn todos() -> Vec<TodoItem> {
     let listed: Vec<TodoItem> = read(TODOS);
     listed.into_iter().zip(1..).map(|(item, id)| TodoItem { id, ..item }).collect()
+}
+
+pub(super) fn context() -> Filled {
+    read(CONTEXT)
 }
 
 fn read<T: DeserializeOwned>(json: &str) -> T {

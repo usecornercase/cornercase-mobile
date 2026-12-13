@@ -44,6 +44,8 @@ export const row = (pane: number, status: string | null): AgentRow => ({
   role: null,
   rank_status: status,
   pull_request: null,
+  context: null,
+  compacted: false,
   conversation: null,
 })
 

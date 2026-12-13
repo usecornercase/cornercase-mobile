@@ -2,8 +2,8 @@ use tauri::{Runtime, Wry};
 use tauri_specta::{Builder, Commands, collect_commands, collect_events};
 
 use crate::commands::{
-    changes, chat, close, connection, demo, files, flows, identity, issues, machines, probe, pull_request, recap,
-    routes, scheduled, start, terminal, todo, usage,
+    changes, chat, close, connection, context, demo, files, flows, identity, issues, machines, probe, pull_request,
+    recap, routes, scheduled, start, terminal, todo, usage,
 };
 use crate::events::{
     AgentsChanged, ChangesChanged, ConnectionChanged, LastMessageChanged, PaneStatusChanged, QuestionChanged,
@@ -82,6 +82,7 @@ macro_rules! app_commands {
             files::files_search,
             files::files_search_stop,
             pull_request::pull_request,
+            context::context_use,
             issues::issue_sources,
             issues::issue_list,
             issues::issue_page,
