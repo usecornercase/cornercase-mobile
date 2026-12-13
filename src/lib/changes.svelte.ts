@@ -7,6 +7,7 @@ import type {
   Summary_Serialize as Summary,
   Toast,
 } from './bindings'
+import { settled, unsettled } from './marks'
 import { watched } from './stale'
 import { deliver, messageOf } from './toasts'
 
@@ -39,9 +40,6 @@ export const readPatch = async (call: () => ReturnType<Calls['read']>): Promise<
     return { kind: 'failed', reason: messageOf(error) }
   }
 }
-
-const unsettled = (marks: Record<string, Mark>) =>
-  Object.fromEntries(Object.entries(marks).filter(([, mark]) => !mark.settled))
 
 export class ChangesState {
   readonly machine: number
@@ -222,15 +220,7 @@ export class ChangesState {
     if (failed !== null && !this.gone) {
       this.#failed(failed)
     }
-    const mark = this.#marks[path]
-    if (mark?.id !== id) {
-      return
-    }
-    if (failed === null) {
-      this.#marks = { ...this.#marks, [path]: { ...mark, settled: true } }
-    } else {
-      this.#marks = Object.fromEntries(Object.entries(this.#marks).filter(([kept]) => kept !== path))
-    }
+    this.#marks = settled(this.#marks, path, id, failed !== null)
   }
 
   #failed(message: string) {

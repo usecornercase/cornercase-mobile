@@ -11,3 +11,4 @@ A topic of [Starting work](../starting-work.md): the argv of `start`, `Own workt
 - **No `--focus`**: gpui sends it because it is the window; whoever uses the phone is seldom at the machine, and moving the window under someone who is would surprise them.
 - **The prompt travels as one argument** of the argv, inside the JSON line of `requests --follow`, with no limit of the app's own. Should `/cli` limit the size of an argv, `--prompt-file -` with the prompt on standard input is the way out, which the queue already carries.
 - **The ids answer is read leniently** (`Started`, `#[serde(default)]`), with fixtures of 0.13.19 in the shape of upstream's `control::Ids`, with made-up ids.
+- **Opened with a prompt from a TODO item** (#91): `start`'s route carries an optional `prompt`, which Start puts in `Prompt` when it opens, unless it opens on an issue, whose form has its own. The item is not checked off ([TODO](../todo.md)).

@@ -8,13 +8,15 @@ use super::clock::iso;
 use super::*;
 use crate::board::AgentRow;
 use crate::cli::contract::{self, Descriptor};
+use crate::error::Error;
 use crate::machines::MachineId;
 use crate::machines::pick::PickConfig;
 use crate::machines::route::{Address, Route};
+use crate::queue::Outcome;
 use crate::store::{Change, Connection, Store};
 use crate::transport::{self, Output};
 
-fn owned(argv: &[&str]) -> Vec<String> {
+pub(super) fn owned(argv: &[&str]) -> Vec<String> {
     argv.iter().map(|&word| word.to_owned()).collect()
 }
 
@@ -31,6 +33,13 @@ pub(super) async fn entered() -> (Store, Vec<Change>) {
     time::sleep(Duration::from_secs(60)).await;
     let seen = std::iter::from_fn(|| changes.next().now_or_never().flatten()).collect();
     (store, seen)
+}
+
+pub(super) async fn asked(store: &Store, argv: Vec<String>) -> Result<String, Error> {
+    let queue = store.queue().expect("the demo has a queue");
+    let Outcome::Done(text) = queue.ask(argv, None).await? else { panic!("the demo skipped the request") };
+    time::sleep(Duration::from_secs(1)).await;
+    Ok(text)
 }
 
 pub(super) fn status(store: &Store, pane: u64) -> Option<String> {
@@ -83,6 +92,11 @@ mod the_streams {
         let (store, _) = entered().await;
         let app = store.app().expect("the demo follows the app");
         assert_eq!(app["boot"], "demo");
+        let todos = store.todos().expect("the demo lists its todos");
+        assert_eq!(
+            todos.first().map(|item| item.text.as_str()),
+            Some("Show the order number on the confirmation page")
+        );
     }
 }
 
@@ -119,6 +133,20 @@ mod the_board {
     }
 }
 
+mod ids {
+    use super::*;
+
+    #[test]
+    fn issued_ones_come_after_every_id_of_the_sample() {
+        let mut world = World::default();
+        let largest = crate::board::places(&world.session)
+            .flat_map(|place| [place.project.id, place.workspace.id, place.tab.id, place.pane.id])
+            .max()
+            .expect("the sample has places");
+        assert!(world.issue() > largest);
+    }
+}
+
 mod anything_else {
     use super::*;
 
@@ -140,6 +168,7 @@ mod anything_else {
     #[case::a_read_without_messages(&["read", "--pane", "4", "--json"])]
     #[case::a_close_without_json(&["close", "--agent", "--pane", "4", "--boot", "demo"])]
     #[case::the_usage_without_json(&["usage"])]
+    #[case::a_todo_without_an_action(&["todo"])]
     #[tokio::test]
     async fn fails_naming_what_was_asked(#[case] argv: &[&str]) {
         let answer = transport::output(&DemoTransport::new(), owned(argv)).await.expect("the demo answers");

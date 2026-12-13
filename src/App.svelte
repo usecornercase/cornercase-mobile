@@ -49,6 +49,7 @@
   import { Keyboard } from './lib/terminal/keyboard.svelte'
   import { Toasts } from './lib/toasts.svelte'
   import { RecapState } from './lib/recap.svelte'
+  import { TodoState } from './lib/todo.svelte'
   import { UsageState } from './lib/usage.svelte'
   import ConnectionBar from './lib/ui/ConnectionBar.svelte'
   import Drawer from './lib/ui/Drawer.svelte'
@@ -71,6 +72,7 @@
   import Start from './routes/start/Start.svelte'
   import Terminal from './routes/terminal/Terminal.svelte'
   import Recap from './routes/recap/Recap.svelte'
+  import Todo from './routes/todo/Todo.svelte'
   import Usage from './routes/usage/Usage.svelte'
   import Workspace from './routes/workspace/Workspace.svelte'
 
@@ -219,7 +221,17 @@
   const showing = $derived(router.latest('scheduled-run'))
   const run = $derived(showing === null ? null : new RunState(showing.machine, showing.id, commands))
   const recap = $derived(shownMachine === null ? null : new RecapState(shownMachine, commands))
+  const todo = $derived(
+    shownMachine === null ? null : new TodoState(shownMachine, commands, (toast) => toasts.push(toast)),
+  )
   const metered = $derived(covers.shown === 'menu' || route.name === 'start')
+
+  $effect(() => {
+    const state = todo
+    if (state !== null) {
+      untrack(() => void state.load())
+    }
+  })
 
   $effect(() => {
     const state = usage
@@ -502,6 +514,12 @@
   const whereOf = (shown: Extract<Route, { name: 'issue' }>): Where =>
     issues?.whereOf(shown, router.latest('start')?.workspace) ?? { project: null, places: [] }
 
+  const startWith = (prompt: string) => {
+    if (current.machine !== null) {
+      router.go({ name: 'start', machine: current.machine, prompt })
+    }
+  }
+
   const startOn = (starting: StartingIssue) => {
     if (issue !== null) {
       router.go({ name: 'start', machine: issue.machine, issue: starting })
@@ -605,6 +623,7 @@
           chat.heardMessage()
         }
       }),
+      events.todosChanged.listen((event) => todo?.see(event.payload)),
       events.toast.listen((event) => toasts.push(event.payload)),
     ]
     Promise.all(listening).then(load).catch(toasts.failed).finally(() => (listed = true))
@@ -723,6 +742,7 @@
             connection={current.connection}
             issue={route.issue}
             workspace={route.workspace}
+            prompt={route.prompt}
             {backTo}
             onback={goBack}
             onstarted={started}
@@ -776,6 +796,15 @@
           {#if run !== null}
             <Run {run} title={route.label} {backTo} onback={goBack} />
           {/if}
+        {:else if route.name === 'todo'}
+          {#if todo !== null}
+            <Todo
+              {todo}
+              connected={current.connection.state === 'connected'}
+              below={split ? 0 : barHeight}
+              onstart={startWith}
+            />
+          {/if}
         {:else if route.name === 'add-machine'}
           <AddMachine
             taken={machines.map((machine) => machine.name)}
@@ -813,6 +842,7 @@
           demo={barMachine.demo}
           connection={current.connection}
           agents={current.agents}
+          todos={todo?.pending.length ?? 0}
           current={entry}
           failed={failed.length}
           onmachines={() => covers.picker()}

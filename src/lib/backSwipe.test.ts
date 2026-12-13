@@ -545,6 +545,7 @@ describe('edgeSwipe', () => {
     ['opens the menu on iOS on the recap, a screen of the menu', 'ios', 'recap', below, false, 'menu'],
     ['does nothing on the recap in two panes', 'ios', 'recap', below, true, 'none'],
     ['does nothing on the recap on Android', 'android', 'recap', below, false, 'none'],
+    ['opens the menu on iOS on the TODO list, a screen of the menu', 'ios', 'todo', below, false, 'menu'],
   ] as const)('%s', (_, on, top, under, split, swipe) => {
     expect(edgeSwipe(on, top, under, split)).toBe(swipe)
   })

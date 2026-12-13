@@ -28,7 +28,7 @@ impl World {
     pub(super) fn app(&self) -> String {
         let session = &self.session;
         let queue: Vec<Value> = self.queued.iter().map(Queued::listed).collect();
-        json!({ "revision": session.revision, "version": session.version, "boot": session.boot, "todos": [], "queue": queue })
+        json!({ "revision": session.revision, "version": session.version, "boot": session.boot, "todos": self.todos, "queue": queue })
             .to_string()
     }
 

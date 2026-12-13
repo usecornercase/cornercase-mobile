@@ -17,6 +17,7 @@
     connection,
     issue,
     workspace,
+    prompt,
     backTo,
     onback,
     onstarted,
@@ -27,6 +28,7 @@
     connection: ConnectionView_Serialize
     issue?: StartingIssue
     workspace?: number
+    prompt?: string
     backTo: string | null
     onback: () => void
     onstarted: (started: Started, agent: string) => void
@@ -48,6 +50,9 @@
     }
     if (workspace !== undefined) {
       form.prefer(workspace)
+    }
+    if (prompt !== undefined && issue === undefined) {
+      form.prompt = prompt
     }
   })
 

@@ -21,6 +21,7 @@ use crate::cli::contract::boot::{Boot, BootWatch, Observed};
 use crate::cli::events::Event;
 use crate::cli::queue::{self, Scheduled};
 use crate::cli::status::Snapshot;
+use crate::cli::todo::{self, TodoItem};
 use crate::error::Error;
 use crate::machines::Machine;
 use crate::machines::pick::{PickConfig, Picked};
@@ -97,6 +98,10 @@ impl Store {
 
     pub fn app(&self) -> Option<Value> {
         self.shared.state().app.clone()
+    }
+
+    pub fn todos(&self) -> Option<Vec<TodoItem>> {
+        self.shared.state().app.as_ref().map(todo::listed)
     }
 
     pub fn scheduled(&self) -> Option<Vec<Scheduled>> {

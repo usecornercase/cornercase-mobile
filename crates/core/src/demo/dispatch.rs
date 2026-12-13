@@ -7,7 +7,7 @@ use serde_json::json;
 
 use super::follow::{self, Followed};
 use super::world::World;
-use super::{changes, close, empty, files, pull_request, queue, recap, scheduled, start, terminal, usage};
+use super::{changes, close, empty, files, pull_request, queue, recap, scheduled, start, terminal, todo, usage};
 use crate::cli::surface::Size;
 use crate::error::Error;
 use crate::transport::{Exit, Out, OutSink, Stdin, emit, only_stdout};
@@ -125,6 +125,7 @@ fn answer(world: &mut World, argv: &[String], stdin: Option<&str>) -> Answer {
         (Some("usage"), _) => usage::answer(world, argv),
         (Some("queue"), _) => scheduled::answer(world, argv),
         (Some("recap"), _) => recap::answer(world, argv),
+        (Some("todo"), _) => todo::answer(world, argv),
         (Some("read"), Some(pane)) if flagged(argv, "--messages") && flagged(argv, "--json") => {
             world.messages(pane, argv).map_or_else(Answer::failed, Answer::printed)
         }

@@ -199,6 +199,13 @@ export const icons = {
     { kind: 'path', d: 'M18 6 6 18' },
     { kind: 'path', d: 'm6 6 12 12' },
   ],
+  'list-todo': [
+    { kind: 'rect', x: 3, y: 5, width: 6, height: 6, rx: 1 },
+    { kind: 'path', d: 'm3 17 2 2 4-4' },
+    { kind: 'path', d: 'M13 6h8' },
+    { kind: 'path', d: 'M13 12h8' },
+    { kind: 'path', d: 'M13 18h8' },
+  ],
   keyboard: [
     { kind: 'path', d: 'M10 8h.01' },
     { kind: 'path', d: 'M12 12h.01' },

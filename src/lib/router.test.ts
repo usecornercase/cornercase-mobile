@@ -218,6 +218,14 @@ describe('Router.over', () => {
     expect(router.below).toEqual(HOME)
     expect(router.over).toEqual(RECAP)
   })
+
+  it('settles the TODO list over the base the same way', () => {
+    const router = new Router(HOME)
+    router.go(AGENT)
+    router.settle({ name: 'todo' })
+    expect(router.current).toEqual({ name: 'todo' })
+    expect(router.below).toEqual(HOME)
+  })
 })
 
 describe('Router.base', () => {
@@ -541,6 +549,16 @@ describe('Router, starting from an agent', () => {
     expect(router.below).toEqual(HOME)
     expect(router.opened).toEqual({ machine: 1, pane: 9 })
     expect(router.latest('start')).toBeNull()
+  })
+})
+
+describe('Router, starting from a TODO item', () => {
+  it('stacks Start with the prompt on the TODO list and goes back to the list', () => {
+    const router = routed({ name: 'todo' }, { name: 'start', machine: 1, prompt: 'Clean the old worktrees' })
+    expect(router.current).toEqual({ name: 'start', machine: 1, prompt: 'Clean the old worktrees' })
+    expect(router.below).toEqual({ name: 'todo' })
+    router.back()
+    expect(router.current).toEqual({ name: 'todo' })
   })
 })
 

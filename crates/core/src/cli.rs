@@ -20,5 +20,6 @@ pub mod send;
 pub mod start;
 pub mod status;
 pub mod surface;
+pub mod todo;
 pub mod usage;
 pub mod view;
