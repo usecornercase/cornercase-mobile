@@ -88,7 +88,7 @@
       </button>
     {/if}
   </div>
-  <button class="spoken" type="button" onclick={oncancel}>Close</button>
+  <button class="spoken close" type="button" onclick={oncancel}>Close</button>
 </Sheet>
 
 <style>
@@ -142,5 +142,21 @@
 
   .demo {
     color: var(--soft);
+  }
+
+  .close:focus-visible {
+    position: static;
+    width: auto;
+    height: auto;
+    min-height: 44px;
+    overflow: visible;
+    clip-path: none;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: none;
+    color: var(--soft);
+    font: inherit;
+    font-size: 16px;
   }
 </style>

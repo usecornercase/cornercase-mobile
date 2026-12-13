@@ -166,8 +166,16 @@ describe('MachinePicker', () => {
   })
 
   it('ends with a Close that only readers and switches see, so the sheet can be left without acting', async () => {
-    expect(await picker()).toMatch(/Try the demo<\/button><!--\]--><\/div> <button class="spoken" type="button">Close<\/button>/)
-    expect(flat(pickerSource)).toContain('<button class="spoken" type="button" onclick={oncancel}>Close</button>')
+    expect(await picker()).toMatch(
+      /Try the demo<\/button><!--\]--><\/div> <button class="spoken close svelte-[\w-]+" type="button">Close<\/button>/,
+    )
+    expect(flat(pickerSource)).toContain('<button class="spoken close" type="button" onclick={oncancel}>Close</button>')
+  })
+
+  it('shows Close while a keyboard has the focus on it, so Tab never lands on nothing', () => {
+    expect(flat(pickerSource)).toContain(
+      '.close:focus-visible { position: static; width: auto; height: auto; min-height: 44px; overflow: visible; clip-path: none;',
+    )
   })
 
   it('offers no demo while the demo is listed', async () => {
