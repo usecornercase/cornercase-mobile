@@ -42,7 +42,7 @@
   {@render above?.()}
   <div class="capsule">
     {@render lead?.()}
-    <div class="field">
+    <div class="field" class:alone={lead === undefined}>
       {@render children()}
     </div>
     <button
@@ -112,6 +112,10 @@
   .field {
     flex: 1;
     min-width: 0;
+  }
+
+  .alone {
+    padding-left: var(--inset);
   }
 
   .send {

@@ -81,6 +81,7 @@ describe('Composer, its capsule', () => {
     ]
     expect(capsule).toBeGreaterThan(-1)
     expect(order).toEqual([...order].sort((a, b) => a - b))
+    expect(body).toMatch(/<div class="field svelte-[\w-]+">/)
   })
 
   it('rounds the capsule with the edge and the field colour, ringed while its field has the focus', () => {
@@ -101,7 +102,10 @@ describe('Composer, its capsule', () => {
       '.send { display: flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px;',
     )
     expect(flat(shellSource)).toContain('.field { flex: 1; min-width: 0; }')
-    expect(flat(shellSource)).toContain('{@render lead?.()} <div class="field"> {@render children()} </div>')
+    expect(flat(shellSource)).toContain(
+      '{@render lead?.()} <div class="field" class:alone={lead === undefined}> {@render children()} </div>',
+    )
+    expect(flat(shellSource)).toContain('.alone { padding-left: var(--inset); }')
   })
 
   it('asks for the answer in a bare text area of the agent, the capsule drawing its frame', () => {
