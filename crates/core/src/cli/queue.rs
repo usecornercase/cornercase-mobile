@@ -4,6 +4,8 @@ use serde_json::Value;
 use crate::board::{places, shown};
 use crate::cli::status::Snapshot;
 
+pub mod add;
+
 #[cfg(test)]
 pub(crate) mod fixtures;
 

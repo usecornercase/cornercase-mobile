@@ -60,7 +60,7 @@ impl Repeat {
         }
     }
 
-    fn next(self, phone: &Phone) -> i64 {
+    pub(super) fn next(self, phone: &Phone) -> i64 {
         let local = phone.now + phone.offset;
         let today = local.div_euclid(DAY);
         let day = (0..=7)

@@ -99,6 +99,7 @@ mod the_contract {
             lacking("close-agent-keep", Kind::Feature),
             lacking("close-agent-bound", Kind::Feature),
             lacking("status-since", Kind::Feature),
+            lacking("queue-when-free", Kind::Feature),
             lacking("queue-results", Kind::Feature),
         ];
         assert_eq!(settled(&store, driver).await, connections(Connection::Missing(expected)));

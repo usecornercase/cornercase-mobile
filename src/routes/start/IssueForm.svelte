@@ -3,6 +3,8 @@
   import { commands, type AccountUsage_Serialize as AccountUsage } from '../../lib/bindings'
   import { FlowStart, type StartMode } from '../../lib/flowStart.svelte'
   import { placeKey, type StartForm } from '../../lib/startForm.svelte'
+  import { buttonWords } from '../../lib/startLater'
+  import type { StartLater } from '../../lib/startLater.svelte'
   import Button from '../../lib/ui/Button.svelte'
   import Field from '../../lib/ui/Field.svelte'
   import Segmented from '../../lib/ui/Segmented.svelte'
@@ -14,13 +16,15 @@
   import ModelPicker from './ModelPicker.svelte'
   import Picker from './Picker.svelte'
   import UsageNote from './UsageNote.svelte'
+  import When from './When.svelte'
 
   let {
     form,
+    later,
     sendable,
     usage = [],
     flows = new FlowStart(form, commands),
-  }: { form: StartForm; sendable: boolean; usage?: AccountUsage[]; flows?: FlowStart } = $props()
+  }: { form: StartForm; later: StartLater; sendable: boolean; usage?: AccountUsage[]; flows?: FlowStart } = $props()
 
   const MODES: [StartMode, string][] = [
     ['agent', 'Agent'],
@@ -39,7 +43,7 @@
     untrack(() => void flows.look())
   })
 
-  const send = () => void (inFlow ? flows.start() : form.startIssue())
+  const send = () => void (later.on ? later.scheduleIssue(flows) : inFlow ? flows.start() : form.startIssue())
 </script>
 
 <FormFrame problem={form.formError} onsubmit={send}>
@@ -98,7 +102,11 @@
       chosen={form.accounts.chosen(form.agent)}
       raised={form.pickersLeaveRoom}
     />
-    <ModelPicker {form} />
+    {#if later.on}
+      <p class="note instead">A scheduled agent runs with its default model.</p>
+    {:else}
+      <ModelPicker {form} />
+    {/if}
   {/if}
   {#if starting !== null}
     <details class="prompt">
@@ -106,7 +114,9 @@
       <p class="said">{starting.prompt}</p>
     </details>
   {/if}
-  {#if !inFlow}
+  {#if !inFlow && later.on}
+    <p class="note instead">A scheduled issue starts with its own prompt only.</p>
+  {:else if !inFlow}
     <div class="words">
       <TextArea
         label="Your words"
@@ -118,9 +128,10 @@
       <p class="note">The agent gets the issue's prompt, a blank line, then these words.</p>
     </div>
   {/if}
+  <When {later} kind={inFlow ? 'flow' : 'issue'} {usage} disabled={form.sending} />
   {#snippet button()}
     <Button type="submit" resting={!sendable || (!inFlow && form.noAgents)} busy={form.sending}>
-      {form.sending ? 'Starting…' : 'Start'}
+      {buttonWords(later.on, form.sending)}
     </Button>
   {/snippet}
 </FormFrame>
@@ -165,6 +176,10 @@
     margin: 0;
     color: var(--muted);
     font-size: 13px;
+  }
+
+  .instead {
+    padding-bottom: 22px;
   }
 
   .summary {
