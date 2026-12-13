@@ -18,16 +18,16 @@ describe('ThisDevice', () => {
     expect(made.shown).toEqual({ kind: 'done', data: '0a1b2c3d4e' })
   })
 
-  it.each<[string, DeviceCalls['identityFingerprint'], string]>([
+  it.each<[string, DeviceCalls['identityFingerprint'], object]>([
     [
       'refused',
       () => Promise.resolve({ status: 'error', error: { code: 'no_identity', message: 'no identity on this device' } }),
-      'no identity on this device',
+      { error: 'no identity on this device', code: 'no_identity' },
     ],
-    ['rejected', () => Promise.reject(new Error('IPC is gone')), 'IPC is gone'],
-  ])('keeps the reason when the fingerprint is %s', async (_, identityFingerprint, message) => {
+    ['rejected', () => Promise.reject(new Error('IPC is gone')), { error: 'IPC is gone' }],
+  ])('keeps the reason when the fingerprint is %s', async (_, identityFingerprint, reason) => {
     const { device: made } = device(identityFingerprint)
     await made.load()
-    expect(made.shown).toEqual({ kind: 'form', error: message })
+    expect(made.shown).toEqual({ kind: 'form', ...reason })
   })
 })

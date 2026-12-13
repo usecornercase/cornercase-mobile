@@ -5,7 +5,7 @@ use cornercase_core::cli::status::{Project, Workspace};
 use cornercase_core::demo;
 use cornercase_core::machines::registry::{Machines, Merged};
 use cornercase_core::machines::route::Route;
-use cornercase_core::machines::{Machine, MachineId};
+use cornercase_core::machines::{Machine, MachineId, Reaches};
 use cornercase_core::store::Connection;
 use serde::Serialize;
 
@@ -89,6 +89,13 @@ pub(crate) struct RouteFailure {
 pub(crate) struct MatchView {
     pub(crate) found: MatchFound,
     pub(crate) checked: bool,
+    pub(crate) reach: ReachView,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, specta::Type)]
+pub(crate) struct ReachView {
+    pub(crate) lan: bool,
+    pub(crate) tailscale: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
@@ -190,6 +197,12 @@ impl From<&Machines> for MachineList {
 impl From<&Route> for RouteView {
     fn from(route: &Route) -> Self {
         Self::Cli { url: route.address().to_string(), has_token: route.has_token() }
+    }
+}
+
+impl From<Reaches> for ReachView {
+    fn from(reaches: Reaches) -> Self {
+        Self { lan: reaches.lan, tailscale: reaches.tailscale }
     }
 }
 

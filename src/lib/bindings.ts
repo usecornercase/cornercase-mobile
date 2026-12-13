@@ -893,6 +893,7 @@ export type MatchFound = { kind: "none" } | { kind: "same"; machine: number; nam
 export type MatchView = {
 	found: MatchFound,
 	checked: boolean,
+	reach: ReachView,
 };
 
 export type MergeView = {
@@ -1258,6 +1259,11 @@ export type QuestionChanged_Serialize = {
 };
 
 export type Range = "now" | "yesterday" | "week";
+
+export type ReachView = {
+	lan: boolean,
+	tailscale: boolean,
+};
 
 export type Read = Read_Serialize | Read_Deserialize;
 

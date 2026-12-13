@@ -68,6 +68,13 @@ export class Scanner {
     }
   }
 
+  async scanTo(use: (text: string) => void) {
+    const text = await this.scan()
+    if (text !== null) {
+      use(text)
+    }
+  }
+
   async stop() {
     this.state = 'idle'
     this.error = null

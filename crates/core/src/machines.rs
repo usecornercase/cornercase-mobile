@@ -38,6 +38,19 @@ pub(crate) enum Reach {
     Other,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Reaches {
+    pub lan: bool,
+    pub tailscale: bool,
+}
+
+pub fn reaches(routes: &[Route]) -> Reaches {
+    routes.iter().map(|route| reach(route.address())).fold(Reaches::default(), |found, kind| Reaches {
+        lan: found.lan || kind == Reach::Lan,
+        tailscale: found.tailscale || kind == Reach::Tailscale,
+    })
+}
+
 pub(crate) fn reach(address: &Address) -> Reach {
     if tailscale(address) {
         return Reach::Tailscale;

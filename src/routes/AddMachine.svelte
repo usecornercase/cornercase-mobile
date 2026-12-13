@@ -30,8 +30,7 @@
 <section class="screen">
   <NavBar {backTo} title="Add machine" {onback} topmost measure="form" />
   <Glass>
-    <h2 class="heading adding">Add machine</h2>
-    <MachineForm {taken} {onadded} onrouted={() => onrouted()} oncancel={onback} />
+    <MachineForm {taken} heading="Add machine" {onadded} onrouted={() => onrouted()} oncancel={onback} />
   </Glass>
   <section class="device">
     <h2 class="heading">This device</h2>
@@ -57,10 +56,6 @@
     color: var(--soft);
     font-size: 13px;
     font-weight: 600;
-  }
-
-  .adding {
-    padding: var(--inset-card) var(--inset-card) var(--gap);
   }
 
   .device {

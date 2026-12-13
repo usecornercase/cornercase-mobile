@@ -200,6 +200,35 @@ describe('Scanner', () => {
   })
 })
 
+describe('Scanner.scanTo', () => {
+  it('hands over the code read', async () => {
+    const { scanner } = plugin()
+    const use = vi.fn()
+    await scanner.scanTo(use)
+    expect(use.mock.calls).toEqual([[URL_TEXT]])
+  })
+
+  it.each<[string, Partial<ScannerApi>]>([
+    ['a refusal', refusing],
+    ['a failure', { scan: () => Promise.reject(new Error('camera busy')) }],
+  ])('hands over nothing after %s', async (_, overrides) => {
+    const { scanner } = plugin(overrides)
+    const use = vi.fn()
+    await scanner.scanTo(use)
+    expect(use).not.toHaveBeenCalled()
+  })
+
+  it('hands over nothing on Cancel', async () => {
+    const { scanner } = plugin(pendingScan())
+    const use = vi.fn()
+    const scanning = scanner.scanTo(use)
+    await settled()
+    await scanner.stop()
+    await scanning
+    expect(use).not.toHaveBeenCalled()
+  })
+})
+
 describe('OpenScanner', () => {
   it('shows no scanner before one scans, and stopping it does nothing', async () => {
     const on = new OpenScanner()

@@ -2,12 +2,17 @@
   import Icon from './Icon.svelte'
   import type { IconName } from './icons/shapes'
 
-  let { icon, title, lines }: { icon: IconName; title: string; lines: string[] } = $props()
+  let {
+    icon,
+    title,
+    lines,
+    tone = 'accent',
+  }: { icon: IconName; title: string; lines: string[]; tone?: 'accent' | 'waiting' | 'brand' } = $props()
 </script>
 
 <div class="page">
-  <div class="disc">
-    <Icon name={icon} size={24} />
+  <div class="disc" class:waiting={tone === 'waiting'} class:brand={tone === 'brand'}>
+    <Icon name={icon} size={tone === 'brand' ? 28 : 24} />
   </div>
   <h2 class="title">{title}</h2>
   {#each lines as line, index (index)}
@@ -37,6 +42,21 @@
     border-radius: 50%;
     background: rgb(0 95 255 / 0.16);
     color: var(--accent);
+  }
+
+  .waiting {
+    border-color: transparent;
+    background: color-mix(in srgb, var(--waiting) 16%, transparent);
+    color: var(--waiting);
+  }
+
+  .brand {
+    width: 64px;
+    height: 64px;
+    border-color: transparent;
+    background: var(--brand);
+    box-shadow: 0 0 24px rgb(0 95 255 / 0.45);
+    color: var(--on-brand);
   }
 
   .title {
