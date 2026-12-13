@@ -198,3 +198,54 @@ mod the_replies {
         assert_eq!(rotated, ["d", "b", "f", "c"]);
     }
 }
+
+mod how_long_a_turn_thinks {
+    use super::*;
+    use crate::demo::chat::thinking;
+
+    #[rstest]
+    #[case(0, 2)]
+    #[case(1, 3)]
+    #[case(2, 4)]
+    #[case(3, 2)]
+    #[case(7, 3)]
+    fn takes_two_to_four_seconds_by_its_seed(#[case] seed: u64, #[case] seconds: u64) {
+        assert_eq!(thinking(seed), Duration::from_secs(seconds));
+    }
+}
+
+mod the_turn_of_an_agent {
+    use tokio::time::Instant;
+
+    use super::*;
+    use crate::board::places;
+    use crate::demo::chat::{IDLE, thinking};
+    use crate::demo::world::World;
+
+    #[test]
+    fn replies_once_its_time_is_over_and_counts_the_turn() {
+        let mut world = World::default();
+        let pane = places(&world.session).find(|place| place.pane.agent.is_some()).expect("an agent").pane.id;
+        world.due.insert(pane, (Instant::now() + Duration::from_secs(60), IDLE));
+        world.settle();
+        assert!(world.due.contains_key(&pane));
+        world.due.insert(pane, (Instant::now(), IDLE));
+        world.settle();
+        assert!(!world.due.contains_key(&pane));
+        assert_eq!(world.turns.get(&pane), Some(&1));
+        assert!(world.replied.contains_key(&pane));
+    }
+
+    #[test]
+    fn thinks_as_long_as_its_pane_and_turn_say() {
+        let mut world = World::default();
+        let pane = places(&world.session).find(|place| place.pane.agent.is_some()).expect("an agent").pane.id;
+        world.turns.insert(pane, 1);
+        let before = Instant::now();
+        world.worked(pane, IDLE);
+        let (due, _) = world.due[&pane];
+        let taken = due.duration_since(before);
+        let expected = thinking(pane + 1);
+        assert!(taken >= expected && taken < expected + Duration::from_millis(900), "{taken:?} for {expected:?}");
+    }
+}

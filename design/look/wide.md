@@ -94,8 +94,8 @@ Issue #94, mockups `Wide.png` and `WideRail.png` (an iPad of 1,180 × 820 pt), m
   `--edge` line, a button to the picker named with the machine and its state for readers (`machineLabel`); a 32 px
   `--border` rule; one 48 px button per entry of `ENTRIES`, 6 px apart, the current one on `--selected`; badges
   centred on the icon's top right corner, 16 px, ringed 2 px in `--menu`: the count of agents that need the person
-  in `--waiting` on Agents, the failed scheduled entries in `--failed` on Scheduled. No count on TODO (the mockup has
-  none), but readers hear it, as they hear every label. It never folds further.
+  in `--waiting` on Agents, the failed scheduled entries in `--failed` on Scheduled. No count on TODO or Bots (the
+  mockup has none), but readers hear them (`, N to do`, `, N bots with new messages`, #92), as they hear every label. It never folds further.
 - **The ring** (`src/routes/menu/UsageRing.svelte`): at the rail's foot, the highest usage of the machine's accounts
   (`highest(footerLines(…))`), 28 px, its arc from 12 o'clock, `--accent`, `--waiting` from 80 %, its percentage
   under it; a button to the Usage screen, since the rail has no `All limits`. Nothing before a read or without

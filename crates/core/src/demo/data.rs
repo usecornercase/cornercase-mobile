@@ -28,6 +28,7 @@ const SCHEDULED: &str = include_str!("data/scheduled.json");
 const RECAP: &str = include_str!("data/recap.json");
 const TODOS: &str = include_str!("data/todos.json");
 const CONTEXT: &str = include_str!("data/context.json");
+const BOTS: &str = include_str!("data/bots.json");
 
 #[derive(Deserialize)]
 struct Age {
@@ -95,6 +96,25 @@ pub(super) struct Filled {
 }
 
 #[derive(Deserialize)]
+pub(super) struct SampledBot {
+    pub(super) id: String,
+    pub(super) name: String,
+    #[serde(default)]
+    pub(super) thinking: bool,
+    #[serde(default)]
+    pub(super) unread: u32,
+    pub(super) answer: String,
+    pub(super) lines: Vec<SampledLine>,
+}
+
+#[derive(Deserialize)]
+pub(super) struct SampledLine {
+    pub(super) kind: String,
+    pub(super) text: String,
+    pub(super) minutes: i64,
+}
+
+#[derive(Deserialize)]
 struct Printed {
     pane: u64,
     lines: Vec<Row>,
@@ -155,6 +175,10 @@ pub(super) fn todos() -> Vec<TodoItem> {
 
 pub(super) fn context() -> Filled {
     read(CONTEXT)
+}
+
+pub(super) fn bots() -> Vec<SampledBot> {
+    read(BOTS)
 }
 
 fn read<T: DeserializeOwned>(json: &str) -> T {

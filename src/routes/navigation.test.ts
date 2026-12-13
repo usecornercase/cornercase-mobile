@@ -14,7 +14,7 @@ const withBar = Object.entries(screens)
   .filter(([, text]) => text.includes('<NavBar'))
   .map(([path]) => path)
 
-const FIXED_SCREENS = ['/src/routes/terminal/Terminal.svelte', '/src/routes/agent/Agent.svelte']
+const FIXED_SCREENS = ['/src/routes/terminal/Terminal.svelte', '/src/routes/agent/ChatPane.svelte']
 
 const SAFE_TOP = /(?:padding|margin)(?:-top)?:[^;]*safe-area-inset-top/
 
@@ -82,6 +82,7 @@ describe('the screens of src/routes', () => {
       '/src/routes/Machine.svelte',
       '/src/routes/agent/Agent.svelte',
       '/src/routes/agent/ChatHeader.svelte',
+      '/src/routes/bots/Bot.svelte',
       '/src/routes/changes/Diff.svelte',
       '/src/routes/files/File.svelte',
       '/src/routes/issues/Issue.svelte',

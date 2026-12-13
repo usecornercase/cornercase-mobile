@@ -28,6 +28,13 @@ What the app cannot do because cornercase lacks it. No workarounds: each gap nam
   entry carries, so an entry for another account may start before or after that account's reset; Start's hint names
   the own login's reset for that reason (Starting work › Starting later). Proposal: the reset of the entry's account.
   No issue is open for it yet.
+- **`bot history` cannot page back** (cornercase 0.14.31, upstream `main` at `735b7169`, 2026-12-13): it takes `--last`
+  and `--after` but no `--before`, so a bot's chat reads the last 200 lines and says `Earlier messages are on the
+  machine.` above them ([Bots](bots.md)). Proposal: `--before LINE`, as `read --messages` has. No issue is open for it
+  yet.
+- **A bot's colour is not in `BotInfo`**: the window keeps the colour picked in a bot's form in gpui's own file, so the
+  phone draws the colour of the id's hash, as gpui does for a bot with none picked, and can differ from the window
+  ([Bots](bots.md) › The face). Proposal: `colour` in `BotInfo`. No issue is open for it yet.
 - **`recap` has no cached read, takes no zone, and does not say that no agent can write it** (cornercase 0.14.31,
   upstream `main` at `735b7169`, 2026-12-13; see [Recap](recap.md)). (a) `recap` cannot print the last result without
   writing a due one, as `usage --cached` does, so the first screen of a range waits for the agent, up to a minute

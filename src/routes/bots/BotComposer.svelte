@@ -1,0 +1,40 @@
+<script lang="ts">
+  import type { BotChat } from '../../lib/botChat.svelte'
+  import { sendOnKey } from '../../lib/keys'
+  import TextArea from '../../lib/ui/TextArea.svelte'
+  import ComposerShell from '../agent/ComposerShell.svelte'
+
+  let {
+    chat,
+    name,
+    below = 0,
+    seen = null,
+    drop = 0,
+    foot = $bindable(null),
+  }: {
+    chat: BotChat
+    name: string
+    below?: number
+    seen?: number | null
+    drop?: number
+    foot?: HTMLElement | null
+  } = $props()
+</script>
+
+<ComposerShell
+  bind:foot
+  {below}
+  {seen}
+  {drop}
+  canSend={chat.canSend}
+  sending={chat.sending}
+  onsend={() => void chat.send()}
+>
+  <TextArea
+    bare
+    label="Message"
+    placeholder="Message {name}"
+    bind:value={chat.draft}
+    onkeydown={(event) => sendOnKey(event, chat)}
+  />
+</ComposerShell>

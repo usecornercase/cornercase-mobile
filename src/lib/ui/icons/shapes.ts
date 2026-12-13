@@ -207,6 +207,14 @@ export const icons = {
     { kind: 'path', d: 'M18 6 6 18' },
     { kind: 'path', d: 'm6 6 12 12' },
   ],
+  bot: [
+    { kind: 'path', d: 'M12 8V4H8' },
+    { kind: 'rect', x: 4, y: 8, width: 16, height: 12, rx: 2 },
+    { kind: 'path', d: 'M2 14h2' },
+    { kind: 'path', d: 'M20 14h2' },
+    { kind: 'path', d: 'M15 13v2' },
+    { kind: 'path', d: 'M9 13v2' },
+  ],
   'list-todo': [
     { kind: 'rect', x: 3, y: 5, width: 6, height: 6, rx: 1 },
     { kind: 'path', d: 'm3 17 2 2 4-4' },

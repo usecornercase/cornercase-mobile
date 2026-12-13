@@ -4,6 +4,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use cornercase_core::board::AgentRow;
+use cornercase_core::cli::bots::{Bot, BotLine};
 use cornercase_core::cli::changes::{Mode, Summary};
 use cornercase_core::cli::events::{Event as CliEvent, What};
 use cornercase_core::cli::queue::Scheduled;
@@ -45,6 +46,22 @@ pub(crate) struct TodosChanged {
     #[specta(type = u32)]
     pub(crate) machine: u64,
     pub(crate) todos: Option<Vec<TodoItem>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type, Event)]
+pub(crate) struct BotsChanged {
+    #[specta(type = u32)]
+    pub(crate) machine: u64,
+    pub(crate) bots: Option<Vec<Bot>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type, Event)]
+pub(crate) struct BotHeard {
+    #[specta(type = u32)]
+    pub(crate) machine: u64,
+    pub(crate) bot: String,
+    pub(crate) line: Option<BotLine>,
+    pub(crate) state: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type, Event)]
@@ -133,6 +150,8 @@ pub(crate) enum Emitted {
     Agents(AgentsChanged),
     Scheduled(ScheduledChanged),
     Todos(TodosChanged),
+    Bots(BotsChanged),
+    BotHeard(BotHeard),
     PaneStatus(PaneStatusChanged),
     LastMessage(LastMessageChanged),
     Terminal(TerminalChanged),
@@ -152,6 +171,8 @@ impl<R: Runtime> Emit for AppHandle<R> {
             Emitted::Agents(changed) => changed.emit(self),
             Emitted::Scheduled(changed) => changed.emit(self),
             Emitted::Todos(changed) => changed.emit(self),
+            Emitted::Bots(changed) => changed.emit(self),
+            Emitted::BotHeard(heard) => heard.emit(self),
             Emitted::PaneStatus(changed) => changed.emit(self),
             Emitted::LastMessage(changed) => changed.emit(self),
             Emitted::Terminal(changed) => changed.emit(self),
@@ -206,6 +227,7 @@ struct Sent {
     agents: Option<Vec<AgentRow>>,
     scheduled: Option<Vec<Scheduled>>,
     todos: Option<Vec<TodoItem>>,
+    bots: Option<Vec<Bot>>,
 }
 
 fn refreshed(machine: MachineId, store: &Store, change: &Change, sent: &mut Sent) -> Vec<Emitted> {
@@ -213,7 +235,8 @@ fn refreshed(machine: MachineId, store: &Store, change: &Change, sent: &mut Sent
     let scheduled =
         if touches_scheduled(change) { scheduled_changed(machine, store, &mut sent.scheduled) } else { None };
     let todos = if touches_todos(change) { todos_changed(machine, store, &mut sent.todos) } else { None };
-    agents.into_iter().chain(scheduled).chain(todos).collect()
+    let bots = if touches_bots(change) { bots_changed(machine, store, &mut sent.bots) } else { None };
+    agents.into_iter().chain(scheduled).chain(todos).chain(bots).collect()
 }
 
 type Learning = Pin<Box<dyn Future<Output = ()> + Send>>;
@@ -306,28 +329,50 @@ fn todos_changed(machine: MachineId, store: &Store, sent: &mut Option<Vec<TodoIt
     Some(Emitted::Todos(TodosChanged { machine: machine.0, todos }))
 }
 
+fn touches_bots(change: &Change) -> bool {
+    touches_todos(change)
+}
+
+fn bots_changed(machine: MachineId, store: &Store, sent: &mut Option<Vec<Bot>>) -> Option<Emitted> {
+    let bots = store.bots();
+    if bots == *sent {
+        return None;
+    }
+    sent.clone_from(&bots);
+    Some(Emitted::Bots(BotsChanged { machine: machine.0, bots }))
+}
+
 fn translated(machine: MachineId, machines: &SharedMachines, change: Change) -> Vec<Emitted> {
     match change {
         Change::Connection(connection) => connection_changed(machine, machines, &connection),
         Change::Warning(error) => vec![warned(&error)],
-        Change::Event(event) => pane_changed(machine, &event).into_iter().collect(),
+        Change::Event(event) => heard(machine, &event).into_iter().collect(),
         Change::Reopened => vec![Emitted::PaneStatus(PaneStatusChanged { machine: machine.0, pane: None })],
         Change::Session | Change::App => Vec::new(),
     }
 }
 
-fn pane_changed(machine: MachineId, event: &CliEvent) -> Option<Emitted> {
-    let pane = match event.what {
+fn heard(machine: MachineId, event: &CliEvent) -> Option<Emitted> {
+    let pane = match &event.what {
         What::Status { .. } => Some(event.pane?),
         What::Dropped { .. } => None,
         What::LastMessage { .. } => {
             return Some(Emitted::LastMessage(LastMessageChanged { machine: machine.0, pane: event.pane? }));
         }
+        What::Bot { bot, line, state } => return bot_heard(machine, bot, line.as_ref(), state.as_deref()),
         What::Opened { .. } | What::Closed { .. } | What::Exited { .. } | What::Notice { .. } | What::Other(_) => {
             return None;
         }
     };
     Some(Emitted::PaneStatus(PaneStatusChanged { machine: machine.0, pane }))
+}
+
+fn bot_heard(machine: MachineId, bot: &str, line: Option<&BotLine>, state: Option<&str>) -> Option<Emitted> {
+    if line.is_none() && state.is_none() {
+        return None;
+    }
+    let (bot, line, state) = (bot.to_owned(), line.cloned(), state.map(str::to_owned));
+    Some(Emitted::BotHeard(BotHeard { machine: machine.0, bot, line, state }))
 }
 
 fn connection_changed(machine: MachineId, machines: &SharedMachines, connection: &Connection) -> Vec<Emitted> {

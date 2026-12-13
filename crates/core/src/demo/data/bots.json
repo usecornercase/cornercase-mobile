@@ -1,0 +1,57 @@
+[
+  {
+    "id": "pr-reviewer",
+    "name": "Reviewer",
+    "thinking": true,
+    "unread": 1,
+    "answer": "Looked again: the retry now waits **two seconds** before it tries the payment sheet once more.",
+    "lines": [
+      { "kind": "notice", "text": "new conversation", "minutes": 52 },
+      { "kind": "you", "text": "Review the open pull requests of acme-store", "minutes": 50 },
+      {
+        "kind": "bot",
+        "text": "Left three comments on #41: the payment sheet retries twice on a timeout.\n\n- `checkout.ts` retries without a pause\n- the second retry can charge twice",
+        "minutes": 5
+      }
+    ]
+  },
+  {
+    "id": "eng-standup",
+    "name": "Standup",
+    "answer": "Noted. I will put it at the top of tomorrow's **standup**.",
+    "lines": [
+      { "kind": "notice", "text": "new conversation", "minutes": 1442 },
+      { "kind": "you", "text": "Every morning, sum up what moved in acme-store", "minutes": 1440 },
+      { "kind": "bot", "text": "Will do, every morning before you start.", "minutes": 1439 },
+      {
+        "kind": "bot",
+        "text": "Yesterday: 4 PRs merged, 2 waiting on you\n\n1. **#38** Coupon codes ignore case\n2. **#40** Round the cart totals",
+        "minutes": 180
+      }
+    ]
+  },
+  {
+    "id": "wiki-librarian",
+    "name": "Librarian",
+    "answer": "I added it to the notes, under **weather-kit**.",
+    "lines": [
+      { "kind": "notice", "text": "new conversation", "minutes": 4325 },
+      { "kind": "you", "text": "How could weather-kit keep the forecast offline?", "minutes": 4322 },
+      {
+        "kind": "bot",
+        "text": "Three ways to cache the forecast offline, with what each costs.\n\n| Way | Cost |\n| --- | --- |\n| Keep the last answer | none |\n| A day ahead | a request a day |\n| A week ahead | 7 MB |",
+        "minutes": 4320
+      }
+    ]
+  },
+  {
+    "id": "sre-on-call",
+    "name": "On call",
+    "answer": "Nothing new since: the alerts of acme-store are quiet.",
+    "lines": [
+      { "kind": "notice", "text": "new conversation", "minutes": 30245 },
+      { "kind": "you", "text": "Any alert on acme-store this week?", "minutes": 30242 },
+      { "kind": "bot", "text": "No alerts this week.", "minutes": 30240 }
+    ]
+  }
+]

@@ -5,14 +5,14 @@
   import { whileShown, type Chat } from '../../lib/chat.svelte'
   import type { CloseAgent } from '../../lib/closeAgent.svelte'
   import type { ContextState } from '../../lib/contextUse.svelte'
-  import { dropped, followKeys, KeyboardTop } from '../../lib/keyboardTop.svelte'
   import type { WorkspaceTab } from '../../lib/router.svelte'
-  import { Keyboard } from '../../lib/terminal/keyboard.svelte'
   import CloseConfirm from '../../lib/ui/CloseConfirm.svelte'
   import Mark from '../../lib/ui/Mark.svelte'
   import NavBar from '../../lib/ui/NavBar.svelte'
   import Spinner from '../../lib/ui/Spinner.svelte'
+  import AgentLine from './AgentLine.svelte'
   import ChatHeader from './ChatHeader.svelte'
+  import ChatPane from './ChatPane.svelte'
   import Composer from './Composer.svelte'
   import ContextSheet from './ContextSheet.svelte'
   import Subagents from './Subagents.svelte'
@@ -60,15 +60,6 @@
 
   let now = $state(untrack(() => chat.now()))
 
-  const keyboard = new Keyboard(globalThis)
-  const keys = new KeyboardTop()
-  const seen = $derived(keyboard.covered ? keyboard.height : null)
-  const drop = $derived(seen === null ? 0 : dropped(seen, keys.top))
-
-  $effect(() => keyboard.watch())
-  $effect(() => keys.watch(globalThis))
-  $effect(() => followKeys(document.documentElement))
-
   $effect(() => {
     const told = chat
     const timer = setInterval(() => (now = told.now()), TICK_MS)
@@ -114,127 +105,85 @@
   }
 </script>
 
-<section
-  class="agent"
-  class:keyboard={seen !== null}
-  class:topmost
-  style:--below="{below}px"
-  style:top={seen === null ? undefined : `${keyboard.offset}px`}
-  style:height={seen === null ? undefined : `${seen}px`}
->
-  {#if chat.gone}
-    <NavBar {backTo} {onback} {below} {topmost} {rooted} measure="column" />
-    <p class="gone">This agent is no longer running.</p>
-  {:else if row === null}
-    <NavBar {backTo} {onback} {below} {topmost} {rooted} measure="column" />
-    {#if starting !== null}
-      <p class="starting"><Spinner />Starting {starting}…</p>
+<ChatPane {below} {topmost}>
+  {#snippet children(seen, drop)}
+    {#if chat.gone}
+      <NavBar {backTo} {onback} {below} {topmost} {rooted} measure="column" />
+      <p class="gone">This agent is no longer running.</p>
+    {:else if row === null}
+      <NavBar {backTo} {onback} {below} {topmost} {rooted} measure="column" />
+      {#if starting !== null}
+        <p class="starting"><Spinner />Starting {starting}…</p>
+      {:else}
+        <div class="waiting">
+          <Mark unit={5} pulsing={connection.state === 'connecting'} />
+        </div>
+      {/if}
     {:else}
-      <div class="waiting">
-        <Mark unit={5} pulsing={connection.state === 'connecting'} />
-      </div>
-    {/if}
-  {:else}
-    <ChatHeader
-      bind:bar
-      {row}
-      agents={agents ?? []}
-      {backTo}
-      {below}
-      {topmost}
-      {rooted}
-      boxed={seen !== null}
-      sendable={connection.state === 'connected'}
-      {closable}
-      progress={closer?.progress(row.pane) ?? null}
-      {onback}
-      {onterminal}
-      {onworkspace}
-      {onstart}
-      onclose={ask}
-      oncontext={measure}
-    />
-    {#key row.pane}
-      <Subagents {row} agents={agents ?? []} {onopen} />
-    {/key}
-    <Thread bind:this={thread} {chat} {now} boxed={seen !== null} {drop} {bar} {foot} />
-    <Composer
-      bind:foot
-      {chat}
-      agent={row.agent}
-      {below}
-      {seen}
-      {drop}
-      {onfailed}
-      {ontoast}
-      onnews={() => thread?.toNew()}
-    />
-    {#if seen !== null}
-      <div class="floor" style:transform={drop > 0 ? `translateY(${drop}px)` : undefined}></div>
-    {/if}
-    {#if asking !== null}
-      {@const pane = row.pane}
-      {@const named = label(row, agents ?? [])}
-      <CloseConfirm
-        plan={asking.plan}
-        label={named}
-        {anchor}
-        oncancel={() => closer?.cancel(pane)}
-        onconfirm={() => void closer?.confirm(pane, named)}
+      <ChatHeader
+        bind:bar
+        {row}
+        agents={agents ?? []}
+        {backTo}
+        {below}
+        {topmost}
+        {rooted}
+        boxed={seen !== null}
+        sendable={connection.state === 'connected'}
+        {closable}
+        progress={closer?.progress(row.pane) ?? null}
+        {onback}
+        {onterminal}
+        {onworkspace}
+        {onstart}
+        onclose={ask}
+        oncontext={measure}
       />
-    {/if}
-    {#if filling === context}
-      {@const boot = row.boot}
-      <ContextSheet
-        {context}
-        {now}
-        anchor={gauge}
-        oncancel={() => (filling = null)}
-        onagain={() => void context.ask(boot)}
+      {#key row.pane}
+        <Subagents {row} agents={agents ?? []} {onopen} />
+      {/key}
+      <Thread bind:this={thread} {chat} {now} boxed={seen !== null} {drop} {bar} {foot}>
+        {#snippet tail()}
+          <AgentLine {chat} {now} />
+        {/snippet}
+      </Thread>
+      <Composer
+        bind:foot
+        {chat}
+        agent={row.agent}
+        {below}
+        {seen}
+        {drop}
+        {onfailed}
+        {ontoast}
+        onnews={() => thread?.toNew()}
       />
+      {#if asking !== null}
+        {@const pane = row.pane}
+        {@const named = label(row, agents ?? [])}
+        <CloseConfirm
+          plan={asking.plan}
+          label={named}
+          {anchor}
+          oncancel={() => closer?.cancel(pane)}
+          onconfirm={() => void closer?.confirm(pane, named)}
+        />
+      {/if}
+      {#if filling === context}
+        {@const boot = row.boot}
+        <ContextSheet
+          {context}
+          {now}
+          anchor={gauge}
+          oncancel={() => (filling = null)}
+          onagain={() => void context.ask(boot)}
+        />
+      {/if}
     {/if}
-  {/if}
-</section>
+  {/snippet}
+</ChatPane>
 
 <style>
-  .agent {
-    box-sizing: border-box;
-    display: flex;
-    flex-direction: column;
-    gap: var(--inset-wide);
-    min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-    padding: calc(var(--below) + var(--inset)) var(--gutter) var(--inset-wide);
-  }
-
-  .keyboard {
-    position: fixed;
-    right: 0;
-    left: var(--pane-left);
-    min-height: 0;
-    padding-top: calc(env(safe-area-inset-top) + var(--below) + var(--inset));
-    padding-right: calc(env(safe-area-inset-right) + var(--gutter));
-    padding-left: calc(var(--pane-safe-left) + var(--gutter));
-  }
-
-  .topmost {
-    padding-top: var(--gap);
-  }
-
-  .keyboard.topmost {
-    padding-top: calc(env(safe-area-inset-top) + var(--gap));
-  }
-
-  .floor {
-    position: absolute;
-    top: 100%;
-    right: 0;
-    left: 0;
-    height: 100vh;
-    background: var(--glass);
-    pointer-events: none;
-    will-change: transform;
-  }
-
   .waiting {
     display: flex;
     justify-content: center;

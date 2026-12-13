@@ -10,7 +10,7 @@ import sideSource from './SideMenu.svelte?raw'
 
 const CONNECTED: ConnectionView_Serialize = { state: 'connected', route: 'ws://192.168.1.20:7000/' }
 
-const side = (nav: Nav, popup: boolean, usage: UsageState | null = null, open = false) =>
+const side = (nav: Nav, popup: boolean, usage: UsageState | null = null, open = false, unread = 0) =>
   render(SideMenu, {
     props: {
       nav,
@@ -22,6 +22,7 @@ const side = (nav: Nav, popup: boolean, usage: UsageState | null = null, open = 
       connection: CONNECTED,
       agents: null,
       todos: 0,
+      unread,
       current: 'agents',
       failed: 0,
       usage,
@@ -90,8 +91,15 @@ describe('SideMenu', () => {
     expect(source).toContain('{@render menu((card) => card)}')
     expect(source).toContain('{@render menu(() => null)}')
     expect(source).toContain('onmachines={(card) => onmachines(from(card))}')
-    expect(source).toContain('<Rail {machineName} {demo} {connection} {agents} {todos} {current} {failed} {onmachines} {onentry} />')
+    expect(source).toContain('<Rail {machineName} {demo} {connection} {agents} {todos} {unread} {current} {failed} {onmachines} {onentry} />')
     expect(source).toContain('<Drawer {open} {pull} label="Menu" bind:width {onclose}>')
+  })
+
+  it('hands the bots with news to the menu and to the rail', () => {
+    expect(side('sidebar', false, null, false, 2)).toMatch(/<span class="note svelte-[\w-]+" aria-hidden="true">2 new<\/span>/)
+    expect(side('rail', false, null, false, 2)).toContain('<span class="spoken">, 2 bots with new messages</span>')
+    expect(side('sidebar', false)).not.toContain('new</span>')
+    expect(flat(sideSource)).toContain('{todos} {unread} {current} {failed} onmachines={(card) => onmachines(from(card))}')
   })
 
   it('follows the keyboard as the side does', () => {

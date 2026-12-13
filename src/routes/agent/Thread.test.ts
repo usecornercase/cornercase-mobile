@@ -1,6 +1,8 @@
+import { createRawSnippet } from 'svelte'
 import { render } from 'svelte/server'
 import { describe, expect, it } from 'vitest'
 import type { Message_Serialize as Message } from '../../lib/bindings'
+import { chatOf, line as botLine } from '../../lib/botsFakes'
 import { Chat, timers, type Outgoing } from '../../lib/chat.svelte'
 import { ok, page, said } from '../../lib/chatFakes'
 import { LATER, ROW, SINCE, chatWith, clockAt, flat, lineChat, still, unasked, unattached, unmarked, unpressed, unread, unsent } from './agentFakes'
@@ -8,6 +10,7 @@ import AgentLine from './AgentLine.svelte'
 import agentLineSource from './AgentLine.svelte?raw'
 import Sent from './Sent.svelte'
 import sentSource from './Sent.svelte?raw'
+import type { Threaded } from '../../lib/thread'
 import Thread from './Thread.svelte'
 import threadSource from './Thread.svelte?raw'
 
@@ -232,7 +235,9 @@ const threadChat = (
   return chat
 }
 
-const thread = (chat: Chat) => render(Thread, { props: { chat, now: LATER } }).body
+const tail = createRawSnippet(() => ({ render: () => '<div class="line"><p class="said" aria-live="polite"></p></div>' }))
+
+const thread = (chat: Threaded) => render(Thread, { props: { chat, now: LATER, tail } }).body
 
 const at = (body: string, mark: string) => {
   expect(body).toContain(mark)
@@ -270,6 +275,25 @@ describe('Thread', () => {
     ])
     expect(body).toContain('<strong')
     expect(flat(threadSource)).toContain('.written { margin: 0 0 var(--gap); color: var(--muted); font-size: 13px; }')
+  })
+
+  it('draws a toned entry as its plain text on a quiet line, muted for a notice and in the failure colour for an error', () => {
+    const chat = chatOf()
+    chat.lines = [botLine(1, 'notice', 'stopped'), botLine(2, 'error', 'the model\nrefused'), botLine(3, 'bot', 'Done **now**.')]
+    const body = thread(chat)
+    expect(body).toMatch(/<article class="message svelte-[\w-]+">(?:<!--[^>]*-->)*<p class="said notice svelte-[\w-]+">stopped<\/p>(?:<!--[^>]*-->)*<\/article>/)
+    expect(body).toMatch(/<article class="message svelte-[\w-]+">(?:<!--[^>]*-->)*<p class="said failed svelte-[\w-]+">the model\nrefused<\/p>(?:<!--[^>]*-->)*<\/article>/)
+    expect(count(body, '<p class="written')).toBe(1)
+    expect(body).toContain('<strong')
+    const source = flat(threadSource)
+    expect(source).toContain('{#if tone !== undefined} <p class="said {tone}">{bubble.message.text}</p> {:else}')
+    expect(source).toContain('.said { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }')
+    expect(source).toContain('.notice { color: var(--muted); } .failed { color: var(--failed); }')
+  })
+
+  it('ends with the tail its screen gives, after the reading note', () => {
+    expect(flat(threadSource)).toContain('{#if note !== null} <p class="reason">{note}</p> {/if} {@render tail()}')
+    expect(flat(threadSource)).not.toContain('AgentLine')
   })
 
   it('has no gap line, no mark of more to come and no unconfirmed send', () => {
@@ -424,7 +448,7 @@ describe('Thread', () => {
     )
     expect(flat(threadSource)).toContain('.boxed { min-height: 0; margin-bottom: -100vh; overflow-y: auto; overscroll-behavior: contain; }')
     expect(thread(chatWith(ROW))).toMatch(/<div class="thread svelte-[\w-]+">/)
-    expect(render(Thread, { props: { chat: chatWith(ROW), now: LATER, boxed: true } }).body).toMatch(
+    expect(render(Thread, { props: { chat: chatWith(ROW), now: LATER, boxed: true, tail } }).body).toMatch(
       /<div class="thread svelte-[\w-]+ boxed">/,
     )
   })
@@ -453,11 +477,11 @@ describe('Thread', () => {
     expect(source).toContain('.room { flex: none; height: calc(100vh - var(--inset-wide)); }')
     expect(source).toContain('{#if boxed} <div class="room"></div> {/if}')
     expect(thread(chatWith(ROW))).not.toContain('class="room')
-    expect(render(Thread, { props: { chat: chatWith(ROW), now: LATER, boxed: true } }).body).toMatch(/<div class="room svelte-[\w-]+">/)
+    expect(render(Thread, { props: { chat: chatWith(ROW), now: LATER, boxed: true, tail } }).body).toMatch(/<div class="room svelte-[\w-]+">/)
   })
 
   it('moves its messages down with the composer by a transform while a finger takes the keys down, showing older ones above', () => {
-    const props = { chat: chatWith(ROW), now: LATER, boxed: true }
+    const props = { chat: chatWith(ROW), now: LATER, boxed: true, tail }
     expect(render(Thread, { props: { ...props, drop: 190 } }).body).toMatch(/<div class="entries svelte-[\w-]+" style="transform: translateY\(190px\);">/)
     expect(render(Thread, { props }).body).not.toContain('transform')
     expect(flat(threadSource)).toContain('.boxed .entries { will-change: transform; }')

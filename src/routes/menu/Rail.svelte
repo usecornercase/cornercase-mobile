@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { AgentRow_Serialize as AgentRow, ConnectionView_Serialize } from '../../lib/bindings'
   import { heading, status } from '../../lib/connection'
-  import { ENTRIES, machineLabel, needing, needingText, todoText, type EntryId } from '../../lib/menu'
+  import { ENTRIES, machineLabel, needing, needingText, newsText, todoText, type EntryId } from '../../lib/menu'
   import { failedText } from '../../lib/scheduled'
   import { retryClock } from '../../lib/retryClock.svelte'
   import Icon from '../../lib/ui/Icon.svelte'
@@ -13,6 +13,7 @@
     connection,
     agents,
     todos,
+    unread = 0,
     current,
     failed = 0,
     onmachines,
@@ -23,6 +24,7 @@
     connection: ConnectionView_Serialize
     agents: AgentRow[] | null
     todos: number
+    unread?: number
     current: EntryId
     failed?: number
     onmachines: (from: HTMLElement) => void
@@ -68,6 +70,9 @@
           {#if entry.id === 'scheduled' && failed > 0}
             <span class="badge failed" aria-hidden="true">{failed}</span>
             <span class="spoken">, {failedText(failed)}</span>
+          {/if}
+          {#if entry.id === 'bots' && unread > 0}
+            <span class="spoken">, {newsText(unread)}</span>
           {/if}
           {#if entry.id === 'todo' && todos > 0}
             <span class="spoken">, {todoText(todos)}</span>

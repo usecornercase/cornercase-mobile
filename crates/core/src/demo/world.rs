@@ -4,6 +4,7 @@ use std::time::SystemTime;
 use tokio::sync::watch;
 use tokio::time::Instant;
 
+use super::bots::{self, Bots};
 use super::changes::{self, Diffs};
 use super::clock;
 use super::data;
@@ -38,6 +39,7 @@ pub(crate) struct World {
     pub(super) queued: Vec<Queued>,
     pub(super) pulls: Vec<Pulled>,
     pub(super) todos: Vec<TodoItem>,
+    pub(super) bots: Bots,
     pub(super) offset: i64,
     pub(super) told: watch::Sender<u64>,
     issued: u64,
@@ -83,6 +85,7 @@ impl World {
             queued: scheduled::entries(data::scheduled(), entered, offset),
             pulls,
             todos: data::todos(),
+            bots: bots::sampled(data::bots(), entered),
             offset,
             issued,
             pastes: 0,

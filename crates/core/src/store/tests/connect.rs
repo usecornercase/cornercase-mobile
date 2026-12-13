@@ -84,6 +84,7 @@ mod the_contract {
             lacking("app-routes", Kind::Operation),
             lacking("pending-question", Kind::Operation),
             lacking("queue-show", Kind::Operation),
+            lacking("bot", Kind::Operation),
             lacking("cli-endpoint", Kind::Feature),
             lacking("cli-tls", Kind::Feature),
             lacking("pending-question", Kind::Feature),
@@ -101,6 +102,7 @@ mod the_contract {
             lacking("status-since", Kind::Feature),
             lacking("queue-when-free", Kind::Feature),
             lacking("queue-results", Kind::Feature),
+            lacking("bots", Kind::Feature),
         ];
         assert_eq!(settled(&store, driver).await, connections(Connection::Missing(expected)));
         assert_eq!(asked.all(), [format!("{LAN}: contract --json")]);

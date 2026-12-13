@@ -129,6 +129,7 @@ fn assert_fine(store: &Store, changes: &[Change]) {
     assert_eq!(store.app(), Some(serde_json::from_str(snapshots::APP).expect("the app fixture")));
     let todos = store.todos().expect("the todos once there is an app line");
     assert_eq!(todos.iter().map(|todo| (todo.id, todo.done)).collect::<Vec<_>>(), [(1, false), (2, true)]);
+    assert_eq!(store.bots(), Some(Vec::new()));
     assert_eq!(heard(changes), [event(events::OPENED), event(events::EXITED)]);
 }
 

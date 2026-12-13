@@ -58,6 +58,9 @@ export type Outgoing = {
   reason: string | null
 }
 
+export const withUnsent = (unsent: string, draft: string) =>
+  [unsent, draft].filter((part) => part !== '').join('\n\n')
+
 type Unread = { kind: 'unreadable'; reason: string } | { kind: 'lost'; reason: string }
 
 type Answer = { kind: 'page'; page: Messages } | Unread | { kind: 'gone' }
@@ -454,7 +457,7 @@ export class Chat {
     if (this.outgoing?.state !== 'failed') {
       return
     }
-    this.draft = [this.outgoing.text, this.draft].filter((part) => part !== '').join('\n\n')
+    this.draft = withUnsent(this.outgoing.text, this.draft)
     this.outgoing = null
   }
 

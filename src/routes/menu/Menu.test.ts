@@ -16,9 +16,21 @@ const menu = (
   failed = 0,
   current: EntryId = 'agents',
   todos = 0,
+  unread = 0,
 ) =>
   render(Menu, {
-    props: { machineName, demo, connection, agents, todos, current, failed, onmachines: () => {}, onentry: () => {} },
+    props: {
+      machineName,
+      demo,
+      connection,
+      agents,
+      todos,
+      unread,
+      current,
+      failed,
+      onmachines: () => {},
+      onentry: () => {},
+    },
   }).body
 
 const flat = (text: string) => text.replace(/\s+/g, ' ')
@@ -78,21 +90,40 @@ describe('Menu', () => {
       expect(menu(agents)).not.toMatch(/badge|spoken/)
     })
 
-    it('lists Recap after Agents, with its four lines and no badge', () => {
+    it('lists Bots after Agents, with the robot and no note while nothing is new', () => {
       expect(menu()).toMatch(
-        /<span class="label svelte-[\w-]+">Agents<\/span>[^]*?<\/li><li><button class="entry svelte-[\w-]+" type="button"><svg[^>]*width="24"[^]*?<line x1="4" y1="18" x2="12" y2="18"><\/line>[^]*?<span class="label svelte-[\w-]+">Recap<\/span> <!--\[-1--><!--\]--> <!--\[-1--><!--\]--> <!--\[-1--><!--\]--><\/button>/,
+        /<span class="label svelte-[\w-]+">Agents<\/span>[^]*?<\/li><li><button class="entry svelte-[\w-]+" type="button"><svg[^>]*width="24"[^]*?<rect x="4" y="8" width="16" height="12" rx="2"><\/rect>[^]*?<span class="label svelte-[\w-]+">Bots<\/span> <!--\[-1--><!--\]--> <!--\[-1--><!--\]--> <!--\[-1--><!--\]--> <!--\[-1--><!--\]--><\/button>/,
+      )
+    })
+
+    it('notes how many bots have new messages beside Bots, muted, and says it to readers', () => {
+      expect(menu(null, CONNECTED, 'Studio', false, 0, 'agents', 0, 1)).toMatch(
+        /Bots<\/span> <!--\[-1--><!--\]--> <!--\[0?--><span class="note svelte-[\w-]+" aria-hidden="true">1 new<\/span> <span class="spoken">, 1 bot with new messages<\/span>/,
+      )
+      expect(menu(null, CONNECTED, 'Studio', false, 0, 'agents', 0, 2)).toContain('<span class="spoken">, 2 bots with new messages</span>')
+    })
+
+    it('marks Bots current on its screen', () => {
+      const body = menu(null, CONNECTED, 'Studio', false, 0, 'bots')
+      expect(body).toMatch(/<button class="entry svelte-[\w-]+ current" type="button" aria-current="page">[^]*?Bots<\/span>/)
+      expect(body.match(/aria-current/g)).toHaveLength(1)
+    })
+
+    it('lists Recap after Bots, with its four lines and no badge', () => {
+      expect(menu()).toMatch(
+        /<span class="label svelte-[\w-]+">Bots<\/span>[^]*?<\/li><li><button class="entry svelte-[\w-]+" type="button"><svg[^>]*width="24"[^]*?<line x1="4" y1="18" x2="12" y2="18"><\/line>[^]*?<span class="label svelte-[\w-]+">Recap<\/span> <!--\[-1--><!--\]--> <!--\[-1--><!--\]--> <!--\[-1--><!--\]--> <!--\[-1--><!--\]--><\/button>/,
       )
     })
 
     it('lists TODO after Scheduled, with its box, its check and its three lines', () => {
       expect(menu()).toMatch(
-        /Scheduled<\/span>[^]*?<\/li><li><button class="entry svelte-[\w-]+" type="button"><svg[^>]*width="24"[^]*?<rect x="3" y="5" width="6" height="6" rx="1"><\/rect>[^]*?<path d="M13 18h8"><\/path>[^]*?<span class="label svelte-[\w-]+">TODO<\/span> <!--\[-1--><!--\]--> <!--\[-1--><!--\]--> <!--\[-1--><!--\]--><\/button>/,
+        /Scheduled<\/span>[^]*?<\/li><li><button class="entry svelte-[\w-]+" type="button"><svg[^>]*width="24"[^]*?<rect x="3" y="5" width="6" height="6" rx="1"><\/rect>[^]*?<path d="M13 18h8"><\/path>[^]*?<span class="label svelte-[\w-]+">TODO<\/span> <!--\[-1--><!--\]--> <!--\[-1--><!--\]--> <!--\[-1--><!--\]--> <!--\[-1--><!--\]--><\/button>/,
       )
     })
 
     it('counts the items left to do on TODO, plain, and says it to readers', () => {
       expect(menu(null, CONNECTED, 'Studio', false, 0, 'agents', 5)).toMatch(
-        /TODO<\/span> <!--\[-1--><!--\]--> <!--\[-1--><!--\]--> <!--\[0?--><span class="count svelte-[\w-]+" aria-hidden="true">5<\/span> <span class="spoken">, 5 to do<\/span>/,
+        /TODO<\/span> <!--\[-1--><!--\]--> <!--\[-1--><!--\]--> <!--\[-1--><!--\]--> <!--\[0?--><span class="count svelte-[\w-]+" aria-hidden="true">5<\/span> <span class="spoken">, 5 to do<\/span>/,
       )
     })
 
@@ -124,7 +155,7 @@ describe('Menu', () => {
       [2, '2 failed'],
     ])('notes %i failed scheduled entries beside Scheduled, as text readers say', (failed, text) => {
       expect(menu(null, CONNECTED, 'Studio', false, failed)).toMatch(
-        new RegExp(`Scheduled</span> <!--\\[-1--><!--\\]--> <!--\\[0?--><span class="note svelte-[\\w-]+">${text}</span>`),
+        new RegExp(`Scheduled</span> <!--\\[-1--><!--\\]--> <!--\\[-1--><!--\\]--> <!--\\[0?--><span class="note failed svelte-[\\w-]+">${text}</span>`),
       )
     })
 
@@ -156,7 +187,8 @@ describe('Menu', () => {
     'min-width: 22px; height: 22px;',
     'background: var(--waiting); color: var(--glass); font-size: 13px; font-weight: 700;',
     '.count { color: var(--muted); font-size: 15px; }',
-    '.note { flex: none; color: var(--failed); font-size: 15px; }',
+    '.note { flex: none; color: var(--muted); font-size: 15px; }',
+    '.note.failed { color: var(--failed); }',
   ])('holds %s', (text) => {
     expect(flat(menuSource)).toContain(text)
   })

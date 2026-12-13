@@ -15,6 +15,7 @@ type Drawn = {
   failed?: number
   current?: EntryId
   todos?: number
+  unread?: number
 }
 
 const rail = ({
@@ -24,6 +25,7 @@ const rail = ({
   failed = 0,
   current = 'agents',
   todos = 0,
+  unread = 0,
 }: Drawn = {}) =>
   render(Rail, {
     props: {
@@ -32,6 +34,7 @@ const rail = ({
       connection,
       agents,
       todos,
+      unread,
       current,
       failed,
       onmachines: () => {},
@@ -68,20 +71,20 @@ describe('Rail', () => {
     it('draws one button per entry in a navigation named Menu, each with its icon and its spoken name', () => {
       const body = rail()
       expect(body).toMatch(/<nav class="entries" aria-label="Menu"><ul class="list svelte-[\w-]+">/)
-      expect(body.match(/<button class="entry/g)).toHaveLength(4)
-      expect(body.match(/<svg[^>]*width="24"/g)).toHaveLength(4)
-      for (const label of ['Agents', 'Recap', 'Scheduled', 'TODO']) {
+      expect(body.match(/<button class="entry/g)).toHaveLength(5)
+      expect(body.match(/<svg[^>]*width="24"/g)).toHaveLength(5)
+      for (const label of ['Agents', 'Bots', 'Recap', 'Scheduled', 'TODO']) {
         expect(body).toContain(`<span class="spoken">${label}</span>`)
       }
       expect(body).not.toContain('class="label')
     })
 
-    it.each<EntryId>(['agents', 'recap', 'scheduled', 'todo'])('marks %s current, and only it', (current) => {
+    it.each<EntryId>(['agents', 'bots', 'recap', 'scheduled', 'todo'])('marks %s current, and only it', (current) => {
       const body = rail({ current, agents: null })
       expect(body.match(/aria-current="page"/g)).toHaveLength(1)
       expect(body).toMatch(
         new RegExp(
-          `<button class="entry svelte-[\\w-]+ current" type="button" aria-current="page">[^]*?<span class="spoken">${{ agents: 'Agents', recap: 'Recap', scheduled: 'Scheduled', todo: 'TODO' }[current]}</span>`,
+          `<button class="entry svelte-[\\w-]+ current" type="button" aria-current="page">[^]*?<span class="spoken">${{ agents: 'Agents', bots: 'Bots', recap: 'Recap', scheduled: 'Scheduled', todo: 'TODO' }[current]}</span>`,
         ),
       )
     })
@@ -109,6 +112,13 @@ describe('Rail', () => {
       const body = rail({ agents: null, todos: 5 })
       expect(body).toContain('<span class="spoken">, 5 to do</span>')
       expect(body).not.toMatch(/class="(badge|count)/)
+    })
+
+    it('shows no count on Bots but says how many have news', () => {
+      const body = rail({ agents: null, unread: 2 })
+      expect(body).toMatch(/Bots<\/span> <!--\[-1--><!--\]--> <!--\[-1--><!--\]--> <!--\[0?--><span class="spoken">, 2 bots with new messages<\/span>/)
+      expect(body).not.toMatch(/class="(badge|count)/)
+      expect(rail({ agents: null })).not.toContain('with new messages')
     })
 
     it('tells which entry was chosen', () => {

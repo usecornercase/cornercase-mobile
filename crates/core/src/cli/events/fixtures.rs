@@ -5,6 +5,12 @@ macro_rules! event {
 }
 
 pub(crate) const BELL: &str = event!("bell");
+pub(crate) const BOT_ANSWER: &str = event!("bot-answer");
+pub(crate) const BOT_CREATED: &str = event!("bot-created");
+pub(crate) const BOT_STARTED: &str = event!("bot-started");
+pub(crate) const BOT_STATE: &str = event!("bot-state");
+pub(crate) const BOT_STEP: &str = event!("bot-step");
+pub(crate) const BOT_YOU: &str = event!("bot-you");
 pub(crate) const CLIPBOARD: &str = event!("clipboard");
 pub(crate) const CLOSED: &str = event!("closed");
 pub(crate) const DROPPED: &str = event!("dropped");

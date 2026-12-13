@@ -23,6 +23,7 @@
     connection,
     agents,
     todos,
+    unread = 0,
     current,
     failed,
     usage,
@@ -42,6 +43,7 @@
     connection: ConnectionView_Serialize
     agents: AgentRow[] | null
     todos: number
+    unread?: number
     current: EntryId
     failed: number
     usage: UsageState | null
@@ -64,6 +66,7 @@
     {connection}
     {agents}
     {todos}
+    {unread}
     {current}
     {failed}
     onmachines={(card) => onmachines(from(card))}
@@ -90,7 +93,7 @@
       <Icon name="panel-left" size={20} />
     </button>
     {#if nav === 'rail'}
-      <Rail {machineName} {demo} {connection} {agents} {todos} {current} {failed} {onmachines} {onentry} />
+      <Rail {machineName} {demo} {connection} {agents} {todos} {unread} {current} {failed} {onmachines} {onentry} />
       {#if usage !== null}
         <UsageRing {usage} {onall} />
       {/if}

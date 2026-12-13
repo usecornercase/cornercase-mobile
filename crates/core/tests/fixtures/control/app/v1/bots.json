@@ -1,0 +1,53 @@
+{
+  "revision": 7,
+  "version": "0.14.31",
+  "boot": "4242-1760600000",
+  "bots": [
+    {
+      "id": "prs",
+      "name": "PRs",
+      "agent": "claude",
+      "model": null,
+      "effort": null,
+      "account": null,
+      "access": "full",
+      "follow": false,
+      "following": [],
+      "chat_apps": "",
+      "state": "thinking",
+      "held": 0,
+      "unread": 2,
+      "last": {
+        "kind": "bot",
+        "text": "Two are **blocked** on review.",
+        "at": 1794560130
+      },
+      "folder": "/home/me/.local/share/cornercase/bots/prs",
+      "created": 1794500000,
+      "routines": 1,
+      "next": 1794600000,
+      "secrets": 0
+    },
+    {
+      "id": "notes",
+      "name": "Notes",
+      "agent": "codex",
+      "model": "gpt-5",
+      "effort": null,
+      "account": null,
+      "access": "read",
+      "follow": false,
+      "following": [],
+      "chat_apps": "",
+      "state": "idle",
+      "held": 0,
+      "unread": 0,
+      "last": null,
+      "folder": "/home/me/.local/share/cornercase/bots/notes",
+      "created": 1794400000,
+      "routines": 0,
+      "next": null,
+      "secrets": 0
+    }
+  ]
+}

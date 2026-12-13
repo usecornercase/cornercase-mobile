@@ -1,4 +1,5 @@
 pub mod agents;
+pub mod bots;
 pub mod changes;
 pub mod close;
 pub mod context;

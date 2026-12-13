@@ -204,6 +204,7 @@ mod the_handle {
         assert_eq!(store.session(), None);
         assert_eq!(store.app(), None);
         assert_eq!(store.todos(), None);
+        assert_eq!(store.bots(), None);
         assert_eq!(store.boot(), None);
         assert!(store.queue().is_none());
         assert!(store.transport().is_none());

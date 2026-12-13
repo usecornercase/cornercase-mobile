@@ -86,7 +86,8 @@ fn one_by_one(snapshots: &[String]) -> FakeTransport {
 }
 
 fn forwarded(recorder: &Recorder) -> usize {
-    recorder.connections().len() + recorder.agents().len() + recorder.scheduled().len() + recorder.todos().len()
+    let lists = recorder.scheduled().len() + recorder.todos().len() + recorder.bots().len();
+    recorder.connections().len() + recorder.agents().len() + lists
 }
 
 fn app_with(revision: u64, todos: &Value) -> String {
@@ -255,7 +256,7 @@ mod the_forwarder {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn sends_only_the_connection_the_agents_the_scheduled_entries_and_the_todos() {
+    async fn sends_only_the_connection_the_agents_the_scheduled_entries_the_todos_and_the_bots() {
         let studio = Studio::new();
         let recorder = watched(studio.id, serving(&[snapshot(BOOT, 7, "first")]), studio.state.shared_machines());
         settle().await;
@@ -265,6 +266,7 @@ mod the_forwarder {
         let scheduled = ScheduledChanged { machine: studio.id.0, entries: Some(Vec::new()) };
         assert_eq!(recorder.scheduled(), [scheduled]);
         assert_eq!(recorder.todos(), [TodosChanged { machine: studio.id.0, todos: Some(Vec::new()) }]);
+        assert_eq!(recorder.bots(), [BotsChanged { machine: studio.id.0, bots: Some(Vec::new()) }]);
         assert_eq!(recorder.all().len(), forwarded(&recorder));
     }
 
@@ -731,6 +733,8 @@ mod an_event {
             Emitted::Connection(changed) => serde_json::to_value(changed),
             Emitted::Agents(changed) => serde_json::to_value(changed),
             Emitted::Todos(changed) => serde_json::to_value(changed),
+            Emitted::Bots(changed) => serde_json::to_value(changed),
+            Emitted::BotHeard(heard) => serde_json::to_value(heard),
             Emitted::Scheduled(changed) => serde_json::to_value(changed),
             Emitted::PaneStatus(changed) => serde_json::to_value(changed),
             Emitted::LastMessage(changed) => serde_json::to_value(changed),
@@ -748,6 +752,8 @@ mod an_event {
             ConnectionChanged::NAME,
             AgentsChanged::NAME,
             TodosChanged::NAME,
+            BotsChanged::NAME,
+            BotHeard::NAME,
             ScheduledChanged::NAME,
             PaneStatusChanged::NAME,
             LastMessageChanged::NAME,
@@ -760,6 +766,8 @@ mod an_event {
             "connection-changed",
             "agents-changed",
             "todos-changed",
+            "bots-changed",
+            "bot-heard",
             "scheduled-changed",
             "pane-status-changed",
             "last-message-changed",
@@ -870,3 +878,5 @@ mod a_change {
         assert_eq!(touches_scheduled(&change), touches);
     }
 }
+
+mod bots;

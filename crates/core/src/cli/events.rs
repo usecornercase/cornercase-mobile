@@ -1,6 +1,8 @@
 use serde::Deserialize;
 use serde_json::Value;
 
+use crate::cli::bots::BotLine;
+
 #[cfg(test)]
 pub(crate) mod fixtures;
 
@@ -48,6 +50,13 @@ pub enum What {
     #[serde(rename = "last-message")]
     LastMessage {
         agent: String,
+    },
+    Bot {
+        bot: String,
+        #[serde(default)]
+        line: Option<BotLine>,
+        #[serde(default)]
+        state: Option<String>,
     },
     #[serde(skip)]
     Other(Value),

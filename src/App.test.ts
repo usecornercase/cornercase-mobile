@@ -156,7 +156,7 @@ describe('App wiring', () => {
 
   it('keeps the side menu mounted while the menu may open, first in the tab order and out of the screens that slide, with the menu of the shown machine', () => {
     expect(source).toContain(
-      "{#if listed} {#if steered} <SideMenu {nav} open={covers.shown === 'menu'} {pull} popup={!foldable} bind:width={menuWidth} machineName={barMachine.name} demo={barMachine.demo} connection={current.connection} agents={current.agents} todos={todo?.pending.length ?? 0} current={entry} failed={failed.length} {usage} onclose={() => covers.shut()} ontoggle={toggleMenu} onmachines={(from) => covers.picker(from)} onentry={pickEntry} onall={() => goFromCover({ name: 'usage' })} /> {/if} {#if split}",
+      "{#if listed} {#if steered} <SideMenu {nav} open={covers.shown === 'menu'} {pull} popup={!foldable} bind:width={menuWidth} machineName={barMachine.name} demo={barMachine.demo} connection={current.connection} agents={current.agents} todos={todo?.pending.length ?? 0} unread={bots?.unread ?? 0} current={entry} failed={failed.length} {usage} onclose={() => covers.shut()} ontoggle={toggleMenu} onmachines={(from) => covers.picker(from)} onentry={pickEntry} onall={() => goFromCover({ name: 'usage' })} /> {/if} {#if split}",
     )
     expect(source).not.toMatch(/<Drawer|<Menu |<UsageFooter/)
     expect(source).toContain('const steered = $derived(menuable(split, route.name))')
@@ -202,6 +202,20 @@ describe('App wiring', () => {
     )
     expect(source).toContain(
       "const startWith = (prompt: string) => { if (current.machine !== null) { router.go({ name: 'start', machine: current.machine, prompt }) } }",
+    )
+  })
+
+  it('keeps one bots state for the shown machine, loaded when it is made and fed by its two events', () => {
+    expect(source).toContain('const bots = $derived(shownMachine === null ? null : new BotsState(shownMachine, commands))')
+    expect(source).toContain('$effect(() => { const state = bots if (state !== null) { untrack(() => void state.load()) } })')
+    expect(source).toContain('events.botsChanged.listen((event) => bots?.see(event.payload)),')
+    expect(source).toContain('events.botHeard.listen((event) => bots?.hear(event.payload)),')
+    expect(source).toContain('if (event.payload.pane === null) { bots?.reopened(event.payload.machine) }')
+  })
+
+  it('shows the bots of the shown machine under the bar, and opens the chat of the one tapped over it', () => {
+    expect(source).toContain(
+      "{:else if route.name === 'bots' || route.name === 'bot'} {#if bots !== null} <BotScreens {route} {bots} connected={current.connection.state === 'connected'} {backTo} below={split ? 0 : barHeight} topmost={split} onback={goBack} onopen={(bot) => router.go({ name: 'bot', bot })} onfailed={(message) => toasts.push({ level: 'error', message })} /> {/if} {:else if editing !== undefined}",
     )
   })
 
@@ -280,9 +294,9 @@ describe('App wiring', () => {
     expect(source).not.toMatch(/session/i)
   })
 
-  it('shows the connection bar on home, the recap, an agent and a terminal of another machine in one pane, and puts the board, the agent and the toasts below it', () => {
+  it('shows the connection bar on home, the recap, an agent, a bot and a terminal of another machine in one pane, and puts the board, the agent and the toasts below it', () => {
     expect(source).toContain("const chatty = $derived(route.name === 'agent' || route.name === 'terminal')")
-    expect(source).toContain('const barred = $derived(!split && (steered || chatty))')
+    expect(source).toContain("const barred = $derived(!split && (steered || chatty || route.name === 'bot'))")
     expect(source).toContain('const picking = $derived(pickable(split, route.name))')
     expect(source).toContain(
       "{#snippet bar()} <ConnectionBar connection={current.connection} machineName={barMachine.name} demo={barMachine.demo} bind:height={barHeight} menuOpen={covers.shown === 'menu'} onmenu={steered && !split ? () => covers.menu() : undefined} onpick={picking ? (from) => covers.picker(from) : undefined} onleave={() => void demoExit.leave().catch(toasts.failed)} /> {#if tip.shown} <MenuTip text={TIP} below={barHeight} ondismiss={() => tip.dismiss()} /> {/if} {/snippet}",
@@ -503,7 +517,7 @@ describe('App wiring', () => {
 
   it('reads again on a status change of its pane on its machine, or of the whole machine', () => {
     expect(source).toContain(
-      'events.paneStatusChanged.listen((event) => { if (chat !== null && touches(event.payload, chat.machine, chat.pane)) { void chat.refresh() } }),',
+      'events.paneStatusChanged.listen((event) => { if (chat !== null && touches(event.payload, chat.machine, chat.pane)) { void chat.refresh() } if (event.payload.pane === null) { bots?.reopened(event.payload.machine) } }),',
     )
     expect(source).not.toContain('chat.lose()')
   })
@@ -556,7 +570,7 @@ describe('App wiring', () => {
     expect(source).toContain(
       "const goBack = () => { const top = router.current.name if (top === 'change') { changes?.closeDiff() } if (top === 'file') { files?.closeFile() } router.back() }",
     )
-    expect(source.match(/onback=\{goBack\}/g)).toHaveLength(12)
+    expect(source.match(/onback=\{goBack\}/g)).toHaveLength(13)
     expect(source).not.toContain('onback={() =>')
     expect(source).not.toContain('leaveDiff')
     expect(source).not.toContain('leaveFile')

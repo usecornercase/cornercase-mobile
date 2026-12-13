@@ -31,6 +31,7 @@ const TITLES: Titles = {
   issues: () => 'Issues',
   recap: () => 'Recap',
   todo: () => 'TODO',
+  bots: () => 'Bots',
   issue: (route) => route.key,
   scheduled: () => 'Scheduled',
   'scheduled-run': (route) => route.label,

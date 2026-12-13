@@ -27,8 +27,8 @@ use crate::bindings;
 use crate::commands::connection::{Launcher, Task, start};
 use crate::commands::error::CommandError;
 use crate::events::{
-    AgentsChanged, ChangesChanged, ConnectionChanged, Emit, Emitted, LastMessageChanged, PaneStatusChanged,
-    QuestionChanged, ScheduledChanged, TerminalChanged, Toast, TodosChanged,
+    AgentsChanged, BotHeard, BotsChanged, ChangesChanged, ConnectionChanged, Emit, Emitted, LastMessageChanged,
+    PaneStatusChanged, QuestionChanged, ScheduledChanged, TerminalChanged, Toast, TodosChanged,
 };
 use crate::secrets::{mock_store, on_mock};
 use crate::state::AppState;
@@ -83,6 +83,17 @@ impl Recorder {
         self.all()
             .into_iter()
             .filter_map(|event| if let Emitted::Todos(it) = event { Some(it) } else { None })
+            .collect()
+    }
+
+    pub(crate) fn bots(&self) -> Vec<BotsChanged> {
+        self.all().into_iter().filter_map(|event| if let Emitted::Bots(it) = event { Some(it) } else { None }).collect()
+    }
+
+    pub(crate) fn bots_heard(&self) -> Vec<BotHeard> {
+        self.all()
+            .into_iter()
+            .filter_map(|event| if let Emitted::BotHeard(it) = event { Some(it) } else { None })
             .collect()
     }
 

@@ -73,7 +73,7 @@ const dayOf = (millis: number) => {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
 }
 
-const daysFrom = (millis: number, now: number) => Math.round((dayOf(millis) - dayOf(now)) / DAY)
+export const daysFrom = (millis: number, now: number) => Math.round((dayOf(millis) - dayOf(now)) / DAY)
 
 const startedToday = (entry: Entry, now: number) =>
   entry.repeat === null && STARTED.includes(entry.state) && daysFrom(whenOf(entry), now) === 0

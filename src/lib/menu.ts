@@ -5,7 +5,7 @@ import type { Cover } from './covers.svelte'
 import type { Route } from './router.svelte'
 import type { IconName } from './ui/icons/shapes'
 
-export type EntryId = 'agents' | 'recap' | 'scheduled' | 'todo'
+export type EntryId = 'agents' | 'bots' | 'recap' | 'scheduled' | 'todo'
 
 export type MenuToggle = 'none' | 'fold' | 'open' | 'shut'
 
@@ -13,12 +13,18 @@ export type Entry = { id: EntryId; label: string; icon: IconName }
 
 export const ENTRIES: Entry[] = [
   { id: 'agents', label: 'Agents', icon: 'layout-grid' },
+  { id: 'bots', label: 'Bots', icon: 'bot' },
   { id: 'recap', label: 'Recap', icon: 'recap' },
   { id: 'scheduled', label: 'Scheduled', icon: 'clock' },
   { id: 'todo', label: 'TODO', icon: 'list-todo' },
 ]
 
-const SCREENS: Partial<Record<Route['name'], EntryId>> = { recap: 'recap', scheduled: 'scheduled', todo: 'todo' }
+const SCREENS: Partial<Record<Route['name'], EntryId>> = {
+  bots: 'bots',
+  recap: 'recap',
+  scheduled: 'scheduled',
+  todo: 'todo',
+}
 
 export const needing = (agents: AgentRow[] | null) =>
   (agents ?? []).filter((agent) => sectionOf(agent.status) === 'Waiting').length
@@ -26,6 +32,8 @@ export const needing = (agents: AgentRow[] | null) =>
 export const needingText = (count: number) => `${count} ${count === 1 ? 'needs' : 'need'} you`
 
 export const todoText = (count: number) => `${count} to do`
+
+export const newsText = (count: number) => `${count} ${count === 1 ? 'bot' : 'bots'} with new messages`
 
 export const pickable = (split: boolean, top: Route['name']) => split || top === 'home'
 

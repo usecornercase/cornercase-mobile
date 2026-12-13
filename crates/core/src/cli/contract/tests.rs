@@ -178,7 +178,7 @@ mod missing {
     }
 
     #[test]
-    fn cornercase_0_13_19_lacks_the_cli_its_routes_tls_the_pending_question_the_messages_the_models_the_view_the_pastes_the_issues_the_kept_close_the_wait_for_a_free_machine_and_the_queues_results()
+    fn cornercase_0_13_19_lacks_the_cli_its_routes_tls_the_pending_question_the_messages_the_models_the_view_the_pastes_the_issues_the_kept_close_the_wait_for_a_free_machine_the_queues_results_and_the_bots()
      {
         let older = [
             ("read-messages", Kind::Operation, "0.14.5"),
@@ -186,9 +186,10 @@ mod missing {
             ("app-routes", Kind::Operation, "0.13.78"),
             ("pending-question", Kind::Operation, "0.14.2"),
             ("queue-show", Kind::Operation, "0.13.51"),
+            ("bot", Kind::Operation, "0.13.77"),
             ("cli-endpoint", Kind::Feature, "0.13.78"),
         ];
-        let results = [("queue-results", Kind::Feature, "0.13.51")];
+        let results = [("queue-results", Kind::Feature, "0.13.51"), ("bots", Kind::Feature, "0.13.77")];
         let expected = [&older[..], &SINCE_TLS, &results].concat();
         assert_eq!(lacking_since(BEFORE_THE_CLI), named(&expected));
     }
@@ -303,6 +304,12 @@ mod missing {
         assert_eq!(missing(&descriptor), [one("todo", Kind::Operation, None)]);
     }
 
+    #[test]
+    fn reports_a_server_that_cannot_talk_to_its_bots() {
+        let descriptor = real_but(|value| without(value, "operations", "bot"));
+        assert_eq!(missing(&descriptor), [one("bot", Kind::Operation, None)]);
+    }
+
     #[rstest]
     #[case::views("views")]
     #[case::notices("notices")]
@@ -329,6 +336,7 @@ mod missing {
     #[case::queue_results("queue-results")]
     #[case::recap("recap")]
     #[case::todo_panel("todo-panel")]
+    #[case::bots("bots")]
     fn reports_a_feature_the_server_lacks(#[case] name: &str) {
         let descriptor = real_but(|value| without(value, "features", name));
         assert_eq!(missing(&descriptor), [one(name, Kind::Feature, None)]);

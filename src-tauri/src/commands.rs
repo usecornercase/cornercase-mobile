@@ -1,3 +1,4 @@
+pub(crate) mod bots;
 pub(crate) mod changes;
 pub(crate) mod chat;
 pub(crate) mod close;
