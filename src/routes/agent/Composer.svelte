@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Toast } from '../../lib/bindings'
   import type { Chat } from '../../lib/chat.svelte'
+  import type { ContextLine as Line } from '../../lib/contextUse'
   import { onImagePaste } from '../../lib/imagePaste'
   import { sendOnKey } from '../../lib/keys'
   import Button from '../../lib/ui/Button.svelte'
@@ -9,6 +10,7 @@
   import TextArea from '../../lib/ui/TextArea.svelte'
   import { newName } from '../../lib/unseen'
   import ComposerShell from './ComposerShell.svelte'
+  import ContextLine from './ContextLine.svelte'
   import KeyRow from './KeyRow.svelte'
   import Question from './Question.svelte'
   import Thumbnails from './Thumbnails.svelte'
@@ -20,6 +22,8 @@
     seen = null,
     drop = 0,
     foot = $bindable(null),
+    line,
+    oncontext,
     onfailed,
     ontoast,
     onnews,
@@ -30,6 +34,8 @@
     seen?: number | null
     drop?: number
     foot?: HTMLElement | null
+    line: Line | null
+    oncontext: (from: HTMLElement) => void
     onfailed: (reason: string) => void
     ontoast: (toast: Toast) => void
     onnews: () => void
@@ -80,11 +86,18 @@
   }
 </script>
 
+{#snippet brim()}
+  {#if line !== null}
+    <ContextLine {line} onopen={oncontext} />
+  {/if}
+{/snippet}
+
 <ComposerShell
   bind:foot
   {below}
   {seen}
   {drop}
+  brim={line === null ? undefined : brim}
   canSend={chat.canSend}
   sending={chat.sending}
   onsend={() => void chat.send()}

@@ -3,6 +3,7 @@ import { pullRequest } from '../../lib/pullFakes'
 import agentSource from './Agent.svelte?raw'
 import { ROW, flat, header } from './agentFakes'
 import chatHeaderSource from './ChatHeader.svelte?raw'
+import chipSource from './ContextChip.svelte?raw'
 
 const measured = { ...ROW, context: 62 }
 const both = { ...measured, pull_request: pullRequest({ number: 41, checks: 'pending', failed: [] }) }
@@ -35,9 +36,13 @@ describe('ChatHeader, with the context use of its agent', () => {
     expect(body).toMatch(/<span class="value svelte-[\w-]+">compacted<\/span>/)
   })
 
-  it('turns the number orange from 80 %', () => {
-    expect(header(false, { ...ROW, context: 80 })).toMatch(/<span class="value svelte-[\w-]+ near">80%<\/span>/)
-    expect(header(false, { ...ROW, context: 79 })).toMatch(/<span class="value svelte-[\w-]+">79%<\/span>/)
+  it('tints the number orange from 75 % and red from 90 %, as cornercase-terminal', () => {
+    expect(header(false, { ...ROW, context: 74 })).toMatch(/<span class="value svelte-[\w-]+">74%<\/span>/)
+    expect(header(false, { ...ROW, context: 75 })).toMatch(/<span class="value svelte-[\w-]+ warning">75%<\/span>/)
+    expect(header(false, { ...ROW, context: 90 })).toMatch(/<span class="value svelte-[\w-]+ critical">90%<\/span>/)
+    const source = flat(chipSource)
+    expect(source).toContain('.value.warning { color: var(--waiting); }')
+    expect(source).toContain('.value.critical { color: var(--failed); }')
   })
 
   it('takes the chip out of sight with the large header while the phone keyboard is open', () => {

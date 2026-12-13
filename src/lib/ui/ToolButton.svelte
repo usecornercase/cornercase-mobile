@@ -7,22 +7,28 @@
     icon,
     size = 24,
     disabled = false,
+    dot = null,
     onclick,
   }: {
     label: string
     icon: IconName
     size?: number
     disabled?: boolean
+    dot?: string | null
     onclick: () => void
   } = $props()
 </script>
 
 <button class="tool" type="button" aria-label={label} {disabled} {onclick} ontouchstart={() => {}}>
   <Icon name={icon} {size} />
+  {#if dot !== null}
+    <span class="dot" style:background={dot}></span>
+  {/if}
 </button>
 
 <style>
   .tool {
+    position: relative;
     display: flex;
     flex: none;
     align-items: center;
@@ -42,6 +48,16 @@
 
   :global(html.pointing) .tool:not(:disabled):hover {
     background: var(--hover);
+  }
+
+  .dot {
+    position: absolute;
+    top: 9px;
+    right: 9px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px var(--glass);
   }
 
   .tool:disabled {

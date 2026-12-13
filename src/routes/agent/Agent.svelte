@@ -4,6 +4,7 @@
   import { label } from '../../lib/board'
   import { whileShown, type Chat } from '../../lib/chat.svelte'
   import type { CloseAgent } from '../../lib/closeAgent.svelte'
+  import { contextLine } from '../../lib/contextUse'
   import type { ContextState } from '../../lib/contextUse.svelte'
   import type { WorkspaceTab } from '../../lib/router.svelte'
   import CloseConfirm from '../../lib/ui/CloseConfirm.svelte'
@@ -77,6 +78,7 @@
   })
 
   const row = $derived(chat.row)
+  const line = $derived(row === null ? null : contextLine(row))
 
   const asking = $derived(row === null ? null : (closer?.confirmingFor(row.pane, 'agent') ?? null))
 
@@ -142,7 +144,7 @@
       {#key row.pane}
         <Subagents {row} agents={agents ?? []} {onopen} />
       {/key}
-      <Thread bind:this={thread} {chat} {now} boxed={seen !== null} {drop} {bar} {foot}>
+      <Thread bind:this={thread} {chat} {now} boxed={seen !== null} brimmed={line !== null} {drop} {bar} {foot}>
         {#snippet tail()}
           <AgentLine {chat} {now} />
         {/snippet}
@@ -154,6 +156,8 @@
         {below}
         {seen}
         {drop}
+        {line}
+        oncontext={measure}
         {onfailed}
         {ontoast}
         onnews={() => thread?.toNew()}

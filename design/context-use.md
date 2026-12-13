@@ -4,8 +4,8 @@ How full the agent's context is, as a chip in the chat's header, and on a tap wh
 of 2026-11-26, mockup `Chat.png` in the `mockups` branch, `navigation/`). Code: `crates/core/src/cli/context.rs`
 (the types and the argv), the `context` and `compacted` of `cli/status.rs`'s `Pane` and of `board.rs`'s `AgentRow`,
 `src-tauri/src/commands/context.rs`, `crates/core/src/demo/context.rs`, `src/lib/contextUse.ts` (the words),
-`src/lib/contextUse.svelte.ts` (the state), `src/routes/agent/ContextChip.svelte`, `ContextSheet.svelte` and
-`HeaderChip.svelte`.
+`src/lib/contextUse.svelte.ts` (the state), `src/routes/agent/ContextChip.svelte`, `ContextLine.svelte` (#160),
+`ContextSheet.svelte` and `HeaderChip.svelte`.
 
 ## Where the number comes from
 
@@ -75,7 +75,14 @@ of 2026-11-26, mockup `Chat.png` in the `mockups` branch, `navigation/`). Code: 
   `--panel`, 14 px, `--hover` when pressed or pointed): Lucide's `gauge` (the mockup's open arc and needle) in `--muted`, `Context` in `--soft`
   and `62%` in `--text` with tabular figures. The row wraps on a narrow phone and goes out of sight with the large
   header while the keyboard is open; no chip in the compact bar. VoiceOver reads `Context 62% used`.
-- **States the mockup does not show**: the number orange (`--waiting`) from 80 %, the rule Usage already has; a pane
+- **States the mockup does not show**: the number in `--waiting` from 75 % and in `--failed` from 90 % (#160),
+  cornercase-terminal's `Severity::of` (`WARNING_FROM = 75`, `CRITICAL_FROM = 90`, `src/agents/usage/mod.rs`) and
+  `percent_span` (`src/ui/workspaces.rs`: dim when normal, the severity's colour otherwise), upstream `main` at
+  `735b716`, decided by the user on 2026-12-13; it replaces #104's orange from 80 %. The two numbers live in
+  `contextUse.ts` (`severity`), not in Usage's `NEAR`: usage has its own task (#161) and reads each window's
+  `severity` from the answer, which `status` does not give for context. The sheet's `Meter` is still Usage's (orange
+  from 80 %, no red) and follows #161: whichever of #160 and #161 merges second gives the sheet's bar context's
+  `severity`, so until then a context of 75 to 79 % has a tinted chip and line and an untinted bar. A pane
   just compacted (no percentage, `compacted`) shows `Context compacted`; a pane with neither shows no chip, and no
   row when there is no pull request either.
 - **The sheet has no mockup**: it follows upstream's Context dialog and the app's sheets (`CloseConfirm`'s title and
@@ -86,6 +93,54 @@ of 2026-11-26, mockup `Chat.png` in the `mockups` branch, `navigation/`). Code: 
   theirs (their tokens in the tokens' column, the shares in a column of their own `6ch` wide, so the figures line up), and `No conversation yet: this is what a new one starts with.` when there is none; the notice; the error
   (`Context unavailable: …`); the footnote (`Asking the agent…`, `Read 12 min ago · asking again…`, `Read 20 s ago`),
   and `Ask again` (resting while asking) and `Done`. A popover anchored to the chip in a wide window.
+- **The line by the composer (#160)**: the chip scrolls away with the large header, so in a long chat a context
+  near its end would be out of sight just when it matters. From 75 % (the warning itself: the line is there exactly
+  while the chip is tinted) the composer shows one line: a 16 px ring filled to the percentage and `Context 84%`, in
+  `--waiting`, `--failed` from 90 % (the arc full from 100). Below 75 % and without a percentage (`compacted` alone
+  included) there is none. It reads the row's `context` like the chip and costs no command; its tap is the chip's
+  tap, through the same `measure` of `Agent.svelte`, anchored to the line in a wide window (When it reads › Only on a
+  tap still holds). The words say the share used, `Context 84%`, not `16% left`: the chip on the same screen and the
+  sheet it opens both say the share used, `status` gives that number, and Claude Code counts `left until
+  auto-compact`, to a threshold the app does not read, so `100 − percent` would disagree with it. VoiceOver reads
+  `Context 84% used, near its end`, a button: the colour alone says why the line is there, and the header's chip,
+  still in the page, already says `Context 84% used`. No live region (Chat › The thread keeps one): the line is
+  found, not announced.
+  - **The band**: the line takes the 24 px between the thread and the capsule (the screen's 16 px gap plus the
+    composer's 8 px top padding). The composer reaches 16 px up with a negative top margin and drops its top padding,
+    and the band's negative bottom margin cancels the composer's own gap after it, so the composer's outer box, the
+    thread's height and the capsule's place are the same with and without the line (`ComposerShell`'s optional
+    `brim`, which a bot's composer leaves out). It must move neither the thread, which follows its box's height while
+    the keyboard is open, nor the field. Its content starts 12 px from the capsule's left edge, where the attach icon
+    starts.
+    - **Empty only with the keyboard closed**: there the thread's end sits 16 px above the composer, so the band covers
+      nothing at the end. With the keyboard open the boxed thread's end reaches the composer's top (its `.room`, Chat ›
+      The keyboard follows the finger down), so only the 8 px are empty: while the line shows, `Agent.svelte` passes
+      `brimmed` to `Thread`, whose `.room` grows from `100vh` less the gap to the whole `100vh`, and the thread goes to
+      its end when the line comes or goes if it was there (its `$effect` follows `brimmed` as it follows `tall`; the
+      room is not the box, so `tall` does not change). Rejected: dropping the negative margin in that layout, which
+      grows the composer 16 px up and shrinks the thread's box, so the messages move as the line comes and goes.
+      Mid-scroll, in both layouts, the band's glass covers 16 px more of the thread than before: accepted, since it is
+      what the line costs.
+    - **The cap grows with it**: the composer's height is capped (`--over-composer`) on its border box, which the band
+      makes 16 px taller for the same content, so `.brimmed` lowers `--over-composer` by 16 px. Without it, a composer
+      at its cap (a long draft with the keys or a question, easy with the keyboard open) would lose 16 px of its view
+      and give them to the thread as the line comes.
+    - **Its focus ring is inside the band** (`outline-offset: -2px`, as the board row's actions): the composer scrolls
+      (`overflow-y: auto`) and has no top padding while brimmed, so a ring outside the button would be cut at the
+      top.
+  - **The target is 24 px tall**, under the app's 44 px, because that band is all there is; it meets WCAG 2.2's
+    minimum (2.5.8, 24 × 24), and the chip opens the same sheet at 44 px. Only the content's width plus 12 px on each
+    side is tappable, not the whole band: a tap starts a fresh read and a second `claude` on the machine, so a miss
+    aimed at the field must not open it. The button keeps the field's focus (`mousedown` prevented, as `Send`), so
+    closing the sheet gives it back and the keyboard returns.
+  - **References**: Orca's `MobileNativeChatContextUsage.tsx` (a 16 px ring, stroke 2, its track at 25 % of the
+    tint) and T3 Code: quiet until it matters.
+  - **Rejected**: a row in the composer's `above` (with the keyboard open the thread, at its end, jumps up by the
+    row's height; with it closed the composer covers the live line); a line under the capsule (16 px of room with the
+    keyboard open or without a home indicator); a ring inside the capsule (it narrows the field, so typed text wraps
+    again); `N% left`; a `Compact` action (`/compact` is Claude Code's only); a second sticky row (about 36 px, scarce
+    with the keyboard open); an `i` button in the bar (44 px of the compact line's title); the full chips in the
+    sticky bar on iPad.
 - **A `Meter`, not upstream's coloured bar**: the theme has no palette for nine slices, and the rows say the same.
 - **Numbers as upstream writes them** (`tokens` and `share` in `src/agents/breakdown.rs`): `251.9k`, `6k`, `1M`,
   `20.6%`.
@@ -97,7 +152,8 @@ of 2026-11-26, mockup `Chat.png` in the `mockups` branch, `navigation/`). Code: 
 ## The demo
 
 `context --json` (`demo/context.rs`, `data/context.json`): every agent pane of `projects.json` has a percentage (62
-on the mockup's `Add Apple Pay to the checkout`, 81 on one so the orange shows); `--cached` answers it with no
+on the mockup's `Add Apple Pay to the checkout`, 81 on one so the orange shows, the chip's number and the line by the composer in `--waiting`; no pane shows the
+red); `--cached` answers it with no
 breakdown and no age, since the demo remembers no read; a fresh read answers `age` 0 and a breakdown built from the
 fixed part in `context.json` (fictional, under `/Users/demo/src/acme-store/`), `Messages` as what is left of the
 pane's percentage of the window, and the buffer and free space up to it. An agent the demo starts has no percentage,
@@ -106,12 +162,13 @@ so no chip.
 ## Left out
 
 `skills`, `messages` (the tools behind the conversation), MCP server instructions, the autocompact threshold, a
-coloured bar per category, opening a memory file, a chip or a number on the board's rows or in the compact bar, any
+coloured bar per category, opening a memory file, a `Compact` action, a chip or a number on the board's rows or in the compact bar, any
 automatic fresh read, and a workaround for agents other than Claude Code (they show cornercase's notice).
 
 ## Not checked live
 
 No simulator or phone in this task (the machine was shared by several runs): the chip's row on a 375 pt phone, the
-sheet on a phone and as a popover, VoiceOver, and a fresh answer's JSON (a fresh read on the shared machine would
+sheet on a phone and as a popover, VoiceOver, the line by the composer (the band on a phone, with the keyboard
+open, the 4 px between it and the capsule, VoiceOver, the popover over it), the chip's red, and a fresh answer's JSON (a fresh read on the shared machine would
 start every MCP server of the session again). `context --cached --json` of 0.14.30 was checked live on 2026-12-13
 and matches `cached.json`'s keys.
