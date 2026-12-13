@@ -213,3 +213,25 @@ mod how_long_a_turn_thinks {
         assert_eq!(thinking(seed), Duration::from_secs(seconds));
     }
 }
+
+mod the_turn_of_an_agent {
+    use tokio::time::Instant;
+
+    use super::*;
+    use crate::board::places;
+    use crate::demo::chat::{IDLE, thinking};
+    use crate::demo::world::World;
+
+    #[test]
+    fn thinks_as_long_as_its_pane_and_turn_say() {
+        let mut world = World::default();
+        let pane = places(&world.session).find(|place| place.pane.agent.is_some()).expect("an agent").pane.id;
+        world.turns.insert(pane, 1);
+        let before = Instant::now();
+        world.worked(pane, IDLE);
+        let (due, _) = world.due[&pane];
+        let taken = due.duration_since(before);
+        let expected = thinking(pane + 1);
+        assert!(taken >= expected && taken < expected + Duration::from_millis(900), "{taken:?} for {expected:?}");
+    }
+}
