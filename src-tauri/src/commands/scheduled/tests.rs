@@ -3,7 +3,9 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::commands::error::ErrorCode;
-use crate::test_util::{BOOT, Ipc, Studio, connected_to, queueing, serving, settle, snapshot, written};
+use crate::test_util::{
+    APP, BOOT, Ipc, Studio, connected_to, connected_with, queueing, serving, settle, snapshot, written,
+};
 
 const SHOW: &str =
     include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../crates/core/tests/fixtures/control/queue/0.14.30/show.json"));
@@ -126,5 +128,39 @@ mod the_list {
     #[test]
     fn is_none_without_an_active_machine() {
         assert_eq!(latest(&Studio::new().state), None);
+    }
+}
+
+mod through_the_commands {
+    use super::*;
+
+    fn queued() -> String {
+        let entry = json!({ "id": 3, "at": 1_797_181_200, "label": "Fix the login", "agent": "claude",
+            "state": "pending", "place": { "project": "/home/me/shop" } });
+        json!({ "revision": 1, "version": "app", "boot": BOOT, "todos": [], "queue": [entry] }).to_string()
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn scheduled_gives_the_machines_entries() {
+        let ipc = connected_with(|fake| fake.open(APP, &[&queued()])).await;
+        let entries = scheduled(ipc.state()).expect("the entries are known");
+        assert_eq!(
+            entries.iter().map(|entry| (entry.id, entry.label.as_str())).collect::<Vec<_>>(),
+            [(3, "Fix the login")]
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn scheduled_is_none_without_a_machine() {
+        let ipc = Ipc::new(Studio::new().state);
+        assert_eq!(scheduled(ipc.state()), None);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn queue_show_reads_the_runs_result() {
+        let argv = ["queue", "show", "51", "--json"];
+        let ipc = connected_with(|fake| fake.answer(&argv, &[SHOW], &[], 0)).await;
+        let read = queue_show(ipc.state(), 51).await.expect("the run");
+        assert_eq!(read, serde_json::from_str::<Shown>(SHOW).expect("the fixture parses"));
     }
 }

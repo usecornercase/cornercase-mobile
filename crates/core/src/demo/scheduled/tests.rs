@@ -89,6 +89,14 @@ mod the_feed {
         assert!(triaged.result);
         assert_eq!(entry(&store, COUPONS).started, None);
     }
+
+    #[tokio::test(start_paused = true)]
+    async fn counts_from_the_wall_clock() {
+        let (store, _) = entered().await;
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).expect("after 1970").as_secs();
+        let due = i64::try_from(now).expect("a time that fits") + 180 * 60;
+        assert!((entry(&store, COUPONS).at - due).abs() < 120, "{} against {due}", entry(&store, COUPONS).at);
+    }
 }
 
 mod running {
@@ -102,6 +110,16 @@ mod running {
         assert_eq!((run.state.as_str(), run.routine, run.repeat), ("started", Some(NIGHTLY), None));
         assert!(run.started > entry(&store, NIGHTLY_FAILED).started);
         assert_eq!(run.pane, None);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_run_of_a_paused_routine_is_not_paused() {
+        let (store, _) = entered().await;
+        assert!(entry(&store, AUDIT).paused);
+        let printed = asked(&store, queue::run_args(AUDIT)).await.expect("the demo runs the routine");
+        let run = entry(&store, printed.parse().expect("the run's id"));
+        assert_eq!((run.paused, run.routine), (false, Some(AUDIT)));
+        assert!(entry(&store, AUDIT).paused);
     }
 
     #[tokio::test(start_paused = true)]
