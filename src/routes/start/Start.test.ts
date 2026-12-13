@@ -12,6 +12,7 @@ import { FlowStart } from '../../lib/flowStart.svelte'
 import type { StartingIssue } from '../../lib/router.svelte'
 import segmentedSource from '../../lib/ui/Segmented.svelte?raw'
 import { StartForm, type StartCalls } from '../../lib/startForm.svelte'
+import { StartLater } from '../../lib/startLater.svelte'
 import AgentForm from './AgentForm.svelte'
 import agentSource from './AgentForm.svelte?raw'
 import pickerSource from './AgentPicker.svelte?raw'
@@ -88,6 +89,7 @@ const screen = (
       backTo: 'Agents',
       onback: () => {},
       onstarted: () => {},
+      onscheduled: () => {},
       onissues: () => {},
       form,
     },
@@ -103,7 +105,10 @@ const optionsOf = (body: string) =>
 
 const showIssues = (sendable = true) => render(ShowIssues, { props: { sendable, onshow: () => {} } }).body
 
-const agentForm = (form: StartForm, sendable = true) => render(AgentForm, { props: { form, sendable } }).body
+const unscheduled = (form: StartForm) => new StartLater(form, { queueAdd: vi.fn() }, () => {})
+
+const agentForm = (form: StartForm, sendable = true) =>
+  render(AgentForm, { props: { form, later: unscheduled(form), sendable } }).body
 
 const LABEL = /<label class="label[^"]*" for="[^"]+">([^<]+)<\/label>/g
 
@@ -250,7 +255,7 @@ describe('Start, where its agent works', () => {
 
   it('starts in a new tab in the workspace with the Own worktree switch off', async () => {
     const body = agentForm(await formOf())
-    expect(body).toMatch(/">Own worktree<\/span> <input class="toggle[^"]*" type="checkbox" role="switch"\/>/)
+    expect(body).toMatch(/">Own worktree<\/span><!--]--> <input class="toggle[^"]*" type="checkbox" role="switch"\/>/)
     expect(labels(body)).toEqual(['Workspace', 'Agent', 'Model', 'Prompt'])
     expect(note(body)).toBe('The agent starts in a new tab in this workspace.')
   })
@@ -595,7 +600,7 @@ describe('Start, a flow on an issue', () => {
   }
 
   const drawn = ({ form, flows }: { form: StartForm; flows: FlowStart }) =>
-    render(IssueForm, { props: { form, sendable: true, flows } }).body
+    render(IssueForm, { props: { form, later: unscheduled(form), sendable: true, flows } }).body
 
   const modes = (body: string) =>
     body
@@ -699,7 +704,7 @@ describe('Start, a flow on an issue', () => {
     expect(submit(body)?.[1]).toContain('aria-busy="true"')
     expect(label(submit(body))).toBe('Starting…')
     expect(body.match(/<(?:input|select)[^>]*disabled=""/g)).toHaveLength(3)
-    expect(body.match(/<button[^>]*aria-pressed="\w+" disabled=""/g)).toHaveLength(2)
+    expect(body.match(/<button[^>]*aria-pressed="\w+" disabled=""/g)).toHaveLength(4)
   })
 
   it('shows what cornercase refused over the button and keeps the branch typed', async () => {
@@ -759,7 +764,7 @@ describe('Switch', () => {
 
   it('labels a checkbox that reads as a switch, off unless checked', () => {
     const off = toggle({ label: 'Own worktree' })
-    expect(off).toMatch(/<label class="switch svelte-[\w-]+"><span class="words svelte-[\w-]+">Own worktree<\/span> /)
+    expect(off).toMatch(/<label class="switch svelte-[\w-]+"><!--\[0--><span class="words svelte-[\w-]+">Own worktree<\/span><!--]--> /)
     expect(off).toMatch(/<input class="toggle svelte-[\w-]+" type="checkbox" role="switch"\/><\/label>/)
     const on = toggle({ label: 'Own worktree', checked: true, disabled: true })
     expect(on).toContain('role="switch" checked="" disabled=""/>')
@@ -800,7 +805,7 @@ describe('Start wiring', () => {
     expect(script).toContain('<NavBar {backTo} title="Start" {onback} topmost measure="form" />')
     expect(script).toContain('options={ACTIONS} bind:value={action} disabled={form.sending}')
     expect(flat(segmentedSource)).toContain('onclick={() => (value = name)}')
-    expect(script).toContain("{:else if action === 'agent'} <AgentForm {form} {sendable} usage={usage?.accounts ?? []} />")
+    expect(script).toContain("{:else if action === 'agent'} <AgentForm {form} {later} {sendable} usage={usage?.accounts ?? []} />")
     expect(script).toContain('{:else} <ShowIssues {sendable} onshow={onissues} />')
   })
 
@@ -810,7 +815,7 @@ describe('Start wiring', () => {
       'untrack(() => { if (issue !== undefined) { form.forIssue(issue) } if (workspace !== undefined) { form.prefer(workspace) } if (prompt !== undefined && issue === undefined) { form.prompt = prompt } })',
     )
     expect(script).toContain('{#if form.issue === null} <Segmented label="What to start"')
-    expect(script).toContain('{#if form.issue !== null} <IssueForm {form} {sendable} usage={usage?.accounts ?? []} />')
+    expect(script).toContain('{#if form.issue !== null} <IssueForm {form} {later} {sendable} usage={usage?.accounts ?? []} />')
   })
 
   it('tells the usage of the chosen account under the account picker of both forms, also where the picker hides', () => {
@@ -822,8 +827,11 @@ describe('Start wiring', () => {
   })
 
   it('sends each form with its own action', () => {
-    expect(flat(agentSource)).toContain('void form.start()')
-    expect(flat(issueSource)).toContain('const send = () => void (inFlow ? flows.start() : form.startIssue())')
+    expect(flat(agentSource)).toContain('const send = () => void (later.on ? later.schedule() : form.start())')
+    expect(flat(agentSource)).toContain('<FormFrame problem={form.formError} onsubmit={send}>')
+    expect(flat(issueSource)).toContain(
+      'const send = () => void (later.on ? later.scheduleIssue(flows) : inFlow ? flows.start() : form.startIssue())',
+    )
     expect(flat(issueSource)).toContain('<FormFrame problem={form.formError} onsubmit={send}>')
   })
 

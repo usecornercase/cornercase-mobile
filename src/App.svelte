@@ -500,6 +500,14 @@
     }
   }
 
+  const scheduledLater = () => {
+    if (router.current.name === 'start') {
+      router.settle({ name: 'scheduled' })
+    } else {
+      toasts.push({ level: 'info', message: 'Scheduled' })
+    }
+  }
+
   const started = (placed: Started, agent: string) => {
     const at = router.current
     if (at.name === 'start') {
@@ -772,6 +780,7 @@
             {backTo}
             onback={goBack}
             onstarted={started}
+            onscheduled={scheduledLater}
             onissues={listIssues}
             {usage}
           />

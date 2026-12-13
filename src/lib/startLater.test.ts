@@ -3,6 +3,7 @@ import {
   CLOCK_EMPTY,
   DATE_EMPTY,
   TIME_PAST,
+  buttonWords,
   chips,
   chosen,
   hint,
@@ -220,5 +221,16 @@ describe('the hint', () => {
     ['with only a weekly window', [account({ limits: [limit('week', 34, new Date(NOW + MINUTE).toISOString())] })]],
   ])('waits for the reset %s', (_, usage) => {
     expect(hint(picked('reset'), 'issue', usage, NOW)).toBe("Starts when Claude's 5 h window resets.")
+  })
+})
+
+describe('the button', () => {
+  it.each([
+    [false, false, 'Start'],
+    [false, true, 'Starting…'],
+    [true, false, 'Schedule'],
+    [true, true, 'Scheduling…'],
+  ])('later %s, sending %s, says %s', (later, sending, said) => {
+    expect(buttonWords(later, sending)).toBe(said)
   })
 })

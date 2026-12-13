@@ -402,7 +402,7 @@ describe('App wiring', () => {
     )
     expect(source).not.toContain('agents?.[0]?.boot')
     expect(source).toContain(
-      "{:else if route.name === 'start'} <Start connection={current.connection} issue={route.issue} workspace={route.workspace} prompt={route.prompt} {backTo} onback={goBack} onstarted={started} onissues={listIssues} {usage} /> {:else if route.name === 'issues'}",
+      "{:else if route.name === 'start'} <Start connection={current.connection} issue={route.issue} workspace={route.workspace} prompt={route.prompt} {backTo} onback={goBack} onstarted={started} onscheduled={scheduledLater} onissues={listIssues} {usage} /> {:else if route.name === 'issues'}",
     )
   })
 
@@ -473,6 +473,12 @@ describe('App wiring', () => {
     )
     expect(source).toContain(
       "const starting = $derived(route.name === 'agent' && route.starting === true ? launched : null)",
+    )
+  })
+
+  it('shows Scheduled in place of Start and all under it once scheduled, or says so when Start is gone', () => {
+    expect(source).toContain(
+      "const scheduledLater = () => { if (router.current.name === 'start') { router.settle({ name: 'scheduled' }) } else { toasts.push({ level: 'info', message: 'Scheduled' }) } }",
     )
   })
 

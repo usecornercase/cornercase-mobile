@@ -166,3 +166,8 @@ export const hint = (picked: Picked, kind: Kind, usage: AccountUsage[], now: num
   const said = RULES[picked.moment].hint(picked, usage, now)
   return kind === 'flow' && picked.moment === 'free' ? `${said}${FLOW_HINT}` : said
 }
+
+export const buttonWords = (later: boolean, sending: boolean) => {
+  const [idle, busy] = later ? ['Schedule', 'Scheduling…'] : ['Start', 'Starting…']
+  return sending ? busy : idle
+}

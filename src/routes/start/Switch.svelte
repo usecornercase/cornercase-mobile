@@ -3,15 +3,24 @@
     label,
     checked = $bindable(false),
     disabled = false,
+    note,
   }: {
     label: string
     checked?: boolean
     disabled?: boolean
+    note?: string
   } = $props()
 </script>
 
 <label class="switch">
-  <span class="words">{label}</span>
+  {#if note === undefined}
+    <span class="words">{label}</span>
+  {:else}
+    <span class="text">
+      <span class="words">{label}</span>
+      <span class="note">{note}</span>
+    </span>
+  {/if}
   <input class="toggle" type="checkbox" role="switch" bind:checked {disabled} />
 </label>
 
@@ -27,6 +36,17 @@
   .words {
     color: var(--text);
     font-size: 16px;
+  }
+
+  .text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .note {
+    color: var(--muted);
+    font-size: 13px;
   }
 
   .toggle {
