@@ -10,10 +10,10 @@ interface Chapter {
 export const CHAPTERS: Chapter[] = [
   { id: 'board', free: 'right', focus: [0.2, 0.3] },
   { id: 'chat', free: 'left', focus: [0.5, 0.72] },
-  { id: 'terminal', free: 'right', focus: [0.2, 0.4] },
-  { id: 'changes', free: 'left', focus: [0.15, 0.3] },
-  { id: 'start', free: 'right', focus: [0.3, 0.6] },
-  { id: 'files', free: 'left', focus: [0.2, 0.4] },
+  { id: 'menu', free: 'right', focus: [0.3, 0.25] },
+  { id: 'pull-request', free: 'left', focus: [0.3, 0.25] },
+  { id: 'recap', free: 'right', focus: [0.4, 0.3] },
+  { id: 'usage', free: 'left', focus: [0.5, 0.3] },
 ]
 
 const ENTER = 0.06

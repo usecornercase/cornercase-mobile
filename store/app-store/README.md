@@ -1,8 +1,8 @@
 # The App Store listing
 
 What "Cornercase remote" shows on the App Store and tells App Review, in a form that can be applied as it is through
-the [App Store Connect API](https://developer.apple.com/documentation/appstoreconnectapi). Version 0.1.1 was
-applied through the API on 2026-12-06, as [Applied](#applied) says. The decisions behind it are in [design/releases/app-store.md](../../design/releases/app-store.md).
+the [App Store Connect API](https://developer.apple.com/documentation/appstoreconnectapi). Version 0.2.0 was
+applied through the API on 2026-12-13, as [Applied](#applied) says. The decisions behind it are in [design/releases/app-store.md](../../design/releases/app-store.md).
 
 ## The format
 
@@ -69,9 +69,13 @@ any new screenshot set, and the review submission (Order, steps 7 and 8).
   App Review the same day. `app-info.json`, `age-rating.json` and `pricing.json` were not sent again, and France is
   out of the territories (Releases › Export compliance).
 
+- **0.2.0**, on 2026-12-13 through the API: the version with build 202612131735 (iPhone and iPad),
+  `version.json`'s localization (`description`, `whatsNew`), `review.json`'s notes, the recording taken again, and both
+  screenshot sets replaced (six each, the new screens of epic #110). Submitted to App Review the same day.
+
 ## Known issues
 
-- **The terminal splits words** in `03-terminal` and the recording ("but t / he receipt"): the demo's sample has lines
+- **The terminal splits words** in the recording (and in `03-terminal` until 0.1.1) ("but t / he receipt"): the demo's sample has lines
   longer than the phone's columns, and the demo wraps them at the last column, as a terminal does; `Fit to this screen`
   does not change it. Shorter lines in `crates/core/src/demo/data/questions.json` would fix it, out of this listing's
   scope; until then the screenshot is taken again as it is.
@@ -126,27 +130,30 @@ With other simulators booted, give `simctl` the UDID, never `booted`.
    `XCUIScreen.main.screenshot()` itself (its folder passed as `TEST_RUNNER_SHOTS`). Those PNGs are RGB but stored
    portrait with an EXIF orientation: `sips -r 270` turns them into 2752×2064, then step 7 drops their `eXIf` and
    `iTXt`. A preview made with `sips -Z` from the raw file follows the EXIF and comes out turned; preview the final file.
-   - `01-board`: the board with `Show 2 subagents` open and "Add Apple Pay to the checkout" chosen, its chat beside it.
+   Since 0.2.0 the iPad's set (in landscape the sidebar is open, beside the board):
+   - `01-board`: the sidebar, the board and "Add Apple Pay to the checkout" chosen, with its pull request and context
+     chips and the dot on `Workspace`.
    - `02-chat`: "Fix rounding in the cart totals", whose question card is waiting.
-   - `03-terminal`: its terminal, in the detail with `Full width` off.
-   - `04-changes`: "Add Apple Pay to the checkout" › Changes › `src/checkout/PaymentForm.tsx`.
-   - `05-start`: its `New agent`, a prompt typed in, the field left by tapping the `Agent` segment (the iPad's floating
-     shortcut bar counts as a keyboard and scrolls the bar away while the field has the focus).
-   - `06-files`: Files of that agent, with `src/checkout` open.
+   - `03-pull-request`: "Add Apple Pay to the checkout" › `Workspace`, which opens on `PR`: `#41` and its checks.
+   - `04-changes`: its Changes › `src/checkout/PaymentForm.tsx`.
+   - `05-recap`: Recap from the sidebar, `Now`.
+   - `06-usage`: `All limits`, the demo machine's accounts.
 
-   The iPhone's:
+   The iPhone's, since 0.2.0:
    - `01-board`: the demo's board with `Show 2 subagents` open.
    - `02-chat`: "Fix rounding in the cart totals", whose question card is waiting.
-   - `03-terminal`: its terminal.
-   - `04-changes`: "Add Apple Pay to the checkout" › Changes › `src/checkout/PaymentForm.tsx`.
-   - `05-start`: Start with the workspace `acme-store › main` and a prompt typed in, the keyboard closed.
-   - `06-files`: Files of that agent, with `src/checkout` open.
+   - `03-menu`: the side menu, from the board's menu button, with the usage footer.
+   - `04-pull-request`: "Add Apple Pay to the checkout" › `Workspace` › `PR`.
+   - `05-recap`: Recap, `Now`.
+   - `06-usage`: `All limits` from the menu.
+
+   Until 0.1.1 both sets were the board, the chat, the terminal, the changes, Start and the files.
 
    If the board comes out with the Dynamic Island drawn black, take it again after scrolling the board up a little.
 7. **No alpha**: simctl's PNGs are RGBA, every pixel opaque. Each one is rewritten as 8-bit RGB (`colorType` 2) with
    only `IHDR`, `sRGB`, `IDAT` and `IEND`: no `tRNS`, no EXIF. Dropping the alpha loses nothing, which `sips` cannot do
    without going through JPEG. A few lines with Python's `zlib` and `struct` do it.
-8. **The recording**, `review/demo.mp4`:
+8. **The recording**, `review/demo.mp4` (taken again for 0.2.0, whose first screen changed):
    - Relaunch the app so that it opens on the empty screen, `Pair your computer`.
    - `xcrun simctl io <UDID> recordVideo --codec=h264 raw.mp4` in the background, waiting for `Recording started` on
      its stderr.
@@ -158,5 +165,5 @@ With other simulators booted, give `simctl` the UDID, never `booted`.
    - Stop the recording with SIGINT.
    - `avconvert --source raw.mp4 --preset Preset1920x1080 --output demo.mp4 --start <s> --duration <s>`: `--start`
      cuts the seconds before the first tap, and `--duration` the still seconds after `Leave demo`. The output is
-     884×1920 H.264, with no audio and none of the source's metadata, which `avconvert` filters. It must stay under 60 seconds; the one here is 30.5 seconds and 3.5 MB, from
-     second 7.5 of the raw recording.
+     884×1920 H.264, with no audio and none of the source's metadata, which `avconvert` filters. It must stay under 60 seconds; the one here is 40 seconds and 3.7 MB, from
+     second 11.5 of the raw recording.

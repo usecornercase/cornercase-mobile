@@ -236,7 +236,7 @@ const DOCUMENTS = [
   ['SUPPORT.md', 'support/index.html'],
 ]
 const ENTRIES = ['index.html', 'privacy/index.html', 'support/index.html']
-const SCREENSHOTS = ['01-board', '02-chat', '03-terminal', '04-changes', '05-start', '06-files']
+const SCREENSHOTS = ['01-board', '02-chat', '03-menu', '04-pull-request', '05-recap', '06-usage']
 const ORIGINS = /^https:\/\/(github\.com\/owner\/name(\/|$)|usecornercase\.dev$|apps\.apple\.com\/|play\.google\.com\/store\/apps\/details\?id=dev\.usecornercase\.mobile$)/
 
 function blocks(node: { type: string; children?: unknown[] }): { type: string; children?: unknown[] }[] {
