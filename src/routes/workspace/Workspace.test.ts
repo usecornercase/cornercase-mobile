@@ -132,7 +132,8 @@ describe('Workspace', () => {
     expect(source).toContain('<NavBar {backTo} {title} {onback} topmost measure="column"> {#snippet right()}')
     expect(source).toContain('options={TABS} counts={{ changes: changed }} bind:value={() => tab, ontab} />')
     expect(source).toContain('<Changes {changes} onopen={onchange} />')
-    expect(source).toContain('{:else if tab === \'files\'} <Files {files} onopen={onfile} /> {:else} <PullRequest {pull} area={screen} /> {/if}')
+    expect(source).toContain('{:else if tab === \'files\'} <Files {files} onopen={onfile} /> {:else} <PullRequest {pull} area={screen} onpull={(px) => (pulled = px)} /> {/if}')
+    expect(source).toContain('turn={turned(pulled)} armed={pulled >= PULL} busy={pull.loading} disabled={pull.loading}')
     expect(source).toContain('<section class="screen" bind:this={screen}>')
     expect(source).toContain(
       '.screen { box-sizing: border-box; display: flex; flex-direction: column; gap: var(--inset-wide); min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); padding: var(--gap) var(--gutter) 40px; }',

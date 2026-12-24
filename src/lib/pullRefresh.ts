@@ -3,6 +3,8 @@ import type { Point } from './terminal/pinch'
 
 export const PULL = 72
 
+export const turned = (pulled: number) => (pulled === 0 ? 0 : -360 * Math.min(pulled / PULL, 1))
+
 const downward = ([dx, dy]: Point) => leans([dy, dx])
 
 export class PullRefresh {
@@ -10,6 +12,10 @@ export class PullRefresh {
   #state: EdgeState = 'cancelled'
   #from: Point = [0, 0]
   #pulled = 0
+
+  get pulled() {
+    return this.#state === 'claimed' ? Math.max(0, this.#pulled) : 0
+  }
 
   press(id: number, point: Point, top: boolean) {
     this.#fingers = [...this.#fingers, id]
@@ -28,9 +34,9 @@ export class PullRefresh {
   lift(id: number) {
     if (!this.#fingers.includes(id)) return false
     this.#fingers = this.#fingers.filter((finger) => finger !== id)
-    const pulled = this.#state === 'claimed' && this.#pulled >= PULL
+    const far = this.pulled >= PULL
     this.#state = 'cancelled'
-    return pulled
+    return far
   }
 
   cancel() {
@@ -39,7 +45,7 @@ export class PullRefresh {
   }
 }
 
-export type PullWatching = { top: () => boolean; onrefresh: () => void }
+export type PullWatching = { top: () => boolean; onpull: (pulled: number) => void; onrefresh: () => void }
 
 const fingers = (event: Event) =>
   touched(event as TouchEvent).map(({ identifier, clientX, clientY }) => ({
@@ -49,19 +55,31 @@ const fingers = (event: Event) =>
 
 export const watchPullRefresh = (target: Listened, watching: PullWatching) => {
   const pull = new PullRefresh()
+  const show = () => watching.onpull(watching.top() ? pull.pulled : 0)
   const pressed = (event: Event) => {
     for (const { id, point } of fingers(event)) pull.press(id, point, watching.top())
+    show()
   }
   const moved = (event: Event) => {
     for (const { id, point } of fingers(event)) pull.move(id, point)
+    show()
   }
   const lifted = (event: Event) => {
     for (const { id } of fingers(event)) if (pull.lift(id) && watching.top()) watching.onrefresh()
+    show()
   }
-  return listening(target, [
+  const cancel = () => {
+    pull.cancel()
+    show()
+  }
+  const stop = listening(target, [
     ['touchstart', pressed, { passive: true }],
     ['touchmove', moved, { passive: true }],
     ['touchend', lifted, { passive: true }],
-    ['touchcancel', () => pull.cancel(), { passive: true }],
+    ['touchcancel', cancel, { passive: true }],
   ])
+  return () => {
+    stop()
+    cancel()
+  }
 }
