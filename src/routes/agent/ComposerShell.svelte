@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte'
+  import { tick, type Snippet } from 'svelte'
   import Icon from '../../lib/ui/Icon.svelte'
   import Spinner from '../../lib/ui/Spinner.svelte'
 
@@ -7,6 +7,7 @@
     below = 0,
     seen = null,
     drop = 0,
+    typing = false,
     foot = $bindable(null),
     canSend,
     sending,
@@ -19,6 +20,7 @@
     below?: number
     seen?: number | null
     drop?: number
+    typing?: boolean
     foot?: HTMLElement | null
     canSend: boolean
     sending: boolean
@@ -30,6 +32,14 @@
   } = $props()
 
   const resting = $derived(!canSend && !sending)
+
+  const send = async () => {
+    onsend()
+    await tick()
+    if (typing) {
+      foot?.querySelector('textarea')?.blur()
+    }
+  }
 </script>
 
 <div
@@ -60,7 +70,7 @@
       aria-disabled={resting ? 'true' : undefined}
       aria-busy={sending ? 'true' : undefined}
       onmousedown={(event) => event.preventDefault()}
-      onclick={onsend}
+      onclick={() => void send()}
       ontouchstart={() => {}}
     >
       <span class="disc">

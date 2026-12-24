@@ -118,8 +118,8 @@ describe('Bot, while shown', () => {
   })
 
   it('sits in the agents\' pane, which follows the phone keyboard', () => {
-    expect(flat(botSource)).toContain('<ChatPane {below} {topmost}> {#snippet children(seen, drop)}')
-    expect(flat(botSource)).toContain('<BotComposer bind:foot {chat} {name} {below} {seen} {drop} />')
+    expect(flat(botSource)).toContain('<ChatPane {below} {topmost}> {#snippet children(seen, drop, typing)}')
+    expect(flat(botSource)).toContain('<BotComposer bind:foot {chat} {name} {below} {seen} {drop} {typing} />')
   })
 })
 

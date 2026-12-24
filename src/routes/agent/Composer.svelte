@@ -21,6 +21,7 @@
     below = 0,
     seen = null,
     drop = 0,
+    typing = false,
     foot = $bindable(null),
     line,
     oncontext,
@@ -33,6 +34,7 @@
     below?: number
     seen?: number | null
     drop?: number
+    typing?: boolean
     foot?: HTMLElement | null
     line: Line | null
     oncontext: (from: HTMLElement) => void
@@ -97,6 +99,7 @@
   {below}
   {seen}
   {drop}
+  {typing}
   brim={line === null ? undefined : brim}
   canSend={chat.canSend}
   sending={chat.sending}
