@@ -1,7 +1,7 @@
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::{add_todo, check_todo};
+use super::{add_todo, check_todo, edit_todo};
 use crate::commands::error::CommandError;
 use crate::test_util::{APP, BOOT, Ipc, Studio, connected_with, queueing, written};
 
@@ -21,6 +21,12 @@ async fn checking(answer: Option<Value>, id: u64, done: bool) -> (Result<(), Val
     let (ipc, lines) = queueing(answer).await;
     let checked = check_todo(&ipc.state(), id, done).await.map_err(|error| json_of(&error));
     (checked, written(&lines))
+}
+
+async fn editing(answer: Option<Value>, id: u64, text: &str) -> (Result<(), Value>, Vec<Value>) {
+    let (ipc, lines) = queueing(answer).await;
+    let edited = edit_todo(&ipc.state(), id, text).await.map_err(|error| json_of(&error));
+    (edited, written(&lines))
 }
 
 fn printed() -> Value {
@@ -76,6 +82,24 @@ mod checking_an_item {
     }
 }
 
+mod editing_an_item {
+    use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn queues_the_id_and_the_text_after_the_end_of_options() {
+        let (edited, written) = editing(Some(printed()), 7, "-v prints too much").await;
+        assert_eq!(edited, Ok(()));
+        assert_eq!(written, [json!({ "args": ["todo", "edit", "--", "7", "-v prints too much"] })]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn fails_with_the_reason_cornercase_gave() {
+        let refusal = json!({ "status": 1, "error": format!("Error: {NO_ITEM}\n") });
+        let (edited, _) = editing(Some(refusal), 9, "Ship it").await;
+        assert_eq!(edited, Err(json!({ "code": "failed", "message": NO_ITEM })));
+    }
+}
+
 mod reading_the_list {
     use super::*;
 
@@ -113,6 +137,7 @@ mod without_a_connection {
     #[rstest]
     #[case::adding("todo_add", json!({ "text": "Clean the old worktrees" }))]
     #[case::checking("todo_check", json!({ "id": 7, "done": true }))]
+    #[case::editing("todo_edit", json!({ "id": 7, "text": "Ship it" }))]
     fn queues_nothing_and_says_so(#[case] command: &str, #[case] args: Value) {
         let refused = Ipc::new(Studio::new().reloaded()).invoke(command, args);
         assert_eq!(refused, Err(json_of(&CommandError::not_connected())));

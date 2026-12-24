@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Toast } from './bindings'
-import { TodoState, type TodoCalls } from './todo.svelte'
+import { GONE, TodoState, type TodoCalls } from './todo.svelte'
 import { CALLS, LIST, answer, item, never, refusal, stateOf } from './todoFakes'
 
 type Sent = Awaited<ReturnType<TodoCalls['todoAdd']>>
@@ -111,6 +111,104 @@ describe('TodoState, adding', () => {
     sent.settle({ status: 'ok', data: null })
     await adding
     expect(state.draft).toBe('Ship it today')
+  })
+})
+
+describe('TodoState, editing', () => {
+  const typed = async (draft: string, calls: Partial<TodoCalls> = {}, told: Toast[] = []) => {
+    const state = await stateOf(calls, told)
+    state.edit(LIST[0])
+    if (state.editing !== null) {
+      state.editing.draft = draft
+    }
+    return state
+  }
+
+  const shown = (state: TodoState) => state.pending[0].text
+
+  it('opens the item with its text', async () => {
+    const state = await stateOf()
+    state.edit(LIST[1])
+    expect(state.editing).toEqual({ id: 2, from: LIST[1].text, draft: LIST[1].text, error: null })
+  })
+
+  it('sends the trimmed text, closes the field and shows the text at once', async () => {
+    const todoEdit = vi.fn<TodoCalls['todoEdit']>(never)
+    const state = await typed('  Ship it ', { todoEdit })
+    void state.saveEdit(1)
+    expect(todoEdit.mock.calls).toEqual([[1, 'Ship it']])
+    expect([state.editing, shown(state)]).toEqual([null, 'Ship it'])
+  })
+
+  it.each(['', '  ', LIST[0].text, ` ${LIST[0].text} `])('sends nothing for the text %j', async (draft) => {
+    const todoEdit = vi.fn<TodoCalls['todoEdit']>(() => answer(null))
+    const state = await typed(draft, { todoEdit })
+    await state.saveEdit(1)
+    expect(todoEdit).not.toHaveBeenCalled()
+    expect([state.editing, shown(state)]).toEqual([null, LIST[0].text])
+  })
+
+  it('leaves the item as it was when cancelled, and has nothing left to save', async () => {
+    const todoEdit = vi.fn<TodoCalls['todoEdit']>(() => answer(null))
+    const state = await typed('Ship it', { todoEdit })
+    state.cancelEdit()
+    await state.saveEdit(1)
+    expect(todoEdit).not.toHaveBeenCalled()
+    expect([state.editing, shown(state)]).toEqual([null, LIST[0].text])
+  })
+
+  it('saves the open item when another one is opened, and only the one that is open', async () => {
+    const todoEdit = vi.fn<TodoCalls['todoEdit']>(() => answer(null))
+    const state = await typed('Ship it', { todoEdit })
+    state.edit(LIST[1])
+    await state.saveEdit(1)
+    expect(todoEdit.mock.calls).toEqual([[1, 'Ship it']])
+    expect(state.editing?.id).toBe(2)
+  })
+
+  it('keeps the saved text until the next list, then follows the list', async () => {
+    const state = await typed('Ship it')
+    await state.saveEdit(1)
+    expect(shown(state)).toBe('Ship it')
+    state.see({ machine: 1, todos: LIST })
+    expect(shown(state)).toBe(LIST[0].text)
+  })
+
+  it('opens the field again with what was typed and why when the edit fails', async () => {
+    const told: Toast[] = []
+    const state = await typed('Ship it', { todoEdit: () => refusal('busy') }, told)
+    await state.saveEdit(1)
+    expect(state.editing).toEqual({ id: 1, from: LIST[0].text, draft: 'Ship it', error: 'busy' })
+    expect([shown(state), told]).toEqual([LIST[0].text, []])
+  })
+
+  it('tells why in a toast when another item is being edited by then', async () => {
+    const sent = later<Sent>()
+    const told: Toast[] = []
+    const state = await typed('Ship it', { todoEdit: () => sent.promise }, told)
+    const saving = state.saveEdit(1)
+    state.edit(LIST[1])
+    sent.settle({ status: 'error', error: { code: 'failed', message: 'busy' } })
+    await saving
+    expect(state.editing?.id).toBe(2)
+    expect(told).toEqual([{ level: 'error', message: 'busy' }])
+  })
+
+  it('keeps what is typed through a new list that still has the item', async () => {
+    const state = await typed('Ship it')
+    state.see({ machine: 1, todos: [item(1, 'Changed at the desk'), item(2, 'Other')] })
+    expect(state.editing?.draft).toBe('Ship it')
+  })
+
+  it.each([
+    ['the item goes', [LIST[1]]],
+    ['the machine restarts', null],
+  ])('closes the field and says so when %s', async (_, todos) => {
+    const told: Toast[] = []
+    const state = await typed('Ship it', {}, told)
+    state.see({ machine: 1, todos })
+    expect(state.editing).toBeNull()
+    expect(told).toEqual([{ level: 'error', message: GONE }])
   })
 })
 

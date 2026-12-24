@@ -27,5 +27,9 @@ pub fn check_args(id: u64, done: bool) -> Vec<String> {
     vec!["todo".to_owned(), action.to_owned(), id.to_string()]
 }
 
+pub fn edit_args(id: u64, text: &str) -> Vec<String> {
+    ["todo", "edit", "--", &id.to_string(), text].map(str::to_owned).into()
+}
+
 #[cfg(test)]
 mod tests;

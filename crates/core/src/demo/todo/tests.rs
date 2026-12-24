@@ -97,6 +97,26 @@ async fn leaves_a_pending_item_as_it_is_with_undone() {
     assert_eq!(store.app().map(|app| app["revision"].clone()), revision);
 }
 
+#[tokio::test(start_paused = true)]
+async fn changes_the_text_of_an_item_where_it_is() {
+    let (store, _) = entered().await;
+    asked(&store, todo::edit_args(2, " -v\tprints too much ")).await.expect("the demo edits it");
+    asked(&store, owned(&["todo", "edit", "7", "Ship", "it"])).await.expect("the demo edits it");
+    let items = listed(&store);
+    assert_eq!(items[1], TodoItem { id: 2, text: "-v prints too much".to_owned(), done: false });
+    assert_eq!(items[6], TodoItem { id: 7, text: "Ship it".to_owned(), done: true });
+    assert_eq!(ids(&store), (1..=8).collect::<Vec<u64>>());
+}
+
+#[rstest]
+#[case::blank("2", " \t ", "Error: the todo needs a text")]
+#[case::no_item("404", "Ship it", "Error: there is no todo 404")]
+#[tokio::test(start_paused = true)]
+async fn refuses_an_edit_with_the_words_of_cornercase(#[case] id: &str, #[case] text: &str, #[case] stderr: &str) {
+    let refused = printed(&["todo", "edit", "--", id, text]).await;
+    assert_eq!(refused, Output { stdout: String::new(), stderr: stderr.to_owned(), code: 1 });
+}
+
 #[rstest]
 #[case::done("done")]
 #[case::undone("undone")]
@@ -112,6 +132,8 @@ async fn fails_naming_an_id_that_is_no_item(#[case] action: &str) {
 #[case::nothing_to_do(&["todo"])]
 #[case::a_check_without_an_id(&["todo", "done"])]
 #[case::a_check_of_a_word(&["todo", "done", "first"])]
+#[case::an_edit_without_an_id(&["todo", "edit"])]
+#[case::an_edit_of_a_word(&["todo", "edit", "first", "Ship it"])]
 #[tokio::test(start_paused = true)]
 async fn has_no_answer_for_the_rest(#[case] argv: &[&str]) {
     let refused = printed(argv).await;

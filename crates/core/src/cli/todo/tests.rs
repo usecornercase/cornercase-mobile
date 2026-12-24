@@ -66,4 +66,9 @@ mod argv {
     fn puts_an_item_back() {
         assert_eq!(check_args(u64::MAX, false), ["todo", "undone", &u64::MAX.to_string()]);
     }
+
+    #[test]
+    fn changes_the_text_of_an_item_after_the_end_of_options() {
+        assert_eq!(edit_args(12, "-v is noisy"), ["todo", "edit", "--", "12", "-v is noisy"]);
+    }
 }

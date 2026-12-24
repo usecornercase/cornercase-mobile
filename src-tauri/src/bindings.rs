@@ -102,6 +102,7 @@ macro_rules! app_commands {
             todo::todos,
             todo::todo_add,
             todo::todo_check,
+            todo::todo_edit,
             bots::bots,
             bots::bot_history,
             bots::bot_say,

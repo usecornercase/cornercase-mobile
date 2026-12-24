@@ -7,12 +7,14 @@
     ticked,
     resting,
     oncheck,
+    onedit,
     onstart,
   }: {
     item: TodoItem
     ticked: boolean
     resting: boolean
     oncheck: () => void
+    onedit: () => void
     onstart?: () => void
   } = $props()
 </script>
@@ -32,7 +34,16 @@
       {#if ticked}<Icon name="check" size={14} />{/if}
     </span>
   </button>
-  <span class="text">{item.text}</span>
+  <button
+    class="text"
+    type="button"
+    aria-label="Edit: {item.text}"
+    disabled={resting}
+    onclick={onedit}
+    ontouchstart={() => {}}
+  >
+    {item.text}
+  </button>
   {#if onstart !== undefined}
     <button
       class="start"
@@ -75,11 +86,13 @@
   }
 
   .box:active,
+  .text:active,
   .start:active {
     background: var(--hover);
   }
 
   :global(html.pointing) .box:hover:not(:disabled),
+  :global(html.pointing) .text:hover:not(:disabled),
   :global(html.pointing) .start:hover:not(:disabled) {
     background: var(--hover);
   }
@@ -109,9 +122,16 @@
   .text {
     flex: 1;
     min-width: 0;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: none;
     color: var(--text);
+    font: inherit;
     font-size: 16px;
     line-height: 21px;
+    text-align: left;
     overflow-wrap: anywhere;
   }
 

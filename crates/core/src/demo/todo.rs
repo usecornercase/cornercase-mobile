@@ -16,16 +16,13 @@ pub(super) fn answer(world: &mut World, argv: &[String]) -> Answer {
         Some("add") => added(world, argv.get(2..).unwrap_or_default()),
         Some("done") => checked(world, argv, Check::Toggle),
         Some("undone") => checked(world, argv, Check::Undo),
+        Some("edit") => edited(world, argv),
         _ => Answer::unknown(argv),
     }
 }
 
 fn added(world: &mut World, words: &[String]) -> Answer {
-    let words = match words.split_first() {
-        Some((first, rest)) if first == END_OF_OPTIONS => rest,
-        _ => words,
-    };
-    let text = cleaned(&words.join(" "));
+    let text = cleaned(&without_end_of_options(words).join(" "));
     if text.is_empty() {
         return Answer::failed(NEEDS_TEXT.to_owned());
     }
@@ -34,6 +31,34 @@ fn added(world: &mut World, words: &[String]) -> Answer {
     world.todos.insert(at, TodoItem { id, text, done: false });
     world.revised();
     Answer::printed(id.to_string())
+}
+
+fn without_end_of_options(words: &[String]) -> &[String] {
+    match words.split_first() {
+        Some((first, rest)) if first == END_OF_OPTIONS => rest,
+        _ => words,
+    }
+}
+
+fn edited(world: &mut World, argv: &[String]) -> Answer {
+    let words = without_end_of_options(argv.get(2..).unwrap_or_default());
+    let Some((id, text)) = words.split_first().and_then(|(id, text)| Some((id.parse::<u64>().ok()?, text))) else {
+        return Answer::unknown(argv);
+    };
+    let Some(item) = world.todos.iter_mut().find(|todo| todo.id == id) else {
+        return no_item(id);
+    };
+    let text = cleaned(&text.join(" "));
+    if text.is_empty() {
+        return Answer::failed(NEEDS_TEXT.to_owned());
+    }
+    item.text = text;
+    world.revised();
+    Answer::printed(String::new())
+}
+
+fn no_item(id: u64) -> Answer {
+    Answer::failed(format!("Error: there is no todo {id}"))
 }
 
 fn cleaned(text: &str) -> String {
@@ -46,7 +71,7 @@ fn checked(world: &mut World, argv: &[String], check: Check) -> Answer {
         return Answer::unknown(argv);
     };
     let Some(at) = world.todos.iter().position(|todo| todo.id == id) else {
-        return Answer::failed(format!("Error: there is no todo {id}"));
+        return no_item(id);
     };
     let done = world.todos[at].done;
     if matches!(check, Check::Undo) && !done {
