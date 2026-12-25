@@ -98,7 +98,7 @@ describe('Composer, its capsule', () => {
 
   it('has one row at first, the field between its buttons', () => {
     expect(flat(shellSource)).toContain(
-      ".capsule { position: relative; display: grid; flex: none; grid-template: 'lead field tail' auto / auto minmax(0, 1fr) auto; align-items: end;",
+      ".capsule { position: relative; display: grid; flex: 0 1 auto; min-height: 44px; grid-template: 'lead field tail' minmax(0, 1fr) / auto minmax(0, 1fr) auto; align-items: end;",
     )
     expect(draw(done('go on'))).toMatch(/<div class="capsule svelte-[\w-]+">/)
   })
@@ -108,7 +108,7 @@ describe('Composer, its capsule', () => {
     expect(body).toMatch(/<div class="capsule svelte-[\w-]+ stacked">/)
     expect(body.replace(' stacked', '').replaceAll('go on\nand on', 'go on')).toBe(draw(done('go on')))
     expect(flat(shellSource)).toContain(
-      ".stacked { grid-template: 'field field field' auto 'lead . tail' auto / auto minmax(0, 1fr) auto; }",
+      ".stacked { min-height: 88px; grid-template: 'field field field' minmax(0, 1fr) 'lead . tail' auto / auto minmax(0, 1fr) auto; }",
     )
   })
 
@@ -124,6 +124,12 @@ describe('Composer, its capsule', () => {
     expect(draw(done('go on'))).toMatch(/<div class="ruler svelte-[\w-]+" aria-hidden="true"><span class="svelte-[\w-]+">go on<\/span>/)
   })
 
+  it('takes a tap between its buttons to the field', () => {
+    expect(flat(shellSource)).toContain(
+      "if ((event.target as Element).closest('button, textarea') === null) { event.preventDefault() capsule.querySelector('textarea')?.focus() }",
+    )
+  })
+
   it('keeps its buttons at the foot as the field grows, each 44 by 44 px', () => {
     expect(flat(composerSource)).toContain(
       '.icon { display: flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px;',
@@ -131,7 +137,9 @@ describe('Composer, its capsule', () => {
     expect(flat(shellSource)).toContain(
       '.send { display: flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px;',
     )
-    expect(flat(shellSource)).toContain('.field { grid-area: field; min-width: 0; }')
+    expect(flat(shellSource)).toContain(
+      '.field { display: grid; grid-area: field; grid-template-rows: minmax(0, 1fr); align-self: stretch; min-width: 0; min-height: 0; }',
+    )
     expect(flat(shellSource)).toContain(
       '{@render lead?.()} </div> <div class="field" class:alone={lead === undefined}> {@render children()} </div>',
     )
