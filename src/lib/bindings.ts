@@ -79,6 +79,10 @@ export const commands = {
 	botSay: (bot: string, text: string) => typedError<BotLine_Serialize, CommandError>(__TAURI_INVOKE("bot_say", { bot, text })),
 	botStop: (bot: string) => typedError<null, CommandError>(__TAURI_INVOKE("bot_stop", { bot })),
 	botSeen: (bot: string) => typedError<null, CommandError>(__TAURI_INVOKE("bot_seen", { bot })),
+	voiceOffered: () => typedError<boolean, CommandError>(__TAURI_INVOKE("voice_offered")),
+	voiceStart: () => typedError<VoiceStart, CommandError>(__TAURI_INVOKE("voice_start")),
+	voiceStop: () => typedError<string, CommandError>(__TAURI_INVOKE("voice_stop")),
+	voiceCancel: () => typedError<null, CommandError>(__TAURI_INVOKE("voice_cancel")),
 };
 
 /** Events */
@@ -701,7 +705,7 @@ export type Entry_Serialize = {
 	status: Status_Serialize | null,
 };
 
-export type ErrorCode = "not_paired" | "dropped" | "output_closed" | "rejected" | "timeout" | "connect" | "protocol" | "pairing_refused" | "pairing_failed" | "failed" | "stale_boot" | "stream_ended" | "outdated" | "contract_too_new" | "unanswered" | "settle_timeout" | "input_rejected" | "unknown_key" | "no_keys" | "image_empty" | "image_too_large" | "picker" | "clipboard" | "json" | "store" | "secrets" | "no_token" | "certificate_changed" | "unencrypted" | "unknown_machine" | "unknown_route" | "last_route" | "name_empty" | "name_too_long" | "name_taken" | "identity" | "random" | "route_not_a_url" | "route_scheme" | "route_unencrypted" | "route_user_info" | "route_no_host" | "route_port" | "route_path" | "route_no_code" | "route_empty_code" | "route_code_twice" | "route_code_characters" | "route_also_empty" | "route_also_invalid" | "route_name_encoding" | "route_name_twice" | "route_no_fingerprint" | "route_fingerprint_twice" | "route_fingerprint_invalid" | "no_data_dir" | "machines_not_loaded" | "no_identity" | "not_connected" | "not_sent" | "no_digest" | "too_large_here" | "attached_full" | "attached_gone";
+export type ErrorCode = "not_paired" | "dropped" | "output_closed" | "rejected" | "timeout" | "connect" | "protocol" | "pairing_refused" | "pairing_failed" | "failed" | "stale_boot" | "stream_ended" | "outdated" | "contract_too_new" | "unanswered" | "settle_timeout" | "input_rejected" | "unknown_key" | "no_keys" | "image_empty" | "image_too_large" | "picker" | "clipboard" | "voice" | "json" | "store" | "secrets" | "no_token" | "certificate_changed" | "unencrypted" | "unknown_machine" | "unknown_route" | "last_route" | "name_empty" | "name_too_long" | "name_taken" | "identity" | "random" | "route_not_a_url" | "route_scheme" | "route_unencrypted" | "route_user_info" | "route_no_host" | "route_port" | "route_path" | "route_no_code" | "route_empty_code" | "route_code_twice" | "route_code_characters" | "route_also_empty" | "route_also_invalid" | "route_name_encoding" | "route_name_twice" | "route_no_fingerprint" | "route_fingerprint_twice" | "route_fingerprint_invalid" | "no_data_dir" | "machines_not_loaded" | "no_identity" | "not_connected" | "not_sent" | "no_digest" | "too_large_here" | "attached_full" | "attached_gone";
 
 export type FileShown = FileShown_Serialize | FileShown_Deserialize;
 
@@ -2042,6 +2046,8 @@ export type ViewedFile_Serialize = {
 	digest: string | null,
 	mode: Mode,
 };
+
+export type VoiceStart = "listening" | "asked";
 
 export type When = { kind: "at"; at: string } | { kind: "free" } | { kind: "every"; every: string };
 

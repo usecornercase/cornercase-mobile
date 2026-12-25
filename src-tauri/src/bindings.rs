@@ -3,7 +3,7 @@ use tauri_specta::{Builder, Commands, collect_commands, collect_events};
 
 use crate::commands::{
     bots, changes, chat, close, connection, context, demo, files, flows, identity, issues, machines, probe,
-    pull_request, recap, routes, scheduled, start, terminal, todo, usage,
+    pull_request, recap, routes, scheduled, start, terminal, todo, usage, voice,
 };
 use crate::events::{
     AgentsChanged, BotHeard, BotsChanged, ChangesChanged, ConnectionChanged, LastMessageChanged, PaneStatusChanged,
@@ -108,6 +108,10 @@ macro_rules! app_commands {
             bots::bot_say,
             bots::bot_stop,
             bots::bot_seen,
+            voice::voice_offered::<Wry>,
+            voice::voice_start::<Wry>,
+            voice::voice_stop::<Wry>,
+            voice::voice_cancel::<Wry>,
         ]
     };
 }

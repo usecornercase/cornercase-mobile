@@ -1,8 +1,14 @@
 <script lang="ts">
+  import * as haptics from '@tauri-apps/plugin-haptics'
   import { tick, type Snippet } from 'svelte'
+  import { commands, type Toast } from '../../lib/bindings'
+  import { timers } from '../../lib/chat.svelte'
   import { measured, stacks } from '../../lib/composerRows'
   import Icon from '../../lib/ui/Icon.svelte'
   import Spinner from '../../lib/ui/Spinner.svelte'
+  import { offer, Voice } from '../../lib/voice.svelte'
+  import Mic from './Mic.svelte'
+  import VoiceLine from './VoiceLine.svelte'
 
   let {
     below = 0,
@@ -11,9 +17,13 @@
     typing = false,
     foot = $bindable(null),
     text,
+    images = false,
+    canSay,
     canSend,
     sending,
     onsend,
+    onsay,
+    ontoast,
     brim,
     above,
     lead,
@@ -25,9 +35,13 @@
     typing?: boolean
     foot?: HTMLElement | null
     text: string
+    images?: boolean
+    canSay: boolean
     canSend: boolean
     sending: boolean
     onsend: () => void
+    onsay: (text: string) => void
+    ontoast: (toast: Toast) => void
     brim?: Snippet
     above?: Snippet
     lead?: Snippet
@@ -35,6 +49,7 @@
   } = $props()
 
   const resting = $derived(!canSend && !sending)
+  const sendable = $derived(!offer.on || images || text.trim() !== '')
 
   let capsuleWidth = $state(0)
   let leadWidth = $state(0)
@@ -43,13 +58,23 @@
 
   const stacked = $derived(stacks(text, textWidth, capsuleWidth - leadWidth - tailWidth, seen))
 
-  const send = async () => {
-    onsend()
+  const send = async (sent: () => void) => {
+    sent()
     await tick()
     if (typing) {
       foot?.querySelector('textarea')?.blur()
     }
   }
+
+  const voice = new Voice(
+    commands,
+    haptics,
+    timers,
+    (said) => void send(() => onsay(said)),
+    (toast) => ontoast(toast),
+  )
+
+  $effect(() => void offer.ask(commands))
 </script>
 
 <div
@@ -73,27 +98,35 @@
     <div class="field" class:alone={lead === undefined}>
       {@render children()}
     </div>
-    <div class="tail" bind:offsetWidth={tailWidth}>
-      <button
-        class="send"
-        class:lit={canSend}
-        type="button"
-        aria-label="Send"
-        disabled={!canSend}
-        aria-disabled={resting ? 'true' : undefined}
-        aria-busy={sending ? 'true' : undefined}
-        onmousedown={(event) => event.preventDefault()}
-        onclick={() => void send()}
-        ontouchstart={() => {}}
-      >
-        <span class="disc">
-          {#if sending}
-            <Spinner />
-          {:else}
-            <Icon name="arrow-up" size={20} />
-          {/if}
-        </span>
-      </button>
+    {#if voice.showing}
+      <VoiceLine {voice} room={tailWidth} />
+    {/if}
+    <div class="tail" class:talking={voice.showing} bind:offsetWidth={tailWidth}>
+      {#if offer.on}
+        <Mic {voice} free={canSay} />
+      {/if}
+      {#if sendable}
+        <button
+          class="send"
+          class:lit={canSend}
+          type="button"
+          aria-label="Send"
+          disabled={!canSend}
+          aria-disabled={resting ? 'true' : undefined}
+          aria-busy={sending ? 'true' : undefined}
+          onmousedown={(event) => event.preventDefault()}
+          onclick={() => void send(onsend)}
+          ontouchstart={() => {}}
+        >
+          <span class="disc">
+            {#if sending}
+              <Spinner />
+            {:else}
+              <Icon name="arrow-up" size={20} />
+            {/if}
+          </span>
+        </button>
+      {/if}
     </div>
     <div class="ruler" aria-hidden="true">
       <span class:alone={lead === undefined} bind:offsetWidth={textWidth}>{measured(text)}</span>
@@ -203,6 +236,10 @@
 
   .ruler .alone {
     padding-left: calc(var(--inset) + 4px);
+  }
+
+  .talking .send {
+    visibility: hidden;
   }
 
   .send {

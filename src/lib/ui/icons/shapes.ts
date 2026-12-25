@@ -222,6 +222,11 @@ export const icons = {
     { kind: 'path', d: 'M13 12h8' },
     { kind: 'path', d: 'M13 18h8' },
   ],
+  mic: [
+    { kind: 'path', d: 'M12 19v3' },
+    { kind: 'path', d: 'M19 10v2a7 7 0 0 1-14 0v-2' },
+    { kind: 'rect', x: 9, y: 2, width: 6, height: 13, rx: 3 },
+  ],
   keyboard: [
     { kind: 'path', d: 'M10 8h.01' },
     { kind: 'path', d: 'M12 12h.01' },

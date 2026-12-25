@@ -921,6 +921,7 @@
               onback={goBack}
               onopen={(bot) => router.go({ name: 'bot', bot })}
               onfailed={(message) => toasts.push({ level: 'error', message })}
+              ontoast={(toast) => toasts.push(toast)}
             />
           {/if}
         {:else if editing !== undefined}

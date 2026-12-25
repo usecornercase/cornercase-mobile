@@ -2,7 +2,7 @@
 
 This policy covers Cornercase remote, the cornercase app for iPhone and Android.
 
-Last updated: 2026-12-04.
+Last updated: 2026-12-25.
 
 ## In short
 
@@ -17,7 +17,7 @@ The app collects nothing. It has no account and no server of its own. It has no 
 
 The app talks only to the computers you pair it with, which run cornercase. It reaches them over your local network or your Tailscale network.
 
-- **What it sends to them** is what you ask it to: your answers, keys, the work you start, the images you attach and the agents you close.
+- **What it sends to them** is what you ask it to: your answers, typed or spoken, keys, the work you start, the images you attach and the agents you close.
 - **What it reads from them** is what you open: the state of your agents, their conversations and terminals, and your workspaces' changes and files.
 - **When you pair**, the app tells the computer its name, its version and the phone's platform, such as `cornercase-mobile/0.1.0 (iOS)`, so cornercase can list the phone among its paired devices.
 
@@ -36,6 +36,14 @@ The conversations are read from your machine each time you open them, and are no
 
 - **The camera** is used only to scan a computer's pairing QR code. The code is read on the phone, and no picture is kept or sent.
 - **Photos.** On iPhone, you can attach images from your photos. The system's picker gives the app only the images you choose, never the rest of your library. The app shrinks each image on the phone and encodes it again without its metadata, so its location is removed. It then sends the image only to the machine of the agent you are answering. The app deletes its own copy as soon as it has read it.
+
+## Microphone and speech
+
+You can hold the microphone button in a conversation and say your answer instead of typing it. The app asks for the permissions it needs the first time you do.
+
+- **It listens only while you hold the button.** Letting go sends what you said, and sliding your finger away throws it out.
+- **Your voice never leaves the phone.** The phone's own speech recognition turns it into text on the phone, without a connection. If the phone cannot do that, the app does not use the microphone.
+- **The recording is not kept.** The app sends only the text, and only to the machine of the agent or bot you are answering.
 
 ## Deleting your data
 
