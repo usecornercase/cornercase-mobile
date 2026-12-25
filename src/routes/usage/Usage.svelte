@@ -132,8 +132,7 @@
     {/if}
     <p class="note foot">
       <ToneDot tone="quiet" /><span class="spoken">The green dot</span>
-      is the account agents start with.{#if rows.length > 0}
-        Asked to {asked(rows)} on {where}, once per account; it costs no tokens.{/if}
+      is the account agents start with. {#if rows.length > 0}Asked to {asked(rows)} on {where}, once per account; it costs no tokens.{/if}
     </p>
   {/if}
 </section>
