@@ -2,6 +2,17 @@
 
 Every release adds a section here for its new version. The section becomes the notes of its GitHub Release, so write it for users.
 
+## 0.2.1
+
+Answer your agents by voice, and write with more room. It needs cornercase 0.14.13 or later on your computer.
+
+- **Talk instead of typing.** Hold the mic button in a chat, say your answer and let go to send it, or slide left to throw it away. It works with your agents and your bots, and what you say goes after anything you had already typed. The phone itself turns your voice into text, so the audio never leaves it. On Android it needs Android 12 or later and a phone with its own speech recognition.
+- **More room to write.** When a message takes more than one line, the buttons move under it and the text takes the whole width.
+- **The keyboard closes when you tap `Send`**, so the answer has the whole screen.
+- **TODO.** Tap an item to edit its text.
+- **Pull requests.** Pull down to refresh and the arrow turns with your finger, then spins while your computer answers.
+- **Bots.** Fixed: after going back to the list and into a bot's chat again, its new answers did not show until you restarted the app.
+
 ## 0.2.0
 
 A new way around the app, and new screens for what your agents did, what is scheduled and what they cost. It needs cornercase 0.14.13 or later on your computer.

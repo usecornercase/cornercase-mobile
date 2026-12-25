@@ -1,15 +1,8 @@
-A new way around the app, and new screens for what your agents did, what is scheduled and what they cost. It needs cornercase 0.14.13 or later on your computer.
+Answer your agents by voice, and write with more room. It needs cornercase 0.14.13 or later on your computer.
 
-- A side menu to switch machines and reach Agents, Bots, Recap, Scheduled, TODO and Usage. On iPad it stays open as a sidebar and folds to a rail.
-- First run: pair by scanning right away, and the app says why a machine does not answer.
-- Usage: each account's plan limits, in green, orange from 75 % and red from 90 %, as in cornercase.
-- Context: how full the agent's context is, and what fills it. From 75 %, a line by the composer keeps it in sight.
-- Pull requests: the workspace's pull request and its checks, in the chat, on the board and in their own tab.
-- Workspace: Changes and Files as tabs of one screen.
-- Recap: what your agents did, for now, yesterday and this week.
-- Scheduled work: the queue and its routines, and Start can schedule an agent for later.
-- TODO: a list to jot ideas.
-- Bots: a section of their own, with their chat.
-- Swipe a board row to send Esc or close the agent.
-- Paste an image into the chat, and come back to where you were with +n new.
-- An Enter key in the terminal's row of keys.
+- Talk instead of typing: hold the mic button in a chat, say your answer and let go to send it, or slide left to throw it away. It works with your agents and your bots. The phone itself turns your voice into text, so the audio never leaves it.
+- More room to write: when a message takes more than one line, the buttons move under it and the text takes the whole width.
+- The keyboard closes when you tap Send, so the answer has the whole screen.
+- TODO: tap an item to edit its text.
+- Pull requests: pull down to refresh and the arrow turns with your finger, then spins while your computer answers.
+- Fixed: after going back to the list and into a bot's chat again, its new answers did not show until you restarted the app.
