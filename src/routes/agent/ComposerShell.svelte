@@ -41,6 +41,14 @@
   let tailWidth = $state(0)
   let textWidth = $state(0)
 
+  const reached = (capsule: HTMLElement) =>
+    capsule.addEventListener('mousedown', (event) => {
+      if ((event.target as Element).closest('button, textarea') === null) {
+        event.preventDefault()
+        capsule.querySelector('textarea')?.focus()
+      }
+    })
+
   const stacked = $derived(stacks(text, textWidth, capsuleWidth - leadWidth - tailWidth, seen))
 
   const send = async () => {
@@ -66,7 +74,7 @@
     <div class="brim">{@render brim()}</div>
   {/if}
   {@render above?.()}
-  <div class="capsule" class:stacked bind:clientWidth={capsuleWidth}>
+  <div class="capsule" class:stacked bind:clientWidth={capsuleWidth} {@attach (capsule) => void reached(capsule)}>
     <div class="lead" bind:offsetWidth={leadWidth}>
       {@render lead?.()}
     </div>
@@ -144,8 +152,9 @@
   .capsule {
     position: relative;
     display: grid;
-    flex: none;
-    grid-template: 'lead field tail' auto / auto minmax(0, 1fr) auto;
+    flex: 0 1 auto;
+    min-height: 44px;
+    grid-template: 'lead field tail' minmax(0, 1fr) / auto minmax(0, 1fr) auto;
     align-items: end;
     border: 1px solid var(--edge);
     border-radius: var(--radius-sheet);
@@ -158,8 +167,9 @@
   }
 
   .stacked {
+    min-height: 88px;
     grid-template:
-      'field field field' auto
+      'field field field' minmax(0, 1fr)
       'lead . tail' auto / auto minmax(0, 1fr) auto;
   }
 
@@ -169,8 +179,12 @@
   }
 
   .field {
+    display: grid;
     grid-area: field;
+    grid-template-rows: minmax(0, 1fr);
+    align-self: stretch;
     min-width: 0;
+    min-height: 0;
   }
 
   .tail {

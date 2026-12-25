@@ -45,7 +45,9 @@
 <style>
   .grow {
     display: grid;
+    grid-template-rows: minmax(0, 1fr);
     min-width: 0;
+    min-height: 0;
   }
 
   .grow::after {

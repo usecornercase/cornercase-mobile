@@ -416,7 +416,7 @@ describe('Thread', () => {
     expect(source).toContain(
       'const notice = () => { const unseen = chat.unseen if (unseen !== null && reached(messages[unseen.first]?.getBoundingClientRect().top ?? null, seenBottom())) { chat.sawNew() } }',
     )
-    expect(source).toContain('const moved = () => { look() notice() }')
+    expect(source).toContain('const moved = () => { last = ending() look() notice() }')
   })
 
   it('jumps to the first new message and lets the mark go', () => {
@@ -458,6 +458,9 @@ describe('Thread', () => {
     expect(source).toContain('let wasBoxed = untrack(() => boxed) let pinned = true let left = 0')
     expect(source).toContain(
       '$effect(() => { void tall void brimmed if (boxed === wasBoxed && !(boxed && pinned)) return const closing = wasBoxed && !boxed wasBoxed = boxed if (closing && !pinned) keepFromEnd(scroller(), left) else toEnd() })',
+    )
+    expect(flat(threadSource)).toContain(
+      'const resized = new ResizeObserver(() => { if (!boxed && last) toEnd() }) resized.observe(foot) return () => resized.disconnect()',
     )
   })
 

@@ -87,7 +87,10 @@
     }
   }
 
+  let last = true
+
   const moved = () => {
+    last = ending()
     look()
     notice()
   }
@@ -189,6 +192,15 @@
     wasBoxed = boxed
     if (closing && !pinned) keepFromEnd(scroller(), left)
     else toEnd()
+  })
+
+  $effect(() => {
+    if (foot === null) return
+    const resized = new ResizeObserver(() => {
+      if (!boxed && last) toEnd()
+    })
+    resized.observe(foot)
+    return () => resized.disconnect()
   })
 </script>
 
