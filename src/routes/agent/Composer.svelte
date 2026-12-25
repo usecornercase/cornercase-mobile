@@ -101,6 +101,7 @@
   {drop}
   {typing}
   brim={line === null ? undefined : brim}
+  text={chat.draft}
   canSend={chat.canSend}
   sending={chat.sending}
   onsend={() => void chat.send()}

@@ -29,6 +29,7 @@
   {seen}
   {drop}
   {typing}
+  text={chat.draft}
   canSend={chat.canSend}
   sending={chat.sending}
   onsend={() => void chat.send()}

@@ -130,7 +130,7 @@ describe('BotComposer', () => {
   it('asks for a message to the bot in the agents\' capsule, with no attaching and no keys', () => {
     const body = composer(chatWith())
     expect(body).toMatch(/<textarea class="area svelte-[\w-]+" rows="1" aria-label="Message" placeholder="Message Reviewer"/)
-    expect(body).toMatch(/<div class="capsule svelte-[\w-]+"> <div class="field svelte-[\w-]+ alone">/)
+    expect(body).toMatch(/<div class="capsule svelte-[\w-]+"><div class="lead svelte-[\w-]+"><\/div> <div class="field svelte-[\w-]+ alone">/)
     expect(body).not.toContain('Attach image')
     expect(body).not.toContain('aria-label="Keys"')
   })
