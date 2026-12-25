@@ -10,7 +10,7 @@
   }: {
     below?: number
     topmost?: boolean
-    children: Snippet<[number | null, number]>
+    children: Snippet<[number | null, number, boolean]>
   } = $props()
 
   const keyboard = new Keyboard(globalThis)
@@ -31,7 +31,7 @@
   style:top={seen === null ? undefined : `${keyboard.offset}px`}
   style:height={seen === null ? undefined : `${seen}px`}
 >
-  {@render children(seen, drop)}
+  {@render children(seen, drop, keyboard.open)}
   {#if seen !== null}
     <div class="floor" style:transform={drop > 0 ? `translateY(${drop}px)` : undefined}></div>
   {/if}

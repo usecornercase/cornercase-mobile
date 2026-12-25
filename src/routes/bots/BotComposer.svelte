@@ -10,6 +10,7 @@
     below = 0,
     seen = null,
     drop = 0,
+    typing = false,
     foot = $bindable(null),
   }: {
     chat: BotChat
@@ -17,6 +18,7 @@
     below?: number
     seen?: number | null
     drop?: number
+    typing?: boolean
     foot?: HTMLElement | null
   } = $props()
 </script>
@@ -26,6 +28,7 @@
   {below}
   {seen}
   {drop}
+  {typing}
   canSend={chat.canSend}
   sending={chat.sending}
   onsend={() => void chat.send()}

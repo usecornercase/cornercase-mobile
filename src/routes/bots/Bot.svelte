@@ -83,7 +83,7 @@
 </script>
 
 <ChatPane {below} {topmost}>
-  {#snippet children(seen, drop)}
+  {#snippet children(seen, drop, typing)}
     <NavBar {backTo} {onback} {below} {topmost} {rooted} measure="column" />
     <header class="head">
       <Face id={chat.bot} size={32} {working} />
@@ -113,7 +113,7 @@
           </div>
         {/snippet}
       </Thread>
-      <BotComposer bind:foot {chat} {name} {below} {seen} {drop} />
+      <BotComposer bind:foot {chat} {name} {below} {seen} {drop} {typing} />
     {/if}
   {/snippet}
 </ChatPane>

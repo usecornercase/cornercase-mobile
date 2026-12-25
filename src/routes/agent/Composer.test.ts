@@ -166,10 +166,13 @@ describe('Composer, its Send', () => {
     expect(body).toContain('></textarea>')
   })
 
-  it('takes no focus from the field on a tap, so the emptied field keeps the keyboard for the next text', () => {
+  it('keeps the field focused through the tap and closes the on-screen keyboard once it has sent', () => {
     const sendSource = flat(shellSource).match(/aria-label="Send".*?<\/button>/)?.[0]
     expect(sendSource).toContain('onmousedown={(event) => event.preventDefault()}')
-    expect(sendSource).toContain('onclick={onsend}')
+    expect(sendSource).toContain('onclick={() => void send()}')
+    expect(flat(shellSource)).toContain(
+      "const send = async () => { onsend() await tick() if (typing) { foot?.querySelector('textarea')?.blur() } }",
+    )
     expect(flat(composerSource)).toContain('onsend={() => void chat.send()}')
   })
 
