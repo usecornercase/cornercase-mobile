@@ -116,6 +116,13 @@ and the chat's shared pieces `src/routes/agent/ChatPane.svelte`, `ComposerShell.
   no longer on the machine.` and no composer once the list no longer has it; `Send` resting while not connected.
 - **One `BotsState` per shown machine**, made in `App.svelte` as TODO's, and **one `BotChat` at a time** in it, kept
   while the same bot is shown, so going back and in again keeps the lines and the draft.
+- **`BotChat` holds no `$derived`** (#175): `BotsState.chat` makes it while the bot's screen draws, so Svelte ties any
+  `$derived` in it to that screen and, once the screen is gone, gives its last value for ever (`derived_inert`). After
+  going back to the list and in again, new lines reached `lines` but the thread kept the old ones until the app
+  restarted. `conversation` is a getter over `lines`, and `Thread`'s own `$derived` follows it. Rejected: making the
+  chat in `App.svelte`, as an agent's, which would move the route's bot into a file near its 1,000 lines; a new chat on
+  each entry, which would lose the draft. Vitest runs Svelte's server build, where nothing freezes, so a test holds the
+  rule on the source; the bug and the fix were seen with `BotScreens` mounted in jsdom outside the repo.
 - **The two routes in one branch of `App.svelte`**, `BotScreens.svelte` choosing the list or the chat, so
   `App.svelte` stays under 1,000 lines after the merge with #94 (plan of #92).
 

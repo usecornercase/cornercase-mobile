@@ -29,7 +29,6 @@ export class BotChat implements Threaded {
   reachable = $state(false)
   readonly earlier = IDLE
   readonly unseen = null
-  conversation = $derived({ messages: entriesOf(this.lines) })
   #calls: BotChatCalls
   #following = false
   #busy = false
@@ -43,6 +42,10 @@ export class BotChat implements Threaded {
     this.machine = machine
     this.bot = bot
     this.#calls = calls
+  }
+
+  get conversation() {
+    return { messages: entriesOf(this.lines) }
   }
 
   get sending() {

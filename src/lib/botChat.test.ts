@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { BotChatCalls } from './botChat.svelte'
 import { LAST } from './botChat.svelte'
+import chatSource from './botChat.svelte.ts?raw'
 import { answer, chatOf, heard, history, later, line, never, refusal } from './botsFakes'
 
 type Said = Awaited<ReturnType<BotChatCalls['botSay']>>
@@ -86,6 +87,17 @@ describe('BotChat, following', () => {
 })
 
 describe('BotChat, what is heard', () => {
+  it('holds no $derived, which would freeze once the screen that made the chat is gone', () => {
+    expect(chatSource).not.toContain('$derived')
+  })
+
+  it('draws a line heard after the conversation was read', async () => {
+    const chat = await followed()
+    expect(chat.conversation.messages.map((message) => message.id)).toEqual([1, 2])
+    chat.hear(heard({ line: line(3, 'bot') }))
+    expect(chat.conversation.messages.map((message) => message.id)).toEqual([1, 2, 3])
+  })
+
   it('adds the next line and replaces one it holds', async () => {
     const chat = await followed()
     chat.hear(heard({ line: line(3, 'bot', 'first') }))
