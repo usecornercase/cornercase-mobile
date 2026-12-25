@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick, type Snippet } from 'svelte'
+  import { measured, stacks } from '../../lib/composerRows'
   import Icon from '../../lib/ui/Icon.svelte'
   import Spinner from '../../lib/ui/Spinner.svelte'
 
@@ -9,6 +10,7 @@
     drop = 0,
     typing = false,
     foot = $bindable(null),
+    text,
     canSend,
     sending,
     onsend,
@@ -22,6 +24,7 @@
     drop?: number
     typing?: boolean
     foot?: HTMLElement | null
+    text: string
     canSend: boolean
     sending: boolean
     onsend: () => void
@@ -32,6 +35,13 @@
   } = $props()
 
   const resting = $derived(!canSend && !sending)
+
+  let capsuleWidth = $state(0)
+  let leadWidth = $state(0)
+  let tailWidth = $state(0)
+  let textWidth = $state(0)
+
+  const stacked = $derived(stacks(text, textWidth, capsuleWidth - leadWidth - tailWidth, seen))
 
   const send = async () => {
     onsend()
@@ -56,31 +66,38 @@
     <div class="brim">{@render brim()}</div>
   {/if}
   {@render above?.()}
-  <div class="capsule">
-    {@render lead?.()}
+  <div class="capsule" class:stacked bind:clientWidth={capsuleWidth}>
+    <div class="lead" bind:offsetWidth={leadWidth}>
+      {@render lead?.()}
+    </div>
     <div class="field" class:alone={lead === undefined}>
       {@render children()}
     </div>
-    <button
-      class="send"
-      class:lit={canSend}
-      type="button"
-      aria-label="Send"
-      disabled={!canSend}
-      aria-disabled={resting ? 'true' : undefined}
-      aria-busy={sending ? 'true' : undefined}
-      onmousedown={(event) => event.preventDefault()}
-      onclick={() => void send()}
-      ontouchstart={() => {}}
-    >
-      <span class="disc">
-        {#if sending}
-          <Spinner />
-        {:else}
-          <Icon name="arrow-up" size={20} />
-        {/if}
-      </span>
-    </button>
+    <div class="tail" bind:offsetWidth={tailWidth}>
+      <button
+        class="send"
+        class:lit={canSend}
+        type="button"
+        aria-label="Send"
+        disabled={!canSend}
+        aria-disabled={resting ? 'true' : undefined}
+        aria-busy={sending ? 'true' : undefined}
+        onmousedown={(event) => event.preventDefault()}
+        onclick={() => void send()}
+        ontouchstart={() => {}}
+      >
+        <span class="disc">
+          {#if sending}
+            <Spinner />
+          {:else}
+            <Icon name="arrow-up" size={20} />
+          {/if}
+        </span>
+      </button>
+    </div>
+    <div class="ruler" aria-hidden="true">
+      <span class:alone={lead === undefined} bind:offsetWidth={textWidth}>{measured(text)}</span>
+    </div>
   </div>
 </div>
 
@@ -125,9 +142,11 @@
   }
 
   .capsule {
-    display: flex;
+    position: relative;
+    display: grid;
     flex: none;
-    align-items: flex-end;
+    grid-template: 'lead field tail' auto / auto minmax(0, 1fr) auto;
+    align-items: end;
     border: 1px solid var(--edge);
     border-radius: var(--radius-sheet);
     background: var(--field);
@@ -138,13 +157,52 @@
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 32%, transparent);
   }
 
+  .stacked {
+    grid-template:
+      'field field field' auto
+      'lead . tail' auto / auto minmax(0, 1fr) auto;
+  }
+
+  .lead {
+    display: flex;
+    grid-area: lead;
+  }
+
   .field {
-    flex: 1;
+    grid-area: field;
     min-width: 0;
+  }
+
+  .tail {
+    display: flex;
+    grid-area: tail;
   }
 
   .alone {
     padding-left: var(--inset);
+  }
+
+  .stacked .field {
+    padding: 0 var(--inset);
+  }
+
+  .ruler {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .ruler span {
+    display: inline-block;
+    padding: 0 4px;
+    font-size: 16px;
+    white-space: pre;
+  }
+
+  .ruler .alone {
+    padding-left: calc(var(--inset) + 4px);
   }
 
   .send {
