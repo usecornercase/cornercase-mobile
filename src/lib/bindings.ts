@@ -99,6 +99,7 @@ export const events = {
 	terminalChanged: makeEvent<TerminalChanged_Serialize, TerminalChanged_Deserialize>("terminal-changed"),
 	toast: makeEvent<Toast, Toast>("toast"),
 	todosChanged: makeEvent<TodosChanged_Serialize, TodosChanged_Deserialize>("todos-changed"),
+	voiceEnded: makeEvent<VoiceEnded, VoiceEnded>("voice-ended"),
 };
 
 /* Constants */
@@ -2047,7 +2048,9 @@ export type ViewedFile_Serialize = {
 	mode: Mode,
 };
 
-export type VoiceStart = "listening" | "asked";
+export type VoiceEnded = null;
+
+export type VoiceStart = "listening" | "asked" | "cancelled";
 
 export type When = { kind: "at"; at: string } | { kind: "free" } | { kind: "every"; every: string };
 

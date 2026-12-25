@@ -10,6 +10,24 @@ struct Offered: Encodable {
   let offered: Bool
 }
 
+enum Told: Encodable {
+  case heard(Heard)
+  case over
+
+  private enum Name: CodingKey {
+    case heard
+    case over
+  }
+
+  func encode(to encoder: Encoder) throws {
+    var told = encoder.container(keyedBy: Name.self)
+    switch self {
+    case .heard(let heard): try told.encode(heard, forKey: .heard)
+    case .over: try told.encodeNil(forKey: .over)
+    }
+  }
+}
+
 struct Answered: Encodable {
   let answer: String
 
@@ -53,7 +71,7 @@ class VoicePlugin: Plugin {
       talk.stop { result in
         self.talk = nil
         switch result {
-        case .success: invoke.resolve()
+        case .success: invoke.resolve(Answered.listening)
         case .failure(let error): invoke.reject(Self.reason(error))
         }
       }
@@ -89,9 +107,9 @@ class VoicePlugin: Plugin {
     }
   }
 
-  private static func send(_ heard: Heard, to channel: Channel) {
+  private static func send(_ told: Told, to channel: Channel) {
     do {
-      try channel.send(heard)
+      try channel.send(told)
     } catch {
       Logger.error("cornercase-mobile: what was heard was not sent: \(error)")
     }

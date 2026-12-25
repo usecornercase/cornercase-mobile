@@ -41,7 +41,7 @@ The conversations are read from your machine each time you open them, and are no
 
 You can hold the microphone button in a conversation and say your answer instead of typing it. The app asks for the permissions it needs the first time you do.
 
-- **It listens only while you hold the button.** Letting go sends what you said, and sliding your finger away throws it out.
+- **It listens only while you hold the button**, and on iPhone a quarter of a second more, so that your last word is not cut. Letting go sends what you said, and sliding your finger away throws it out.
 - **Your voice never leaves the phone.** The phone's own speech recognition turns it into text on the phone, without a connection. If the phone cannot do that, the app does not use the microphone.
 - **The recording is not kept.** The app sends only the text, and only to the machine of the agent or bot you are answering.
 

@@ -103,11 +103,10 @@
   brim={line === null ? undefined : brim}
   text={chat.draft}
   images={chat.attachments.chips.length > 0}
-  canSay={chat.canSay}
   canSend={chat.canSend}
   sending={chat.sending}
   onsend={() => void chat.send()}
-  onsay={(text) => void chat.say(text)}
+  listener={chat}
   {ontoast}
 >
   {#snippet above()}

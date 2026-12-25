@@ -7,7 +7,7 @@ use crate::commands::{
 };
 use crate::events::{
     AgentsChanged, BotHeard, BotsChanged, ChangesChanged, ConnectionChanged, LastMessageChanged, PaneStatusChanged,
-    QuestionChanged, ScheduledChanged, TerminalChanged, Toast, TodosChanged,
+    QuestionChanged, ScheduledChanged, TerminalChanged, Toast, TodosChanged, VoiceEnded,
 };
 use crate::state::DEMO;
 
@@ -26,6 +26,7 @@ pub(crate) fn specta<R: Runtime>() -> Builder<R> {
             TerminalChanged,
             QuestionChanged,
             ChangesChanged,
+            VoiceEnded,
             Toast
         ])
         .constant("DEMO_MACHINE", DEMO.0)

@@ -5,6 +5,12 @@ import { messageOf } from './toasts'
 
 export type VoiceCalls = Pick<typeof commands, 'voiceStart' | 'voiceStop' | 'voiceCancel'>
 
+export interface Listener {
+  canSay: boolean
+  draft: string
+  hears(): (text: string) => Promise<string | null>
+}
+
 type Offering = Pick<typeof commands, 'voiceOffered'>
 
 type Result<T> = { status: 'ok'; data: T } | { status: 'error'; error: { message: string } }
@@ -17,8 +23,15 @@ const told = (message: string): Toast => ({ level: 'info', message })
 export const HOLD = told('Hold the mic to talk, and let go to send')
 export const SILENCE = told('Nothing was heard, so nothing was sent')
 
+export const STOPPED: Toast = {
+  level: 'error',
+  message: 'The phone stopped listening, so nothing was sent. What it heard is in the field.',
+}
+
+const UNSPACED = /[\s\u3000-\u30ff\u3400-\u9fff\uff00-\uff60]$/
+
 export const withSaid = (draft: string, said: string) =>
-  draft.trim() === '' ? said : `${draft}${/\s$/.test(draft) ? '' : ' '}${said}`
+  draft.trim() === '' ? said : `${draft}${UNSPACED.test(draft) ? '' : ' '}${said}`
 
 export const timeOf = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 
@@ -48,9 +61,10 @@ export class Voice {
   #calls: VoiceCalls
   #haptics: HapticsApi
   #clock: Clock
-  #said: (text: string) => void
+  #listener: () => Listener
   #tell: (toast: Toast) => void
   #held = false
+  #ended = false
   #from = 0
   #since = 0
   #stopCounting: () => void = () => {}
@@ -59,13 +73,13 @@ export class Voice {
     calls: VoiceCalls,
     haptics: HapticsApi,
     clock: Clock,
-    said: (text: string) => void,
+    listener: () => Listener,
     tell: (toast: Toast) => void,
   ) {
     this.#calls = calls
     this.#haptics = haptics
     this.#clock = clock
-    this.#said = said
+    this.#listener = listener
     this.#tell = tell
   }
 
@@ -79,18 +93,22 @@ export class Voice {
     }
     this.phase = 'starting'
     this.#held = true
+    this.#ended = false
     this.#from = x
     const answer = await answered(this.#calls.voiceStart)
     if (answer.status === 'error') {
       this.#fail(answer.error.message)
-    } else if (answer.data === 'asked') {
+    } else if (answer.data !== 'listening') {
       this.phase = 'idle'
       this.hint()
-    } else if (this.#held) {
-      this.#listen()
-    } else {
+    } else if (!this.#held) {
       await this.#cancel()
       this.hint()
+    } else {
+      this.#listen()
+      if (this.#ended) {
+        await this.ended()
+      }
     }
   }
 
@@ -107,21 +125,40 @@ export class Voice {
 
   async release() {
     this.#held = false
-    if (this.phase !== 'listening') {
-      return
+    if (this.phase === 'starting') {
+      await answered(this.#calls.voiceCancel)
+    } else if (this.phase === 'listening') {
+      await this.#letGo()
     }
+  }
+
+  async #letGo() {
     if (this.#clock.now() - this.#since < SHORT_MS) {
       await this.#cancel()
       this.hint()
     } else {
-      await this.#transcribe()
+      await this.#transcribe(this.#listener().hears())
     }
   }
 
   drop() {
     this.#held = false
-    if (this.phase === 'listening') {
+    if (this.phase === 'starting') {
+      void answered(this.#calls.voiceCancel)
+    } else if (this.phase === 'listening') {
       void this.#cancel()
+    }
+  }
+
+  async ended() {
+    this.#ended = true
+    if (this.phase === 'listening') {
+      const listener = this.#listener()
+      await this.#transcribe((text) => {
+        listener.draft = withSaid(listener.draft, text)
+        this.#tell(STOPPED)
+        return Promise.resolve(null)
+      })
     }
   }
 
@@ -150,7 +187,7 @@ export class Voice {
     this.phase = 'idle'
   }
 
-  async #transcribe() {
+  async #transcribe(hand: (text: string) => Promise<string | null>) {
     this.#stopCounting()
     this.phase = 'transcribing'
     const answer = await answered(this.#calls.voiceStop)
@@ -163,7 +200,13 @@ export class Voice {
     if (text === '') {
       this.#tell(SILENCE)
     } else {
-      this.#said(text)
+      this.#sent(await hand(text))
+    }
+  }
+
+  #sent(failed: string | null) {
+    if (failed !== null) {
+      this.#tell({ level: 'error', message: failed })
     }
   }
 

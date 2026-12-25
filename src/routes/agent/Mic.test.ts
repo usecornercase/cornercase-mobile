@@ -17,7 +17,7 @@ const voiceIn = (phase: Voice['phase'] = 'idle') => {
     { voiceStart: never, voiceStop: never, voiceCancel: never },
     still as unknown as ConstructorParameters<typeof Voice>[1],
     timers,
-    () => {},
+    () => ({ canSay: true, draft: '', hears: () => () => Promise.resolve(null) }),
     () => {},
   )
   voice.phase = phase
@@ -70,6 +70,17 @@ describe('Composer, its mic', () => {
     expect(flat(shellSource)).toContain('.talking .send { visibility: hidden; }')
   })
 
+  it('keeps the buttons and the field from being used under what it says', () => {
+    const source = flat(shellSource)
+    expect(source).toContain('<div class="lead" inert={voice.showing}')
+    expect(source).toContain('inert={transcribing}')
+    expect(source).toContain("if (transcribing) { foot?.querySelector('textarea')?.blur() }")
+  })
+
+  it('throws out what is being said when another chat takes the place of this one', () => {
+    expect(flat(shellSource)).toContain('$effect(() => { void listener return () => voice.drop() })')
+  })
+
   it('rests while the agent takes no text', () => {
     offer.on = true
     expect(composer(done('', 'waiting'))).toMatch(/aria-label="Hold to talk" disabled=""/)
@@ -94,10 +105,21 @@ describe('Mic', () => {
   it('keeps the finger wherever it goes, and the field focused', () => {
     const source = flat(micSource)
     expect(source).toContain('event.currentTarget.setPointerCapture(event.pointerId)')
-    expect(source).toContain('onpointercancel={() => voice.drop()}')
+    expect(source).toContain('onpointercancel={(event) => its(event, () => voice.drop())}')
     expect(source).toContain('onmousedown={(event) => event.preventDefault()}')
     expect(source).toContain('oncontextmenu={(event) => event.preventDefault()}')
     expect(source).toContain('touch-action: none;')
+  })
+
+  it('follows only the finger that holds it', () => {
+    const source = flat(micSource)
+    expect(source).toContain('finger = event.pointerId')
+    expect(source).toContain('if (event.pointerId === finger) { act() }')
+    expect(source).toContain('onpointerup={(event) => its(event, () => void voice.release())}')
+  })
+
+  it('leaves no tap behind for the button that takes its place as the finger lifts', () => {
+    expect(flat(micSource)).toContain('ontouchend={(event) => event.preventDefault()}')
   })
 
   it('stops listening when the app leaves the screen or the chat closes', () => {

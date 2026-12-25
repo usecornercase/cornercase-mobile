@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { CommandError, Toast, VoiceStart } from './bindings'
 import { fakeClock, ready, sentOk } from './chatFakes'
 import { chatOf } from './botsFakes'
-import { CANCEL_PX, HOLD, SHORT_MS, SILENCE, timeOf, Voice, VoiceOffer, withSaid } from './voice.svelte'
+import { CANCEL_PX, HOLD, SHORT_MS, SILENCE, STOPPED, timeOf, Voice, VoiceOffer, withSaid, type Listener } from './voice.svelte'
 
 type Answer<T> = { status: 'ok'; data: T } | { status: 'error'; error: CommandError }
 
@@ -18,11 +18,19 @@ const setUp = (start: Promise<Answer<VoiceStart>> = Promise.resolve(ok('listenin
     voiceCancel: vi.fn((): Promise<Answer<null>> => Promise.resolve(ok(null))),
   }
   const said: string[] = []
+  const listener: Listener = {
+    canSay: true,
+    draft: '',
+    hears: () => (words) => {
+      said.push(words)
+      return Promise.resolve(null)
+    },
+  }
   const told: Toast[] = []
   const impactFeedback = vi.fn(() => Promise.resolve(ok(null)))
   const haptics = { impactFeedback } as unknown as ConstructorParameters<typeof Voice>[1]
-  const voice = new Voice(calls, haptics, clock, (words) => said.push(words), (toast) => told.push(toast))
-  return { voice, calls, said, told, impactFeedback, tick, pending }
+  const voice = new Voice(calls, haptics, clock, () => listener, (toast) => told.push(toast))
+  return { voice, calls, listener, said, told, impactFeedback, tick, pending }
 }
 
 const later = <T>() => {
@@ -95,11 +103,21 @@ describe('Voice, a short tap', () => {
     const { voice, calls, said, told } = setUp(start.promise)
     const pressing = voice.press(300)
     await voice.release()
-    expect(calls.voiceCancel).not.toHaveBeenCalled()
-    start.answer(ok('listening'))
+    expect(calls.voiceCancel).toHaveBeenCalledTimes(1)
+    start.answer(ok('cancelled'))
     await pressing
     expect([said, told, voice.phase]).toEqual([[], [HOLD], 'idle'])
     expect(calls.voiceCancel).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops a phone that listens all the same after it was let go', async () => {
+    const start = later<Answer<VoiceStart>>()
+    const { voice, calls, told } = setUp(start.promise)
+    const pressing = voice.press(300)
+    await voice.release()
+    start.answer(ok('listening'))
+    await pressing
+    expect([told, voice.phase, calls.voiceCancel.mock.calls.length]).toEqual([[HOLD], 'idle', 2])
   })
 
   it.each([
@@ -170,13 +188,12 @@ describe('Voice, cancelled', () => {
 describe('Voice, refused', () => {
   it('says to hold it again once the phone has asked for the microphone, which took the touch away', async () => {
     const start = later<Answer<VoiceStart>>()
-    const { voice, calls, told } = setUp(start.promise)
+    const { voice, told } = setUp(start.promise)
     const pressing = voice.press(300)
     voice.drop()
     start.answer(ok('asked'))
     await pressing
     expect([told, voice.phase]).toEqual([[HOLD], 'idle'])
-    expect(calls.voiceCancel).not.toHaveBeenCalled()
   })
 
   it('says why the phone may not listen, and can be pressed again', async () => {
@@ -194,6 +211,79 @@ describe('Voice, refused', () => {
     tick(2000)
     await voice.release()
     expect([said, told, voice.phase]).toEqual([[], [{ level: 'error', message: 'the phone stopped listening' }], 'idle'])
+  })
+})
+
+describe('Voice, which the phone stops hearing by itself', () => {
+  it('leaves what was heard in the field, unsent, and says so', async () => {
+    const { voice, calls, listener, said, told, tick } = setUp()
+    listener.draft = 'look:'
+    await voice.press(300)
+    tick(2000)
+    await voice.ended()
+    expect([listener.draft, said, told]).toEqual(['look: run the tests', [], [STOPPED]])
+    await voice.release()
+    expect([voice.phase, calls.voiceStop.mock.calls.length]).toEqual(['idle', 1])
+  })
+
+  it('does so too when it stops before it is seen to listen', async () => {
+    const start = later<Answer<VoiceStart>>()
+    const { voice, told, pending } = setUp(start.promise)
+    const pressing = voice.press(300)
+    await voice.ended()
+    start.answer(ok('listening'))
+    await pressing
+    expect([voice.phase, told, pending()]).toEqual(['idle', [STOPPED], 0])
+  })
+
+  it('says why, when it tells', async () => {
+    const { voice, calls, told } = setUp()
+    calls.voiceStop.mockResolvedValue(refused('cannot listen'))
+    await voice.press(300)
+    await voice.ended()
+    expect(told).toEqual([{ level: 'error', message: 'cannot listen' }])
+  })
+
+  it('changes nothing once let go', async () => {
+    const { voice, said, told, tick } = setUp()
+    await voice.press(300)
+    tick(2000)
+    const stopping = voice.release()
+    await voice.ended()
+    await stopping
+    expect([said, told]).toEqual([['run the tests'], []])
+  })
+})
+
+describe('Voice, whom it speaks to', () => {
+  it('is whoever was on the screen when it was let go, though another is by the time it is transcribed', async () => {
+    const { clock, tick } = fakeClock()
+    const stopped = later<Answer<string>>()
+    const calls = {
+      voiceStart: () => Promise.resolve(ok<VoiceStart>('listening')),
+      voiceStop: () => stopped.promise,
+      voiceCancel: () => Promise.resolve(ok(null)),
+    }
+    const heard: string[] = []
+    const agent = (name: string): Listener => ({
+      canSay: true,
+      draft: '',
+      hears: () => (text) => {
+        heard.push(`${name}: ${text}`)
+        return Promise.resolve(name === 'first' ? 'the agent is gone' : null)
+      },
+    })
+    let shown = agent('first')
+    const told: Toast[] = []
+    const haptics = { impactFeedback: () => Promise.resolve(ok(null)) } as unknown as ConstructorParameters<typeof Voice>[1]
+    const voice = new Voice(calls, haptics, clock, () => shown, (toast) => told.push(toast))
+    await voice.press(300)
+    tick(2000)
+    const stopping = voice.release()
+    shown = agent('second')
+    stopped.answer(ok('push it'))
+    await stopping
+    expect([heard, told]).toEqual([['first: push it'], [{ level: 'error', message: 'the agent is gone' }]])
   })
 })
 
@@ -216,13 +306,14 @@ describe('what was said and the draft', () => {
     expect(withSaid('  ', 'run the tests')).toBe('run the tests')
     expect(withSaid('look at this:', 'the button is off')).toBe('look at this: the button is off')
     expect(withSaid('look at this:\n', 'the button is off')).toBe('look at this:\nthe button is off')
+    expect(withSaid('看这里', '修复登录')).toBe('看这里修复登录')
   })
 
   it('is sent to an agent at once, after what was typed', async () => {
     const send = vi.fn(sentOk)
     const chat = ready(send)
     chat.draft = 'first'
-    await chat.say('run the tests')
+    await chat.hears()('run the tests')
     expect(send.mock.calls.map((call) => call[2])).toEqual(['first run the tests'])
     expect(chat.draft).toBe('')
   })
@@ -231,27 +322,33 @@ describe('what was said and the draft', () => {
     const send = vi.fn(sentOk)
     const chat = ready(send, 'waiting')
     expect(chat.canSay).toBe(false)
-    await chat.say('run the tests')
+    await chat.hears()('run the tests')
     expect(send).not.toHaveBeenCalled()
     expect(chat.draft).toBe('run the tests')
   })
 
-  it('goes nowhere once the agent is gone', async () => {
-    const chat = ready()
+  it('is still sent once the chat is left, with what was typed, and tells why when it is not', async () => {
+    const send = vi.fn(sentOk)
+    const chat = ready(send)
+    chat.draft = 'first'
+    const hand = chat.hears()
     chat.leave()
-    await chat.say('run the tests')
+    expect(await hand('run the tests')).toBeNull()
+    expect(send.mock.calls.map((call) => call[2])).toEqual(['first run the tests'])
     expect(chat.draft).toBe('')
+    send.mockResolvedValue(refused('the agent is gone'))
+    expect(await hand('run the tests')).toBe('the agent is gone')
   })
 
   it('is sent to a bot too, and stays in the field while it cannot be reached', async () => {
     const botSay = vi.fn(() => new Promise<never>(() => {}))
     const chat = chatOf({ botSay })
     expect(chat.canSay).toBe(true)
-    void chat.say('review it')
+    void chat.hears()('review it')
     expect(botSay).toHaveBeenCalledWith('reviewer', 'review it')
     const away = chatOf({ botSay }, false)
     expect(away.canSay).toBe(false)
-    await away.say('review it')
+    await away.hears()('review it')
     expect(away.draft).toBe('review it')
     expect(botSay).toHaveBeenCalledTimes(1)
   })

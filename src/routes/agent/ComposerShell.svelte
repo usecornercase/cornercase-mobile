@@ -1,12 +1,12 @@
 <script lang="ts">
   import * as haptics from '@tauri-apps/plugin-haptics'
   import { tick, type Snippet } from 'svelte'
-  import { commands, type Toast } from '../../lib/bindings'
+  import { commands, events, type Toast } from '../../lib/bindings'
   import { timers } from '../../lib/chat.svelte'
   import { measured, stacks } from '../../lib/composerRows'
   import Icon from '../../lib/ui/Icon.svelte'
   import Spinner from '../../lib/ui/Spinner.svelte'
-  import { offer, Voice } from '../../lib/voice.svelte'
+  import { offer, Voice, type Listener } from '../../lib/voice.svelte'
   import Mic from './Mic.svelte'
   import VoiceLine from './VoiceLine.svelte'
 
@@ -18,11 +18,10 @@
     foot = $bindable(null),
     text,
     images = false,
-    canSay,
     canSend,
     sending,
     onsend,
-    onsay,
+    listener,
     ontoast,
     brim,
     above,
@@ -36,11 +35,10 @@
     foot?: HTMLElement | null
     text: string
     images?: boolean
-    canSay: boolean
     canSend: boolean
     sending: boolean
     onsend: () => void
-    onsay: (text: string) => void
+    listener: Listener
     ontoast: (toast: Toast) => void
     brim?: Snippet
     above?: Snippet
@@ -58,8 +56,8 @@
 
   const stacked = $derived(stacks(text, textWidth, capsuleWidth - leadWidth - tailWidth, seen))
 
-  const send = async (sent: () => void) => {
-    sent()
+  const send = async () => {
+    onsend()
     await tick()
     if (typing) {
       foot?.querySelector('textarea')?.blur()
@@ -70,11 +68,29 @@
     commands,
     haptics,
     timers,
-    (said) => void send(() => onsay(said)),
+    () => listener,
     (toast) => ontoast(toast),
   )
 
+  const transcribing = $derived(voice.phase === 'transcribing')
+
   $effect(() => void offer.ask(commands))
+
+  $effect(() => {
+    void listener
+    return () => voice.drop()
+  })
+
+  $effect(() => {
+    const listening = events.voiceEnded.listen(() => void voice.ended())
+    return () => void listening.then((stop) => stop())
+  })
+
+  $effect(() => {
+    if (transcribing) {
+      foot?.querySelector('textarea')?.blur()
+    }
+  })
 </script>
 
 <div
@@ -92,10 +108,10 @@
   {/if}
   {@render above?.()}
   <div class="capsule" class:stacked bind:clientWidth={capsuleWidth}>
-    <div class="lead" bind:offsetWidth={leadWidth}>
+    <div class="lead" inert={voice.showing} bind:offsetWidth={leadWidth}>
       {@render lead?.()}
     </div>
-    <div class="field" class:alone={lead === undefined}>
+    <div class="field" class:alone={lead === undefined} inert={transcribing}>
       {@render children()}
     </div>
     {#if voice.showing}
@@ -103,7 +119,7 @@
     {/if}
     <div class="tail" class:talking={voice.showing} bind:offsetWidth={tailWidth}>
       {#if offer.on}
-        <Mic {voice} free={canSay} />
+        <Mic {voice} free={listener.canSay} />
       {/if}
       {#if sendable}
         <button
@@ -115,7 +131,7 @@
           aria-disabled={resting ? 'true' : undefined}
           aria-busy={sending ? 'true' : undefined}
           onmousedown={(event) => event.preventDefault()}
-          onclick={() => void send(onsend)}
+          onclick={() => void send()}
           ontouchstart={() => {}}
         >
           <span class="disc">

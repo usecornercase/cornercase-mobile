@@ -7,20 +7,25 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 
 data class Heard(val text: String, val piece: Int, val ended: Boolean)
 
+data class Ending(val answer: String = "listening", val reason: String? = null)
+
 interface Listener {
     fun listening()
-    fun refused(answer: String)
-    fun failed(reason: String)
+    fun refused(ending: Ending)
     fun heard(heard: Heard)
+    fun over()
 }
 
 private const val LONGEST_WAIT_MS = 8_000L
+private const val LONGEST_TALK_MS = 300_000L
+private const val SHORTEST_SESSION_MS = 500L
 private const val SILENCE_MS = 10_000
 private val NOTHING_SAID = setOf(SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
 
@@ -44,15 +49,18 @@ class Talk(private val context: Context, private val listener: Listener) : Recog
     private val main = Handler(Looper.getMainLooper())
     private var language = Tongue.wanted()
     private var piece = 0
+    private var since = 0L
     private var started = false
     private var held = true
     private var said = false
-    private var ending: String? = null
-    private var over = false
-    private var told: ((String?) -> Unit)? = null
+    private var saidNow = false
+    private var ending: Ending? = null
+    private var told: ((Ending) -> Unit)? = null
 
     fun start() {
         recognizer.setRecognitionListener(this)
+        main.postDelayed(::unanswered, LONGEST_WAIT_MS)
+        main.postDelayed({ end(Ending()) }, LONGEST_TALK_MS)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             recognizer.checkRecognitionSupport(intent(language), context.mainExecutor, Checked(::checked, ::listen))
         } else {
@@ -63,39 +71,49 @@ class Talk(private val context: Context, private val listener: Listener) : Recog
     private fun checked(tongue: Tongue) {
         language = tongue.tag
         when {
-            over -> return
+            ending != null -> return
             tongue.model == Model.INSTALLED -> listen()
-            tongue.model == Model.PENDING -> refuse("downloading")
-            tongue.model == Model.MISSING -> refuse(download())
-            else -> refuse("unsupported")
+            tongue.model == Model.PENDING -> end(Ending("downloading"))
+            tongue.model == Model.MISSING -> end(Ending(download()))
+            else -> end(Ending("unsupported"))
         }
     }
 
     private fun listen() {
-        if (!over) {
+        if (ending == null) {
+            piece += 1
+            saidNow = false
+            since = SystemClock.elapsedRealtime()
             recognizer.startListening(intent(language))
         }
     }
 
-    fun stop(next: (String?) -> Unit) {
+    private fun unanswered() {
+        if (!started) {
+            end(Ending(reason = "the phone took too long to listen"))
+        }
+    }
+
+    fun stop(next: (Ending) -> Unit) {
         held = false
-        if (over) {
-            next(ending)
+        val ended = ending
+        if (ended != null) {
+            next(ended)
             return
         }
         told = next
         recognizer.stopListening()
-        main.postDelayed({ end(null) }, LONGEST_WAIT_MS)
+        main.postDelayed({ end(Ending()) }, LONGEST_WAIT_MS)
     }
 
     fun cancel() {
         held = false
         recognizer.cancel()
-        end(null)
+        end(Ending("cancelled"))
     }
 
     override fun onReadyForSpeech(params: Bundle?) {
-        if (!started) {
+        if (!started && ending == null) {
             started = true
             listener.listening()
         }
@@ -113,46 +131,46 @@ class Talk(private val context: Context, private val listener: Listener) : Recog
     }
 
     override fun onError(error: Int) {
+        val refusal = refusal(error)
         when {
-            over -> return
-            error in NOTHING_SAID -> next()
-            said -> end(null)
-            started -> end("the phone stopped listening (error $error)")
-            else -> refused(error)
+            ending != null -> return
+            refusal != null -> end(Ending(refusal))
+            error in NOTHING_SAID || saidNow -> next()
+            said -> end(Ending())
+            started -> end(Ending(reason = "the phone stopped listening (error $error)"))
+            else -> end(Ending(reason = "the phone cannot listen now (error $error)"))
         }
     }
 
     private fun tell(results: Bundle?, ended: Boolean) {
         val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-        if (over || text.isNullOrBlank()) {
+        if (ending != null) {
             return
         }
-        said = true
-        listener.heard(Heard(text, piece, ended))
+        if (!text.isNullOrBlank()) {
+            said = true
+            saidNow = true
+            listener.heard(Heard(text, piece, ended))
+        }
         if (ended) {
             piece += 1
         }
     }
 
     private fun next() {
-        if (held) {
+        val lasted = saidNow || SystemClock.elapsedRealtime() - since > SHORTEST_SESSION_MS
+        if (held && lasted) {
             listen()
         } else {
-            end(null)
+            end(Ending())
         }
     }
 
-    private fun refused(error: Int) = when (error) {
-        SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> refuse(download())
-        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> refuse("unsupported")
-        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> refuse("denied")
-        else -> end("the phone cannot listen now (error $error)")
-    }
-
-    private fun refuse(answer: String) {
-        started = true
-        listener.refused(answer)
-        end(null)
+    private fun refusal(error: Int): String? = when (error) {
+        SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> download()
+        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> "unsupported"
+        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "denied"
+        else -> null
     }
 
     private fun download(): String {
@@ -163,17 +181,18 @@ class Talk(private val context: Context, private val listener: Listener) : Recog
         return "downloading"
     }
 
-    private fun end(reason: String?) {
-        if (over) {
+    private fun end(last: Ending) {
+        if (ending != null) {
             return
         }
-        over = true
-        ending = reason
-        recognizer.destroy()
-        if (!started) {
-            listener.failed(reason ?: "the phone took too long to listen")
+        ending = last
+        main.removeCallbacksAndMessages(null)
+        main.post(recognizer::destroy)
+        when {
+            !started -> listener.refused(last)
+            held -> listener.over()
         }
-        told?.invoke(reason)
+        told?.invoke(last)
         told = null
     }
 

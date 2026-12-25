@@ -720,6 +720,7 @@ mod an_event {
     #[case::terminal_changed(closed_terminal(), closed_terminal_json())]
     #[case::question_changed(asked(), asked_json())]
     #[case::changes_changed_once_the_workspace_closed(closed_changes(), closed_changes_json())]
+    #[case::voice_ended(Emitted::Voice(VoiceEnded), Value::Null)]
     #[case::error_toast(
         Emitted::Toast(Toast::error("it failed")),
         json!({ "level": "error", "message": "it failed" })
@@ -741,6 +742,7 @@ mod an_event {
             Emitted::Terminal(changed) => serde_json::to_value(changed),
             Emitted::Question(changed) => serde_json::to_value(changed),
             Emitted::Changes(changed) => serde_json::to_value(changed),
+            Emitted::Voice(ended) => serde_json::to_value(ended),
             Emitted::Toast(toast) => serde_json::to_value(toast),
         };
         assert_eq!(json.expect("an event serializes"), expected);
@@ -760,6 +762,7 @@ mod an_event {
             TerminalChanged::NAME,
             QuestionChanged::NAME,
             ChangesChanged::NAME,
+            VoiceEnded::NAME,
             Toast::NAME,
         ];
         let kebab = [
@@ -774,6 +777,7 @@ mod an_event {
             "terminal-changed",
             "question-changed",
             "changes-changed",
+            "voice-ended",
             "toast",
         ];
         assert_eq!(names, kebab);
@@ -817,6 +821,7 @@ mod the_app {
     #[case::terminal_changed(closed_terminal(), "terminal-changed", closed_terminal_json())]
     #[case::question_changed(asked(), "question-changed", asked_json())]
     #[case::changes_changed(closed_changes(), "changes-changed", closed_changes_json())]
+    #[case::voice(Emitted::Voice(VoiceEnded), "voice-ended", Value::Null)]
     #[case::toast(Emitted::Toast(Toast::error("it failed")), "toast", json!({ "level": "error", "message": "it failed" }))]
     fn emits_each_event_under_its_name(#[case] event: Emitted, #[case] name: &str, #[case] expected: Value) {
         let ipc = Ipc::new(Studio::new().reloaded());

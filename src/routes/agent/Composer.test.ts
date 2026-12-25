@@ -133,7 +133,7 @@ describe('Composer, its capsule', () => {
     )
     expect(flat(shellSource)).toContain('.field { grid-area: field; min-width: 0; }')
     expect(flat(shellSource)).toContain(
-      '{@render lead?.()} </div> <div class="field" class:alone={lead === undefined}> {@render children()} </div>',
+      '{@render lead?.()} </div> <div class="field" class:alone={lead === undefined} inert={transcribing}> {@render children()} </div>',
     )
     expect(flat(shellSource)).toContain('.alone { padding-left: var(--inset); }')
   })
@@ -197,9 +197,9 @@ describe('Composer, its Send', () => {
   it('keeps the field focused through the tap and closes the on-screen keyboard once it has sent', () => {
     const sendSource = flat(shellSource).match(/aria-label="Send".*?<\/button>/)?.[0]
     expect(sendSource).toContain('onmousedown={(event) => event.preventDefault()}')
-    expect(sendSource).toContain('onclick={() => void send(onsend)}')
+    expect(sendSource).toContain('onclick={() => void send()}')
     expect(flat(shellSource)).toContain(
-      "const send = async (sent: () => void) => { sent() await tick() if (typing) { foot?.querySelector('textarea')?.blur() } }",
+      "const send = async () => { onsend() await tick() if (typing) { foot?.querySelector('textarea')?.blur() } }",
     )
     expect(flat(composerSource)).toContain('onsend={() => void chat.send()}')
   })

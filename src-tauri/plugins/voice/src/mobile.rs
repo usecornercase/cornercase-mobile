@@ -1,7 +1,8 @@
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Instant;
 
 use cornercase_core::error::Error;
-use cornercase_core::voice::{Answer, Spoken, VoiceError, VoiceStart};
+use cornercase_core::voice::{Answer, Spoken, Told, VoiceError, VoiceStart};
 use serde::de::{DeserializeOwned, IgnoredAny};
 use serde::{Deserialize, Serialize};
 use tauri::ipc::{Channel, InvokeResponseBody};
@@ -38,19 +39,22 @@ impl<R: Runtime> Voice<R> {
         self.ask::<Offered>("offered", ()).await.map(|told| told.offered)
     }
 
-    pub async fn start(&self) -> Result<VoiceStart, Error> {
+    pub async fn start(&self, over: impl Fn() + Send + Sync + 'static) -> Result<VoiceStart, Error> {
         let spoken = Arc::new(Mutex::new(Spoken::default()));
         *self.spoken.lock().unwrap_or_else(PoisonError::into_inner) = Arc::clone(&spoken);
         let channel = Channel::new(move |body: InvokeResponseBody| {
-            spoken.lock().unwrap_or_else(PoisonError::into_inner).hear(body.deserialize()?);
+            match body.deserialize()? {
+                Told::Heard(heard) => spoken.lock().unwrap_or_else(PoisonError::into_inner).hear(heard, Instant::now()),
+                Told::Over => over(),
+            }
             Ok(())
         });
         self.ask::<Answered>("start", Start { channel }).await?.answer.started().map_err(Error::from)
     }
 
     pub async fn stop(&self) -> Result<String, Error> {
-        self.ask::<IgnoredAny>("stop", ()).await?;
         let spoken = Arc::clone(&self.spoken.lock().unwrap_or_else(PoisonError::into_inner));
+        self.ask::<Answered>("stop", ()).await?.answer.started()?;
         let text = spoken.lock().unwrap_or_else(PoisonError::into_inner).text();
         Ok(text)
     }
