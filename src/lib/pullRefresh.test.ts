@@ -104,14 +104,18 @@ const watched = (atTop = true) => {
   let refreshed = 0
   const shown: number[] = []
   const stop = watchPullRefresh(target, { top: () => top.at, onpull: (px) => shown.push(px), onrefresh: () => refreshed++ })
-  const touch = (name: string, y = Y) =>
-    target.fire(name, { changedTouches: [{ identifier: 1, clientX: X, clientY: y }], timeStamp: 0 })
+  const node = Object.assign(new Target(), { isConnected: true })
+  const touch = (name: string, y = Y) => {
+    const event = { target: node, changedTouches: [{ identifier: 1, clientX: X, clientY: y }], timeStamp: 0 }
+    node.fire(name, event)
+    if (node.isConnected) target.fire(name, event)
+  }
   const pull = () => {
     touch('touchstart')
     touch('touchmove', Y + CLAIM)
     touch('touchmove', Y + PULL)
   }
-  return { target, top, stop, touch, pull, refreshed: () => refreshed, shown }
+  return { target, node, top, stop, touch, pull, refreshed: () => refreshed, shown }
 }
 
 describe('watchPullRefresh', () => {
@@ -179,9 +183,20 @@ describe('watchPullRefresh', () => {
     expect(watch.shown.at(-1)).toBe(0)
   })
 
-  it('stops listening when stopped', () => {
-    const { target, stop } = watched()
+  it('goes on with a pull whose line went away under the finger, once', () => {
+    const watch = watched()
+    watch.pull()
+    watch.node.isConnected = false
+    watch.touch('touchmove', Y + PULL + 5)
+    watch.touch('touchend', Y + PULL + 5)
+    expect(watch.shown).toEqual([0, CLAIM, PULL, PULL + 5, 0])
+    expect(watch.refreshed()).toBe(1)
+  })
+
+  it('stops listening when stopped, to the page and to what the finger is on', () => {
+    const { target, node, stop, touch } = watched()
+    touch('touchstart')
     stop()
-    expect(target.listeners.size).toBe(0)
+    expect(target.listeners.size + node.listeners.size).toBe(0)
   })
 })

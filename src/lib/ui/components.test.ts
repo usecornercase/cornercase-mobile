@@ -375,7 +375,9 @@ describe('ToolButton', () => {
     const source = flat(toolButtonSource)
     expect(source).toContain('.tool :global(svg) { transform: rotate(var(--turn, 0deg)); transition: transform 180ms; }')
     expect(source).toContain(".tool[aria-busy='true'] :global(svg) { animation: turn 900ms linear infinite reverse; }")
+    expect(source).toContain('@keyframes turn { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }')
     expect(source).toContain(".tool[aria-busy='true'] :global(svg) { animation: none; }")
+    expect(source).toContain("(prefers-reduced-motion: reduce) { .tool[aria-busy='true'] { color: var(--faint); } }")
   })
 
   it('carries a dot in the colour asked only when given one, inside its 44 px', () => {
