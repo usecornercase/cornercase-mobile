@@ -757,6 +757,7 @@ describe('Icon', () => {
     ['square-check', 'm9 12 2 2 4-4', '<rect x="3" y="3" width="18" height="18" rx="2"></rect>'],
     ['square-terminal', 'm7 11 2-2-2-2', '<rect x="3" y="3" width="18" height="18" rx="2"></rect>'],
     ['x', 'M18 6 6 18', '<path d="m6 6 12 12"></path>'],
+    ['mic', 'M19 10v2a7 7 0 0 1-14 0v-2', '<rect x="9" y="2" width="6" height="13" rx="3"></rect>'],
     ['keyboard', 'M7 16h10', '<rect x="2" y="4" width="20" height="16" rx="2"></rect>'],
     ['corner-down-left', 'M20 4v7a4 4 0 0 1-4 4H4', '<path d="m9 10-5 5 5 5"></path>'],
   ] as const)('draws %s', (name, path, other) => {

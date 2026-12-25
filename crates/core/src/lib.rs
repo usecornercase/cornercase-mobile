@@ -16,3 +16,4 @@ pub mod terminal;
 #[cfg(any(test, feature = "test-util"))]
 pub mod test_util;
 pub mod transport;
+pub mod voice;

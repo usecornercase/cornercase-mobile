@@ -1,5 +1,6 @@
 use cornercase_core::machines::code::MachineCode;
 use cornercase_core::machines::route::Address;
+use cornercase_core::voice::VoiceError;
 use rstest::rstest;
 use serde_json::json;
 
@@ -42,6 +43,7 @@ mod from_a_core_error {
     #[case::image_too_large(Error::ImageTooLarge, "image_too_large")]
     #[case::picker(Error::Picker("cancelled by the system".into()), "picker")]
     #[case::clipboard(Error::Clipboard("nothing held".into()), "clipboard")]
+    #[case::voice(VoiceError::Denied.into(), "voice")]
     #[case::json(Error::Json("expected a value".into()), "json")]
     #[case::store(Error::Store("read-only".into()), "store")]
     #[case::secrets(Error::Secrets("locked".into()), "secrets")]

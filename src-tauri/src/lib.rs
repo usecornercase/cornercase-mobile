@@ -25,7 +25,8 @@ pub fn run() {
         .plugin(tauri_plugin_network::init(hear))
         .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
         .plugin(tauri_plugin_photos::init())
-        .plugin(tauri_plugin_secrets::init());
+        .plugin(tauri_plugin_secrets::init())
+        .plugin(tauri_plugin_voice::init());
     #[cfg(mobile)]
     let builder = builder.plugin(tauri_plugin_barcode_scanner::init()).plugin(tauri_plugin_haptics::init());
     builder
