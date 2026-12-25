@@ -1,11 +1,11 @@
 package dev.usecornercase.voice
 
 import android.annotation.TargetApi
+import android.icu.util.ULocale
 import android.os.Build
 import android.os.LocaleList
 import android.speech.RecognitionSupport
 import android.speech.RecognitionSupportCallback
-import java.util.Locale
 
 enum class Model { INSTALLED, PENDING, MISSING, UNSUPPORTED }
 
@@ -30,8 +30,16 @@ class Checked(private val told: (Tongue) -> Unit, private val untold: () -> Unit
     override fun onError(error: Int) = untold()
 }
 
+private val CHINESE = setOf("cmn", "yue")
+
 private fun near(wanted: String, tags: List<String>): String? {
-    val language = Locale.forLanguageTag(wanted).language
-    return tags.find { it.equals(wanted, ignoreCase = true) }
-        ?: tags.filter { Locale.forLanguageTag(it).language == language }.minOrNull()
+    val whole = whole(wanted)
+    return tags.sorted().filter { language(whole(it)) == language(whole) }.maxByOrNull { likeness(whole(it), whole) }
 }
+
+private fun whole(tag: String): ULocale = ULocale.addLikelySubtags(ULocale.forLanguageTag(tag))
+
+private fun language(locale: ULocale): String = if (locale.language in CHINESE) "zh" else locale.language
+
+private fun likeness(one: ULocale, other: ULocale): Int =
+    (if (one.script == other.script) 2 else 0) + (if (one.country == other.country) 1 else 0)

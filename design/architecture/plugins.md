@@ -34,7 +34,7 @@ A topic of [Architecture](../architecture.md). Native code goes into Tauri plugi
 
 ## `voice`
 
-- **`src-tauri/plugins/voice`** is the fifth, on iOS and Android: it opens the microphone and hands Rust the text its system's recognizer hears (`design/chat/voice.md`). `offered` says whether the phone can, `start`, `stop` and `cancel` are the gesture, and each text goes through a channel made for that `start`, so a late word of one recording never lands in the next.
+- **`src-tauri/plugins/voice`** is the fifth, on iOS and Android: it opens the microphone and hands Rust the text its system's recognizer hears (`design/chat/voice.md`). `offered` says whether the phone can, `start`, `stop` and `cancel` are the gesture, and each text goes through a channel made for that `start`, so a late word of one recording never lands in the next. The same channel tells when the phone stops by itself (`over`), which the app passes to the page as `VoiceEnded`. A `start` while an older one still transcribes ends that one with what it has, and its `stop` answers with its own text.
 - **`start` answers with a word** (`listening`, `asked`, `denied`, `no_model`, `downloading`, `unsupported`), not an error: what each means to the user is in the core, with its tests, and the native code only reports.
 - Registered on every platform, like `photos`: off the phones its stub offers no voice, so the mic does not show.
 - Rejected: the community's `tauri-plugin-stt`, which prefers the phone's own recognition but does not require it (on Android `createSpeechRecognizer` with `EXTRA_PREFER_OFFLINE`, on iOS only where the language allows it; read on 2026-12-25), so the voice could leave the phone.

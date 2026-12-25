@@ -162,9 +162,12 @@ export class BotChat implements Threaded {
     await this.#deliver(text)
   }
 
-  async say(text: string) {
-    this.draft = withSaid(this.draft, text)
-    await this.send()
+  hears() {
+    return async (text: string) => {
+      this.draft = withSaid(this.draft, text)
+      await this.send()
+      return null
+    }
   }
 
   async retry() {

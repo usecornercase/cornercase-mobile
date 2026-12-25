@@ -15,6 +15,7 @@ import app.tauri.plugin.Channel
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
+import org.json.JSONObject
 
 private const val MICROPHONE = "microphone"
 
@@ -25,17 +26,22 @@ class StartArgs {
 
 private fun answer(answer: String): JSObject = JSObject().put("answer", answer)
 
+private fun Invoke.tell(ending: Ending) =
+    if (ending.reason == null) resolve(answer(ending.answer)) else reject(ending.reason)
+
 private class Starting(private val invoke: Invoke, private val channel: Channel) : Listener {
     override fun listening() = invoke.resolve(answer("listening"))
 
-    override fun refused(answer: String) = invoke.resolve(answer(answer))
+    override fun refused(ending: Ending) = invoke.tell(ending)
 
-    override fun failed(reason: String) = invoke.reject(reason)
+    override fun heard(heard: Heard) =
+        send("heard", JSObject().put("text", heard.text).put("piece", heard.piece).put("ended", heard.ended))
 
-    override fun heard(heard: Heard) {
-        val sent = JSObject().put("text", heard.text).put("piece", heard.piece).put("ended", heard.ended)
+    override fun over() = send("over", JSONObject.NULL)
+
+    private fun send(name: String, told: Any) {
         try {
-            channel.send(sent)
+            channel.send(JSObject().put(name, told))
         } catch (failed: Exception) {
             Logger.error("cornercase-mobile: what was heard was not sent", failed)
         }
@@ -77,8 +83,10 @@ class VoicePlugin(private val activity: Activity) : Plugin(activity) {
             if (stopped == null) {
                 invoke.reject("nothing was being said")
             } else {
-                stopped.stop { reason -> if (reason == null) invoke.resolve() else invoke.reject(reason) }
-                talk = null
+                stopped.stop { ending ->
+                    talk = null
+                    invoke.tell(ending)
+                }
             }
         }
     }

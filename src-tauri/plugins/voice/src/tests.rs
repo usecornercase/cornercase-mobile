@@ -21,7 +21,7 @@ mod off_the_phone {
     fn listens_to_nothing() {
         let app = app();
         let voice = app.state::<Voice<MockRuntime>>();
-        assert_eq!(block_on(voice.start()), Err(VoiceError::Unsupported.into()));
+        assert_eq!(block_on(voice.start(|| {})), Err(VoiceError::Unsupported.into()));
         assert_eq!(block_on(voice.stop()), Err(VoiceError::Unsupported.into()));
         assert_eq!(block_on(voice.cancel()), Ok(()));
     }

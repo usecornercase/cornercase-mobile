@@ -4,10 +4,19 @@
 
   let { voice, free }: { voice: Voice; free: boolean } = $props()
 
+  let finger: number | null = null
+
   const hold = (event: PointerEvent & { currentTarget: HTMLButtonElement }) => {
     if (event.isPrimary && event.button === 0) {
+      finger = event.pointerId
       event.currentTarget.setPointerCapture(event.pointerId)
       void voice.press(event.clientX)
+    }
+  }
+
+  const its = (event: PointerEvent, act: () => void) => {
+    if (event.pointerId === finger) {
+      act()
     }
   }
 
@@ -36,13 +45,14 @@
   disabled={!free && voice.phase === 'idle'}
   aria-busy={voice.phase === 'transcribing' ? 'true' : undefined}
   onpointerdown={hold}
-  onpointermove={(event) => voice.move(event.clientX)}
-  onpointerup={() => void voice.release()}
-  onpointercancel={() => voice.drop()}
+  onpointermove={(event) => its(event, () => voice.move(event.clientX))}
+  onpointerup={(event) => its(event, () => void voice.release())}
+  onpointercancel={(event) => its(event, () => voice.drop())}
   onmousedown={(event) => event.preventDefault()}
   oncontextmenu={(event) => event.preventDefault()}
   onclick={click}
   ontouchstart={() => {}}
+  ontouchend={(event) => event.preventDefault()}
 >
   <span class="disc"><Icon name="mic" size={22} /></span>
 </button>

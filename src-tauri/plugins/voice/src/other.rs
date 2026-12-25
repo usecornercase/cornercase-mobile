@@ -13,7 +13,7 @@ impl<R: Runtime> Voice<R> {
         ready(Ok(false))
     }
 
-    pub fn start(&self) -> Ready<Result<VoiceStart, Error>> {
+    pub fn start(&self, _: impl Fn() + Send + Sync + 'static) -> Ready<Result<VoiceStart, Error>> {
         ready(Err(VoiceError::Unsupported.into()))
     }
 

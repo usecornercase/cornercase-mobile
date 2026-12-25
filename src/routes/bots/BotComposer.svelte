@@ -33,11 +33,10 @@
   {drop}
   {typing}
   text={chat.draft}
-  canSay={chat.canSay}
   canSend={chat.canSend}
   sending={chat.sending}
   onsend={() => void chat.send()}
-  onsay={(text) => void chat.say(text)}
+  listener={chat}
   {ontoast}
 >
   <TextArea

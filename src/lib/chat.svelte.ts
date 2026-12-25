@@ -451,10 +451,15 @@ export class Chat {
     await this.#deliver(text, row.boot)
   }
 
-  async say(text: string) {
-    if (!this.gone) {
+  hears() {
+    const { pane, row, draft } = this
+    return async (text: string) => {
+      if (this.gone && row !== null) {
+        return deliver(() => this.#sendText(pane, row.boot, withSaid(draft, text), []))
+      }
       this.draft = withSaid(this.draft, text)
       await this.send()
+      return null
     }
   }
 
