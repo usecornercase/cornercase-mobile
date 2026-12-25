@@ -365,6 +365,19 @@ describe('ToolButton', () => {
     expect(source).toContain('.tool:active { background: var(--hover); }')
   })
 
+  it('turns its icon by the degrees given, shaded once armed, and spins it while busy', () => {
+    const drawn = (props: { turn?: number; armed?: boolean; busy?: boolean }) =>
+      render(ToolButton, { props: { label: 'Ask again', icon: 'rotate-ccw', onclick: () => {}, ...props } }).body
+    expect(drawn({ turn: -90 })).toMatch(/<button class="tool svelte-[\w-]+ turning"[^>]* style="--turn: -90deg;">/)
+    expect(drawn({ turn: -360, armed: true })).toMatch(/<button class="tool svelte-[\w-]+ turning armed"/)
+    expect(drawn({ busy: true })).toMatch(/aria-label="Ask again" aria-busy="true">/)
+    expect(drawn({})).not.toMatch(/style=|aria-busy|turning|armed/)
+    const source = flat(toolButtonSource)
+    expect(source).toContain('.tool :global(svg) { transform: rotate(var(--turn, 0deg)); transition: transform 180ms; }')
+    expect(source).toContain(".tool[aria-busy='true'] :global(svg) { animation: turn 900ms linear infinite reverse; }")
+    expect(source).toContain(".tool[aria-busy='true'] :global(svg) { animation: none; }")
+  })
+
   it('carries a dot in the colour asked only when given one, inside its 44 px', () => {
     expect(tool()).not.toContain('class="dot')
     const body = render(ToolButton, {

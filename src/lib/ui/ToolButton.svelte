@@ -6,6 +6,9 @@
     label,
     icon,
     size = 24,
+    turn = 0,
+    armed = false,
+    busy = false,
     disabled = false,
     dot = null,
     onmousedown,
@@ -14,6 +17,9 @@
     label: string
     icon: IconName
     size?: number
+    turn?: number
+    armed?: boolean
+    busy?: boolean
     disabled?: boolean
     dot?: string | null
     onmousedown?: (event: MouseEvent) => void
@@ -21,7 +27,19 @@
   } = $props()
 </script>
 
-<button class="tool" type="button" aria-label={label} {disabled} {onmousedown} {onclick} ontouchstart={() => {}}>
+<button
+  class="tool"
+  class:turning={turn !== 0}
+  class:armed
+  type="button"
+  aria-label={label}
+  {disabled}
+  aria-busy={busy ? 'true' : undefined}
+  style:--turn={turn === 0 ? undefined : `${turn}deg`}
+  {onmousedown}
+  {onclick}
+  ontouchstart={() => {}}
+>
   <Icon name={icon} {size} />
   {#if dot !== null}
     <span class="dot" style:background={dot}></span>
@@ -52,6 +70,39 @@
     background: var(--hover);
   }
 
+  .armed {
+    background: var(--hover);
+  }
+
+  .tool :global(svg) {
+    transform: rotate(var(--turn, 0deg));
+    transition: transform 180ms;
+  }
+
+  .turning :global(svg) {
+    transition: none;
+  }
+
+  .tool[aria-busy='true'] :global(svg) {
+    animation: turn 900ms linear infinite reverse;
+  }
+
+  @keyframes turn {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tool :global(svg) {
+      transition: none;
+    }
+
+    .tool[aria-busy='true'] :global(svg) {
+      animation: none;
+    }
+  }
+
   .dot {
     position: absolute;
     top: 9px;
@@ -65,5 +116,9 @@
   .tool:disabled {
     color: var(--faint);
     background: none;
+  }
+
+  .tool[aria-busy='true'] {
+    color: var(--accent);
   }
 </style>

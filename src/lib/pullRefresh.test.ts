@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CLAIM } from './backSwipe'
-import { PULL, PullRefresh, watchPullRefresh } from './pullRefresh'
+import { PULL, PullRefresh, turned, watchPullRefresh } from './pullRefresh'
 import { Target } from './touchFakes'
 
 const X = 200
@@ -66,6 +66,17 @@ describe('a pull to refresh', () => {
     expect([pull.lift(9), pull.lift(1)]).toEqual([false, true])
   })
 
+  it('says how far it is pulled only once it is a pull, never above where it started', () => {
+    const pull = new PullRefresh()
+    pull.press(1, [X, Y], true)
+    pull.move(1, [X, Y + CLAIM - 1])
+    expect(pull.pulled).toBe(0)
+    pull.move(1, [X, Y + 40])
+    expect(pull.pulled).toBe(40)
+    pull.move(1, [X, Y - 5])
+    expect(pull.pulled).toBe(0)
+  })
+
   it('starts again with the next finger', () => {
     const pull = pulled(PULL)
     pull.lift(1)
@@ -76,11 +87,23 @@ describe('a pull to refresh', () => {
   })
 })
 
+describe('the arrow of a pull', () => {
+  it.each([
+    [0, 0],
+    [PULL / 2, -180],
+    [PULL, -360],
+    [PULL * 2, -360],
+  ])('pulled %i px is turned %i degrees', (px, degrees) => {
+    expect(turned(px)).toBe(degrees)
+  })
+})
+
 const watched = (atTop = true) => {
   const target = new Target()
   const top = { at: atTop }
   let refreshed = 0
-  const stop = watchPullRefresh(target, { top: () => top.at, onrefresh: () => refreshed++ })
+  const shown: number[] = []
+  const stop = watchPullRefresh(target, { top: () => top.at, onpull: (px) => shown.push(px), onrefresh: () => refreshed++ })
   const touch = (name: string, y = Y) =>
     target.fire(name, { changedTouches: [{ identifier: 1, clientX: X, clientY: y }], timeStamp: 0 })
   const pull = () => {
@@ -88,7 +111,7 @@ const watched = (atTop = true) => {
     touch('touchmove', Y + CLAIM)
     touch('touchmove', Y + PULL)
   }
-  return { target, top, stop, touch, pull, refreshed: () => refreshed }
+  return { target, top, stop, touch, pull, refreshed: () => refreshed, shown }
 }
 
 describe('watchPullRefresh', () => {
@@ -132,6 +155,28 @@ describe('watchPullRefresh', () => {
     watch.touch('touchcancel')
     watch.touch('touchend', Y + PULL)
     expect(watch.refreshed()).toBe(0)
+  })
+
+  it('tells how far it is pulled as the finger moves, and nothing pulled once lifted', () => {
+    const watch = watched()
+    watch.pull()
+    watch.touch('touchmove', Y + PULL - 10)
+    watch.touch('touchend', Y + PULL - 10)
+    expect(watch.shown).toEqual([0, CLAIM, PULL, PULL - 10, 0])
+  })
+
+  it.each([
+    ['the page leaves the top', (watch: ReturnType<typeof watched>) => {
+      watch.top.at = false
+      watch.touch('touchmove', Y + PULL)
+    }],
+    ['the touch is cancelled', (watch: ReturnType<typeof watched>) => watch.touch('touchcancel')],
+    ['it stops watching', (watch: ReturnType<typeof watched>) => watch.stop()],
+  ])('shows nothing pulled once %s', (_, end) => {
+    const watch = watched()
+    watch.pull()
+    end(watch)
+    expect(watch.shown.at(-1)).toBe(0)
   })
 
   it('stops listening when stopped', () => {
