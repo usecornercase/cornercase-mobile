@@ -27,6 +27,11 @@ export const digitOf = (number: number): Digit | null => DIGITS.find((digit) => 
 
 type Pressing = Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'isComposing'>
 
+const PROCESSED_BY_IME = 229
+
+export const composes = (event: Pick<KeyboardEvent, 'isComposing' | 'keyCode'>) =>
+  event.isComposing || event.keyCode === PROCESSED_BY_IME
+
 export const sendsOn = (event: Pressing) => event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.isComposing
 
 type Sendable = { readonly canSend: boolean; send: () => Promise<unknown> }

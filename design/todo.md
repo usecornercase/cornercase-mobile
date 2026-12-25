@@ -63,14 +63,22 @@ checked off, put back or edited, or started as an agent's prompt. Code: `crates/
   a hardware keyboard's `Esc` cancels; opening another item saves the open one first. A blank or unchanged text sends
   nothing and leaves the item as it was. Rejected: a `Save` button beside `×`, since the keyboard's own key saves and the
   row has room for one button; a sheet, for one line of text.
-  - **The new text shows at once** (`#texts`, the marks of `marks.ts`) and gives way to the next list, as a check does. A
-    failure opens the field again with what was typed and why under it, or says why in a toast if another item is being
-    edited by then.
-  - **The last one to save wins**: a text changed at the desk while the phone edits it is replaced by the phone's, since
-    `todo edit` has no precondition. An item that goes meanwhile closes the field with a toast, and so does a restart
-    (`todos: null`), after which cornercase numbers its items anew.
+  - **The new text shows at once** (`#texts`, the marks of `marks.ts`) and gives way to the list that brings it, or to the
+    next one after the answer, as a check does. A failure says why in a toast, since the user may be on another screen,
+    and opens the field again with what was typed, unless another item is being edited by then. It does not take the
+    focus: the next words belong to whatever the user is typing in. One that comes after a newer save of the same item
+    says nothing, and the newer one stands.
+  - **A text that changed on the machine meanwhile is not replaced without asking** (code review of #177): the save stops,
+    a toast says so, the field stays with the draft and a second save goes. The first version let the last one win, but
+    the same number can also be another item: cornercase numbers its items anew when it restarts, and a machine paired
+    again starts over without the `todos: null` that closes the field. `todo edit` has no precondition (Upstream gaps).
+    An item that goes meanwhile closes the field with a toast, and so does a restart.
+  - **The row stays in its list while it is edited**, though the item is checked off meanwhile, and its text rests while a
+    check of its own is on its way: moving, the row would take the field and its focus along.
   - **While not connected** the field stays open with its draft and nothing is sent; once connected, Return or leaving
     it saves (`closed` lasts only until the field had time to go).
+  - **What counts as leaving**: the focus going out of the row. `Tab` to `×` stays in it, so a hardware keyboard can cancel.
+    A Return that accepts an input method's word is not a save (`composes`, shared with the terminal's typing).
   - **Leaving the field saves after the tap that left it** (`setTimeout`): saved during the press, the field shrank back
     to its row, the rows under it moved up, and the tap on one of them was lost (seen in Chromium). A mouse's slower
     click can still miss a row that moved. A field closed by Return, `Esc` or `×` ignores its `blur` (`closed`):

@@ -1,15 +1,17 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
+  import { composes } from '../../lib/keys'
   import TextArea from '../../lib/ui/TextArea.svelte'
   import ToolButton from '../../lib/ui/ToolButton.svelte'
 
   let {
     draft = $bindable(),
-    error,
+    tapped,
     onsave,
     oncancel,
   }: {
     draft: string
-    error: string | null
+    tapped: boolean
     onsave: () => void
     oncancel: () => void
   } = $props()
@@ -22,37 +24,41 @@
     setTimeout(() => (closed = false))
   }
 
-  const focused = (row: HTMLElement) => {
-    const field = row.querySelector('textarea')
+  const focus = (field: HTMLTextAreaElement | null) => {
     field?.focus()
     field?.setSelectionRange(field.value.length, field.value.length)
   }
 
+  const opened = (row: HTMLElement) => {
+    row.addEventListener('focusout', (event) => left(row, event))
+    if (untrack(() => tapped)) {
+      focus(row.querySelector('textarea'))
+    }
+  }
+
   const pressed = (event: KeyboardEvent) => {
-    if (event.isComposing || (event.key !== 'Enter' && event.key !== 'Escape')) {
+    if (composes(event) || (event.key !== 'Enter' && event.key !== 'Escape')) {
       return
     }
     event.preventDefault()
     close(event.key === 'Enter' ? onsave : oncancel)
   }
 
-  const left = (event: FocusEvent) => {
-    if (!closed && document.activeElement !== event.target) {
+  const left = (row: HTMLElement, event: FocusEvent) => {
+    const inside = row.contains(event.relatedTarget as Node | null)
+    if (!closed && !inside && document.activeElement !== event.target) {
       setTimeout(onsave)
     }
   }
 </script>
 
-<li class="edit" {@attach focused}>
+<li class="edit" {@attach opened}>
   <div class="line">
     <div class="field">
-      <TextArea label="Edit the item" enterkeyhint="done" bind:value={draft} onkeydown={pressed} onblur={left} />
+      <TextArea label="Edit the item" enterkeyhint="done" bind:value={draft} onkeydown={pressed} />
     </div>
     <ToolButton label="Cancel" icon="x" size={18} onmousedown={(event) => event.preventDefault()} onclick={() => close(oncancel)} />
   </div>
-  {#if error !== null}
-    <p class="error" role="alert">{error}</p>
-  {/if}
 </li>
 
 <style>
@@ -71,13 +77,5 @@
   .field {
     flex: 1;
     min-width: 0;
-  }
-
-  .error {
-    margin: 4px 0;
-    color: var(--failed);
-    font-size: 13px;
-    line-height: 16px;
-    overflow-wrap: anywhere;
   }
 </style>
