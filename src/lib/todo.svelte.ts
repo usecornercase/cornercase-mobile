@@ -9,9 +9,10 @@ import { deliver } from './toasts'
 
 export type TodoCalls = Pick<typeof commands, 'todos' | 'todoAdd' | 'todoCheck' | 'todoEdit'>
 
-export type Editing = { id: number; from: string; draft: string; error: string | null }
+export type Editing = { id: number; from: string; draft: string; done: boolean; tapped: boolean }
 
 export const GONE = 'The item you were editing is no longer on the list.'
+export const CHANGED = 'The item changed on the machine while you edited it, so it was not saved.'
 
 type Mark = { done: boolean; id: number; settled: boolean }
 
@@ -39,11 +40,11 @@ export class TodoState {
   }
 
   get pending(): TodoItem[] {
-    return this.#shown().filter((item) => !item.done)
+    return this.#shown().filter((item) => !this.#off(item))
   }
 
   get checked(): TodoItem[] {
-    return this.#shown().filter((item) => item.done)
+    return this.#shown().filter((item) => this.#off(item))
   }
 
   ticked(item: TodoItem) {
@@ -105,7 +106,8 @@ export class TodoState {
     if (this.editing !== null) {
       void this.saveEdit(this.editing.id)
     }
-    this.editing = { id: item.id, from: item.text, draft: item.text, error: null }
+    const from = this.#fed(item.id)?.text ?? item.text
+    this.editing = { id: item.id, from, draft: item.text, done: item.done, tapped: true }
   }
 
   cancelEdit() {
@@ -117,30 +119,51 @@ export class TodoState {
     if (edited?.id !== item) {
       return
     }
-    this.editing = null
     const text = edited.draft.trim()
-    if (text === '' || text === edited.from) {
+    const same = text === '' || text === this.#wanted(edited)
+    if (!same && this.#changed(edited)) {
+      edited.from = this.#fed(item)?.text ?? ''
+      this.#tell({ level: 'error', message: CHANGED })
       return
     }
+    this.editing = null
+    if (!same) {
+      await this.#save(edited, text)
+    }
+  }
+
+  async #save(edited: Editing, text: string) {
     const id = ++this.#nextMark
     this.#texts = { ...this.#texts, [edited.id]: { text, id, settled: false } }
     const failed = await deliver(() => this.#calls.todoEdit(edited.id, text))
+    const replaced = (this.#texts[edited.id]?.id ?? id) !== id
     this.#texts = settled(this.#texts, String(edited.id), id, failed !== null)
-    if (failed !== null) {
-      this.#unsaved({ ...edited, error: failed })
+    if (failed !== null && !replaced) {
+      this.#unsaved(edited, failed)
     }
   }
 
-  #unsaved(edited: Editing) {
-    if (this.editing === null && this.#holds(edited.id)) {
-      this.editing = edited
-    } else {
-      this.#tell({ level: 'error', message: edited.error ?? '' })
+  #unsaved(edited: Editing, reason: string) {
+    this.#tell({ level: 'error', message: reason })
+    if (this.editing === null && this.#fed(edited.id) !== undefined) {
+      this.editing = { ...edited, tapped: false }
     }
   }
 
-  #holds(id: number) {
-    return this.items?.some((item) => item.id === id) ?? false
+  #fed(id: number) {
+    return this.items?.find((item) => item.id === id)
+  }
+
+  #wanted({ id, from }: Editing) {
+    return this.#texts[id]?.text ?? from
+  }
+
+  #changed({ id, from }: Editing) {
+    return this.#texts[id] === undefined && this.#fed(id)?.text !== from
+  }
+
+  #off(item: TodoItem) {
+    return this.editing?.id === item.id ? this.editing.done : item.done
   }
 
   #shown(): TodoItem[] {
@@ -150,10 +173,21 @@ export class TodoState {
   #adopt(items: TodoItem[] | null) {
     this.items = items
     this.#marks = unsettled(this.#marks)
-    this.#texts = unsettled(this.#texts)
-    if (this.editing !== null && !this.#holds(this.editing.id)) {
+    const before = this.#texts
+    const unread = Object.entries(unsettled(before)).filter(([id, { text }]) => this.#fed(Number(id))?.text !== text)
+    this.#texts = Object.fromEntries(unread)
+    if (this.editing !== null) {
+      this.#follow(this.editing, this.editing.id in before && !(this.editing.id in this.#texts))
+    }
+  }
+
+  #follow(edited: Editing, saved: boolean) {
+    const fed = this.#fed(edited.id)
+    if (fed === undefined) {
       this.editing = null
       this.#tell({ level: 'error', message: GONE })
+    } else if (saved) {
+      edited.from = fed.text
     }
   }
 

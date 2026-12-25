@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import { TodoState } from '../../lib/todo.svelte'
 import { CALLS, LIST, item, never, stateOf } from '../../lib/todoFakes'
 import Todo from './Todo.svelte'
-import TodoEdit from './TodoEdit.svelte'
 import editSource from './TodoEdit.svelte?raw'
 import todoSource from './Todo.svelte?raw'
 import TodoRow from './TodoRow.svelte'
@@ -150,7 +149,7 @@ describe('Todo', () => {
     '{#each checked as item (item.id)}',
     'const start = (item: TodoItem) => () => onstart(item.text)',
     'const save = (item: TodoItem) => () => { if (connected) { void todo.saveEdit(item.id) } }',
-    'onsave={save(item)} oncancel={() => todo.cancelEdit()}',
+    'tapped={todo.editing.tapped} onsave={save(item)} oncancel={() => todo.cancelEdit()}',
     'onedit={() => todo.edit(item)}',
     'padding: calc(var(--below) + var(--inset)) var(--gutter) 40px;',
     'min-height: 44px; margin: 0 0 10px;',
@@ -183,7 +182,7 @@ describe('TodoRow', () => {
 
   it('edits on a tap on its text', () => {
     expect(row(false)).toMatch(/<button class="text svelte-[\w-]+" type="button" aria-label="Edit: Show the order number on the confirmation page">/)
-    expect(flat(rowSource)).toContain('disabled={resting} onclick={onedit}')
+    expect(flat(rowSource)).toContain('disabled={resting || ticked !== item.done} onclick={onedit}')
   })
 
   it('has no start without a way to start', () => {
@@ -209,20 +208,14 @@ describe('TodoRow', () => {
 })
 
 describe('TodoEdit', () => {
-  const edit = (error: string | null) =>
-    render(TodoEdit, { props: { draft: 'Ship it', error, onsave: () => {}, oncancel: () => {} } }).body
-
-  it('says why the edit was not saved, to readers too', () => {
-    expect(edit('busy')).toMatch(/<p class="error svelte-[\w-]+" role="alert">busy<\/p>/)
-    expect(edit(null)).not.toContain('role="alert"')
-  })
-
   it.each([
-    '{@attach focused}',
-    "if (event.isComposing || (event.key !== 'Enter' && event.key !== 'Escape')) { return }",
+    '{@attach opened}',
+    "row.addEventListener('focusout', (event) => left(row, event)) if (untrack(() => tapped)) { focus(row.querySelector('textarea')) }",
+    'const inside = row.contains(event.relatedTarget as Node | null)',
+    "if (composes(event) || (event.key !== 'Enter' && event.key !== 'Escape')) { return }",
     "close(event.key === 'Enter' ? onsave : oncancel)",
     'closed = true how() setTimeout(() => (closed = false))',
-    'if (!closed && document.activeElement !== event.target) { setTimeout(onsave) }',
+    'if (!closed && !inside && document.activeElement !== event.target) { setTimeout(onsave) }',
     'onmousedown={(event) => event.preventDefault()} onclick={() => close(oncancel)}',
   ])('holds %s', (held) => {
     expect(flat(editSource)).toContain(held)

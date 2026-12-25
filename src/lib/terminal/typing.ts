@@ -1,11 +1,10 @@
 import type { Key_Deserialize } from '../bindings'
+import { composes } from '../keys'
 import { pasted, physical, type InputEvent, type Pressed, type StickyCtrl } from './keys'
 
 export const SENTINEL = ' '
 
 export type Keydown = Pressed & Pick<KeyboardEvent, 'isComposing' | 'keyCode'>
-
-const PROCESSED_BY_IME = 229
 
 export type Typed = Pick<globalThis.InputEvent, 'inputType' | 'data' | 'isComposing'> & {
   dataTransfer: Pick<DataTransfer, 'getData'> | null
@@ -88,7 +87,7 @@ export class Typing {
   }
 
   #processing(pressed: Keydown) {
-    return this.#composing || pressed.isComposing || pressed.keyCode === PROCESSED_BY_IME
+    return this.#composing || composes(pressed)
   }
 
   #sent(events: InputEvent[]): Step {

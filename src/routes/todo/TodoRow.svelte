@@ -38,7 +38,7 @@
     class="text"
     type="button"
     aria-label="Edit: {item.text}"
-    disabled={resting}
+    disabled={resting || ticked !== item.done}
     onclick={onedit}
     ontouchstart={() => {}}
   >

@@ -42,7 +42,7 @@
 
 {#snippet row(item: TodoItem, resting: boolean, onstart?: () => void)}
   {#if todo.editing?.id === item.id}
-    <TodoEdit bind:draft={todo.editing.draft} error={todo.editing.error} onsave={save(item)} oncancel={() => todo.cancelEdit()} />
+    <TodoEdit bind:draft={todo.editing.draft} tapped={todo.editing.tapped} onsave={save(item)} oncancel={() => todo.cancelEdit()} />
   {:else}
     <TodoRow
       {item}
