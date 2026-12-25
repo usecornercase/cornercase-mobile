@@ -6,6 +6,8 @@ To try the app without such a computer:
 3. Tap an agent to read its conversation, answer its question with one of the option buttons, or send it a message. The icons at the top of the agent's screen open its live terminal and its workspace (its changes, its files and its pull request). The Start button on the board starts a new agent; Close agent closes one. The menu button at the top left of the board opens Bots, Recap, Scheduled, TODO and Usage.
 4. Tap Leave demo on the connection bar at the top to leave the demo and go back to the first screen.
 
+The microphone and speech recognition are used only for the mic button in a conversation, also in the demo: hold it, speak and let go to send what you said as text. The first time, the app asks for both permissions; then hold it again. Recognition runs on the device (requiresOnDeviceRecognition), and no audio is stored or sent.
+
 The demo uses no network and saves nothing; everything in it is fictional sample content. Try a demo is also offered under Add machine in Machines.
 
 A short screen recording attached to this submission walks through the same steps.

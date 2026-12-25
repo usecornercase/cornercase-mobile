@@ -6,7 +6,7 @@ SEE EVERY AGENT ON ONE BOARD
 Each agent of your projects shows with its status and for how long it has been in it. The ones that need you come first, and the agents they started fold under them. The board updates live.
 
 TALK TO AN AGENT
-Tap an agent to read its conversation and its last message, see what it is doing right now, and answer it. When it asks a question, its options show as buttons. A row of keys sends Enter, Tab, the arrows, a digit, Esc or Ctrl-C. Attach images from your photos: they are shrunk on the phone, without their location, and reach the agent with your next message.
+Tap an agent to read its conversation and its last message, see what it is doing right now, and answer it. When it asks a question, its options show as buttons. A row of keys sends Enter, Tab, the arrows, a digit, Esc or Ctrl-C. Attach images from your photos: they are shrunk on the phone, without their location, and reach the agent with your next message. Or, on Android 12 or later, hold the mic button, say your answer and let go: the phone itself turns your voice into text, and the audio never leaves it.
 
 OPEN THE LIVE TERMINAL
 See the agent's terminal as it runs, fitted to your phone's width, and type into it with the keys a terminal needs.
