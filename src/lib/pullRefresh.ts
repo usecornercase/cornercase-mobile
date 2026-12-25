@@ -1,4 +1,4 @@
-import { decided, leans, listening, touched, type EdgeState, type Listened } from './backSwipe'
+import { decided, leans, listening, touched, type EdgeState, type Listened, type Listener } from './backSwipe'
 import type { Point } from './terminal/pinch'
 
 export const PULL = 72
@@ -53,11 +53,23 @@ const fingers = (event: Event) =>
     point: [clientX, clientY] as Point,
   }))
 
+const whenRemoved = (node: Node, [name, listener, options]: Listener): Listener => [
+  name,
+  (event) => {
+    if (!node.isConnected) listener(event)
+  },
+  options,
+]
+
 export const watchPullRefresh = (target: Listened, watching: PullWatching) => {
   const pull = new PullRefresh()
+  let forget = () => {}
   const show = () => watching.onpull(watching.top() ? pull.pulled : 0)
   const pressed = (event: Event) => {
     for (const { id, point } of fingers(event)) pull.press(id, point, watching.top())
+    const node = event.target as Node
+    forget()
+    forget = listening(node, following.map((listener) => whenRemoved(node, listener)))
     show()
   }
   const moved = (event: Event) => {
@@ -72,14 +84,15 @@ export const watchPullRefresh = (target: Listened, watching: PullWatching) => {
     pull.cancel()
     show()
   }
-  const stop = listening(target, [
-    ['touchstart', pressed, { passive: true }],
+  const following: Listener[] = [
     ['touchmove', moved, { passive: true }],
     ['touchend', lifted, { passive: true }],
     ['touchcancel', cancel, { passive: true }],
-  ])
+  ]
+  const stop = listening(target, [['touchstart', pressed, { passive: true }], ...following])
   return () => {
     stop()
+    forget()
     cancel()
   }
 }
