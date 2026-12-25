@@ -18,6 +18,7 @@ export const CALLS: TodoCalls = {
   todos: () => Promise.resolve(LIST),
   todoAdd: () => answer(null),
   todoCheck: () => answer(null),
+  todoEdit: () => answer(null),
 }
 
 export const stateOf = async (calls: Partial<TodoCalls> = {}, told: Toast[] = []) => {

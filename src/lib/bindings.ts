@@ -73,6 +73,7 @@ export const commands = {
 	todos: (machine: number) => __TAURI_INVOKE<TodoItem_Serialize[] | null>("todos", { machine }),
 	todoAdd: (text: string) => typedError<null, CommandError>(__TAURI_INVOKE("todo_add", { text })),
 	todoCheck: (id: number, done: boolean) => typedError<null, CommandError>(__TAURI_INVOKE("todo_check", { id, done })),
+	todoEdit: (id: number, text: string) => typedError<null, CommandError>(__TAURI_INVOKE("todo_edit", { id, text })),
 	bots: (machine: number) => __TAURI_INVOKE<Bot_Serialize[] | null>("bots", { machine }),
 	botHistory: (bot: string, page: BotPage) => typedError<BotHistory_Serialize, CommandError>(__TAURI_INVOKE("bot_history", { bot, page })),
 	botSay: (bot: string, text: string) => typedError<BotLine_Serialize, CommandError>(__TAURI_INVOKE("bot_say", { bot, text })),

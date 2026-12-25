@@ -8,6 +8,7 @@
     size = 24,
     disabled = false,
     dot = null,
+    onmousedown,
     onclick,
   }: {
     label: string
@@ -15,11 +16,12 @@
     size?: number
     disabled?: boolean
     dot?: string | null
+    onmousedown?: (event: MouseEvent) => void
     onclick: () => void
   } = $props()
 </script>
 
-<button class="tool" type="button" aria-label={label} {disabled} {onclick} ontouchstart={() => {}}>
+<button class="tool" type="button" aria-label={label} {disabled} {onmousedown} {onclick} ontouchstart={() => {}}>
   <Icon name={icon} {size} />
   {#if dot !== null}
     <span class="dot" style:background={dot}></span>
