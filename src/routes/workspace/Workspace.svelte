@@ -1,6 +1,7 @@
 <script lang="ts">
   import { CLOSED, type ChangesState } from '../../lib/changes.svelte'
   import type { FilesState } from '../../lib/files.svelte'
+  import { PULL, turned } from '../../lib/pullRefresh'
   import type { PullRequestState } from '../../lib/pullRequest.svelte'
   import type { WorkspaceTab } from '../../lib/router.svelte'
   import NavBar from '../../lib/ui/NavBar.svelte'
@@ -45,6 +46,7 @@
   const gone = $derived(changes.gone || files.gone || pull.gone)
 
   let screen = $state<HTMLElement | null>(null)
+  let pulled = $state(0)
 </script>
 
 <section class="screen" bind:this={screen}>
@@ -53,7 +55,16 @@
       {#if tab === 'changes' && listed !== null}
         <p class="totals"><span class="plus">+{listed.added}</span> <span class="minus">−{listed.removed}</span></p>
       {:else if tab === 'pr' && !gone}
-        <ToolButton label="Ask again" icon="rotate-ccw" size={22} disabled={pull.loading} onclick={() => void pull.refresh()} />
+        <ToolButton
+          label="Ask again"
+          icon="rotate-ccw"
+          size={22}
+          turn={turned(pulled)}
+          armed={pulled >= PULL}
+          busy={pull.loading}
+          disabled={pull.loading}
+          onclick={() => void pull.refresh()}
+        />
       {/if}
     {/snippet}
   </NavBar>
@@ -66,7 +77,7 @@
     {:else if tab === 'files'}
       <Files {files} onopen={onfile} />
     {:else}
-      <PullRequest {pull} area={screen} />
+      <PullRequest {pull} area={screen} onpull={(px) => (pulled = px)} />
     {/if}
   {/if}
 </section>

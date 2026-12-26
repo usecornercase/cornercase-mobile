@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte'
-  import type { Bot_Serialize as Bot } from '../../lib/bindings'
+  import type { Bot_Serialize as Bot, Toast } from '../../lib/bindings'
   import type { BotChat } from '../../lib/botChat.svelte'
   import { thinking } from '../../lib/bots'
   import { whileShown } from '../../lib/chat.svelte'
@@ -26,6 +26,7 @@
     rooted = false,
     onback,
     onfailed,
+    ontoast,
   }: {
     bot: Bot | null
     listed: boolean
@@ -37,6 +38,7 @@
     rooted?: boolean
     onback: () => void
     onfailed: (reason: string) => void
+    ontoast: (toast: Toast) => void
   } = $props()
 
   const gone = $derived(listed && bot === null)
@@ -83,7 +85,7 @@
 </script>
 
 <ChatPane {below} {topmost}>
-  {#snippet children(seen, drop)}
+  {#snippet children(seen, drop, typing)}
     <NavBar {backTo} {onback} {below} {topmost} {rooted} measure="column" />
     <header class="head">
       <Face id={chat.bot} size={32} {working} />
@@ -113,7 +115,7 @@
           </div>
         {/snippet}
       </Thread>
-      <BotComposer bind:foot {chat} {name} {below} {seen} {drop} />
+      <BotComposer bind:foot {chat} {name} {below} {seen} {drop} {typing} {ontoast} />
     {/if}
   {/snippet}
 </ChatPane>

@@ -26,6 +26,7 @@ import { arrowsTo } from './questionTabs'
 import { watched, type Answered } from './stale'
 import { deliver, messageOf } from './toasts'
 import { unseenAfter, type Unseen } from './unseen'
+import { withSaid } from './voice.svelte'
 
 export type SendText = typeof commands.send
 
@@ -215,6 +216,10 @@ export class Chat {
   get canSend() {
     const something = this.draft.trim() !== '' || this.attachments.chips.length > 0
     return something && this.#free()
+  }
+
+  get canSay() {
+    return this.#free()
   }
 
   get canRetry() {
@@ -444,6 +449,18 @@ export class Chat {
     const text = this.draft
     this.draft = ''
     await this.#deliver(text, row.boot)
+  }
+
+  hears() {
+    const { pane, row, draft } = this
+    return async (text: string) => {
+      if (this.gone && row !== null) {
+        return deliver(() => this.#sendText(pane, row.boot, withSaid(draft, text), []))
+      }
+      this.draft = withSaid(this.draft, text)
+      await this.send()
+      return null
+    }
   }
 
   async retry() {

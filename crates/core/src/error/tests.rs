@@ -1,6 +1,7 @@
 use rstest::rstest;
 
 use super::*;
+use crate::voice::VoiceError;
 
 mod display {
     use super::*;
@@ -68,6 +69,23 @@ mod display {
     #[case::clipboard(
         Error::Clipboard("the image cannot be decoded".to_owned()),
         "cannot paste the image: the image cannot be decoded"
+    )]
+    #[case::voice(VoiceError::Phone("there is no microphone".to_owned()).into(), "cannot listen: there is no microphone")]
+    #[case::voice_denied(
+        VoiceError::Denied.into(),
+        "Cornercase may not listen: allow it the microphone, and on an iPhone speech recognition, in the phone's settings"
+    )]
+    #[case::voice_no_model(
+        VoiceError::NoModel.into(),
+        "this iPhone cannot transcribe its language offline yet: turn on Dictation in Settings › General › Keyboard, with that language, and try again in a while"
+    )]
+    #[case::voice_downloading(
+        VoiceError::Downloading.into(),
+        "the phone is getting its offline speech model: try again in a while"
+    )]
+    #[case::voice_unsupported(
+        VoiceError::Unsupported.into(),
+        "this phone cannot transcribe its language offline: use the keyboard's microphone"
     )]
     #[case::json(
         Error::Json("expected value at line 1 column 1".to_owned()),

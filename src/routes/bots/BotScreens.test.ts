@@ -20,6 +20,7 @@ const drawn = (route: Extract<Route, { name: 'bots' | 'bot' }>) => {
       onback: () => {},
       onopen: () => {},
       onfailed: () => {},
+      ontoast: () => {},
     },
   }).body
 }
@@ -36,7 +37,7 @@ describe('BotScreens', () => {
     expect(body).toContain('aria-label="Back to Bots"')
     expect(body).toMatch(/<h1 class="title svelte-[\w-]+">Standup<\/h1>/)
     expect(flat(screensSource)).toContain(
-      '<Bot bot={bots.find(route.bot)} listed={bots.bots !== null} chat={bots.chat(route.bot)} {connected} {backTo} {below} {topmost} {onback} {onfailed} />',
+      '<Bot bot={bots.find(route.bot)} listed={bots.bots !== null} chat={bots.chat(route.bot)} {connected} {backTo} {below} {topmost} {onback} {onfailed} {ontoast} />',
     )
     expect(flat(screensSource)).toContain('<Bots {bots} {connected} {below} {onopen} />')
   })

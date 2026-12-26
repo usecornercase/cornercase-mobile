@@ -1,6 +1,6 @@
 [package]
 name = "cornercase-mobile"
-version = "0.2.0"
+version = "0.2.1"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
@@ -25,6 +25,7 @@ tauri-plugin-network = { path = "plugins/network" }
 tauri-plugin-opener = "2.7.3"
 tauri-plugin-photos = { path = "plugins/photos" }
 tauri-plugin-secrets = { path = "plugins/secrets" }
+tauri-plugin-voice = { path = "plugins/voice" }
 tokio = { version = "1.54.1", features = ["macros", "sync", "time"] }
 
 [target.'cfg(any(target_os = "ios", target_os = "android"))'.dependencies]

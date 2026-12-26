@@ -3,6 +3,7 @@
   import type { TodoState } from '../../lib/todo.svelte'
   import Icon from '../../lib/ui/Icon.svelte'
   import Spinner from '../../lib/ui/Spinner.svelte'
+  import TodoEdit from './TodoEdit.svelte'
   import TodoRow from './TodoRow.svelte'
 
   let {
@@ -31,7 +32,28 @@
 
   const check = (item: TodoItem) => () => void todo.check(item)
   const start = (item: TodoItem) => () => onstart(item.text)
+
+  const save = (item: TodoItem) => () => {
+    if (connected) {
+      void todo.saveEdit(item.id)
+    }
+  }
 </script>
+
+{#snippet row(item: TodoItem, resting: boolean, onstart?: () => void)}
+  {#if todo.editing?.id === item.id}
+    <TodoEdit bind:draft={todo.editing.draft} tapped={todo.editing.tapped} onsave={save(item)} oncancel={() => todo.cancelEdit()} />
+  {:else}
+    <TodoRow
+      {item}
+      ticked={todo.ticked(item)}
+      {resting}
+      oncheck={check(item)}
+      onedit={() => todo.edit(item)}
+      {onstart}
+    />
+  {/if}
+{/snippet}
 
 <section class="screen" style:--below="{below}px">
   <h1 class="title">TODO</h1>
@@ -76,13 +98,7 @@
     {:else}
       <ul class="list">
         {#each pending as item (item.id)}
-          <TodoRow
-            {item}
-            ticked={todo.ticked(item)}
-            resting={!connected}
-            oncheck={check(item)}
-            onstart={start(item)}
-          />
+          {@render row(item, !connected, start(item))}
         {/each}
       </ul>
     {/if}
@@ -101,12 +117,7 @@
       {#if todo.unfolded}
         <ul class="list">
           {#each checked as item (item.id)}
-            <TodoRow
-              {item}
-              ticked={todo.ticked(item)}
-              resting={!connected || todo.settling(item)}
-              oncheck={check(item)}
-            />
+            {@render row(item, !connected || todo.settling(item))}
           {/each}
         </ul>
       {/if}

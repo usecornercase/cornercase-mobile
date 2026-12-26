@@ -1,5 +1,6 @@
 use tauri::webview::{PageLoadEvent, PageLoadPayload};
-use tauri::{AppHandle, Manager, RunEvent, Runtime, Webview};
+use tauri::{AppHandle, Manager, RunEvent, Runtime, Webview, async_runtime};
+use tauri_plugin_voice::Voice;
 
 use crate::state::AppState;
 
@@ -23,6 +24,9 @@ pub(crate) fn on_foreground(state: &AppState) {
 
 pub(crate) fn on_page_load<R: Runtime>(webview: &Webview<R>, payload: &PageLoadPayload<'_>) {
     page_loading(webview, payload.event());
+    if payload.event() == PageLoadEvent::Started {
+        async_runtime::spawn(stop_listening(webview.app_handle().clone()));
+    }
 }
 
 pub(crate) fn page_loading<R: Runtime>(manager: &impl Manager<R>, event: PageLoadEvent) {
@@ -30,6 +34,12 @@ pub(crate) fn page_loading<R: Runtime>(manager: &impl Manager<R>, event: PageLoa
         && let Some(state) = manager.try_state::<AppState>()
     {
         state.attached().clear();
+    }
+}
+
+async fn stop_listening<R: Runtime>(app: AppHandle<R>) {
+    if let Some(voice) = app.try_state::<Voice<R>>() {
+        voice.cancel().await.ok();
     }
 }
 

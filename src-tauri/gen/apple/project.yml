@@ -46,6 +46,8 @@ targets:
       properties:
         LSRequiresIPhoneOS: true
         NSCameraUsageDescription: The camera scans the QR code of a machine to add.
+        NSMicrophoneUsageDescription: The microphone hears what you say to an agent, from when you hold the mic button until you send or cancel.
+        NSSpeechRecognitionUsageDescription: Your iPhone turns what you say to an agent into text, without sending your voice anywhere.
         UILaunchStoryboardName: LaunchScreen
         UIUserInterfaceStyle: Dark
         ITSAppUsesNonExemptEncryption: false

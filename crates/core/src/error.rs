@@ -1,3 +1,5 @@
+use crate::voice::VoiceError;
+
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum Error {
     #[error("this machine no longer recognizes this phone; scan its code again in Machines")]
@@ -52,6 +54,8 @@ pub enum Error {
     Picker(String),
     #[error("cannot paste the image: {0}")]
     Clipboard(String),
+    #[error(transparent)]
+    Voice(#[from] VoiceError),
     #[error("cornercase's output is not the expected JSON: {0}")]
     Json(String),
     #[error("cannot read or write the saved machines: {0}")]

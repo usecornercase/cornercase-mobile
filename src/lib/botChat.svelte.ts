@@ -9,6 +9,7 @@ import { entriesOf, merged } from './bots'
 import { type Earlier, type Outgoing, type Reading, withUnsent } from './chat.svelte'
 import type { Threaded } from './thread'
 import { deliver, messageOf } from './toasts'
+import { withSaid } from './voice.svelte'
 
 export type BotChatCalls = Pick<typeof commands, 'botHistory' | 'botSay' | 'botStop' | 'botSeen'>
 
@@ -29,7 +30,6 @@ export class BotChat implements Threaded {
   reachable = $state(false)
   readonly earlier = IDLE
   readonly unseen = null
-  conversation = $derived({ messages: entriesOf(this.lines) })
   #calls: BotChatCalls
   #following = false
   #busy = false
@@ -45,6 +45,10 @@ export class BotChat implements Threaded {
     this.#calls = calls
   }
 
+  get conversation() {
+    return { messages: entriesOf(this.lines) }
+  }
+
   get sending() {
     return this.outgoing?.state === 'sending'
   }
@@ -57,6 +61,10 @@ export class BotChat implements Threaded {
 
   get canSend() {
     return this.draft.trim() !== '' && this.#free()
+  }
+
+  get canSay() {
+    return this.#free()
   }
 
   get canRetry() {
@@ -152,6 +160,14 @@ export class BotChat implements Threaded {
     const text = this.draft
     this.draft = ''
     await this.#deliver(text)
+  }
+
+  hears() {
+    return async (text: string) => {
+      this.draft = withSaid(this.draft, text)
+      await this.send()
+      return null
+    }
   }
 
   async retry() {

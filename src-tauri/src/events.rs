@@ -132,6 +132,9 @@ pub(crate) struct ChangesChanged {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type, Event)]
+pub(crate) struct VoiceEnded;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type, Event)]
 pub(crate) struct Toast {
     pub(crate) level: ToastLevel,
     pub(crate) message: String,
@@ -157,6 +160,7 @@ pub(crate) enum Emitted {
     Terminal(TerminalChanged),
     Question(QuestionChanged),
     Changes(ChangesChanged),
+    Voice(VoiceEnded),
     Toast(Toast),
 }
 
@@ -178,6 +182,7 @@ impl<R: Runtime> Emit for AppHandle<R> {
             Emitted::Terminal(changed) => changed.emit(self),
             Emitted::Question(changed) => changed.emit(self),
             Emitted::Changes(changed) => changed.emit(self),
+            Emitted::Voice(ended) => ended.emit(self),
             Emitted::Toast(toast) => toast.emit(self),
         };
         sent.ok();

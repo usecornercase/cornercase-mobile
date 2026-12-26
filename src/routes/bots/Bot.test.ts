@@ -23,7 +23,7 @@ const chatWith = (lines = [line(1, 'you', 'review #41'), line(2, 'bot', 'Left **
 
 const draw = (shown: Bot | null, chat: BotChat = chatWith(), listed = true, connected = true) =>
   render(BotView, {
-    props: { bot: shown, listed, chat, connected, backTo: 'Bots', onback: () => {}, onfailed: () => {} },
+    props: { bot: shown, listed, chat, connected, backTo: 'Bots', onback: () => {}, onfailed: () => {}, ontoast: () => {} },
   }).body
 
 const STOP = /<button class="button plain svelte-[\w-]+" type="button">(?:<!--[^>]*-->| )*Stop(?:<!--[^>]*-->)*<\/button>/
@@ -118,19 +118,19 @@ describe('Bot, while shown', () => {
   })
 
   it('sits in the agents\' pane, which follows the phone keyboard', () => {
-    expect(flat(botSource)).toContain('<ChatPane {below} {topmost}> {#snippet children(seen, drop)}')
-    expect(flat(botSource)).toContain('<BotComposer bind:foot {chat} {name} {below} {seen} {drop} />')
+    expect(flat(botSource)).toContain('<ChatPane {below} {topmost}> {#snippet children(seen, drop, typing)}')
+    expect(flat(botSource)).toContain('<BotComposer bind:foot {chat} {name} {below} {seen} {drop} {typing} {ontoast} />')
   })
 })
 
 describe('BotComposer', () => {
   const composer = (chat: BotChat) =>
-    render(BotComposer, { props: { chat, name: 'Reviewer' } }).body.replace(/<!--[^>]*-->/g, '')
+    render(BotComposer, { props: { chat, name: 'Reviewer', ontoast: () => {} } }).body.replace(/<!--[^>]*-->/g, '')
 
   it('asks for a message to the bot in the agents\' capsule, with no attaching and no keys', () => {
     const body = composer(chatWith())
     expect(body).toMatch(/<textarea class="area svelte-[\w-]+" rows="1" aria-label="Message" placeholder="Message Reviewer"/)
-    expect(body).toMatch(/<div class="capsule svelte-[\w-]+"> <div class="field svelte-[\w-]+ alone">/)
+    expect(body).toMatch(/<div class="capsule svelte-[\w-]+"><div class="lead svelte-[\w-]+"><\/div> <div class="field svelte-[\w-]+ alone">/)
     expect(body).not.toContain('Attach image')
     expect(body).not.toContain('aria-label="Keys"')
   })

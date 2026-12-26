@@ -1,6 +1,6 @@
 # Plugins of our own
 
-A topic of [Architecture](../architecture.md). Native code goes into Tauri plugins of our own, each a crate of the workspace in `src-tauri/plugins/` with its Swift or Kotlin, while Rust keeps the logic: `network` on iOS and Android, `photos` on iOS, `secrets` on Android, `keyboard` on iOS.
+A topic of [Architecture](../architecture.md). Native code goes into Tauri plugins of our own, each a crate of the workspace in `src-tauri/plugins/` with its Swift or Kotlin, while Rust keeps the logic: `network` on iOS and Android, `photos` on iOS, `secrets` on Android, `keyboard` on iOS, `voice` on iOS and Android.
 
 - **Why a plugin**: a plugin is how Tauri 2 builds Swift and Kotlin into the app, with a stub on the other platforms so Linux CI compiles everything else; the logic stays in Rust, and the native code only reports or does what only the system can. None has a JavaScript API, commands or permissions: the WebView never sees them, except the keyboard's top that `keyboard` dispatches as an event and the `imagepaste` that `photos` dispatches when an image is pasted in the chat's field. Their cost is native code that CI does not test.
 
@@ -31,3 +31,10 @@ A topic of [Architecture](../architecture.md). Native code goes into Tauri plugi
   - It holds the chat's thread still while the keys leave: from `keyboardDidShow` it knows where the keys rest, and while the guide is lower than that it pins the `contentOffset` of every scroll view being dragged (`isDragging`) through KVO, putting it back each time the pan moves it, until the keys come back up or go. Rejected: stopping the scroll from the page (`overflow: hidden` on the thread during the drag), which WebKit applies only after a round trip to the web process, so the thread would slip for a few frames each time, and which would end the pan.
 - It is registered on every platform, like `photos`: off iOS it adds nothing, and Android has neither the bar nor the interactive dismissal.
 - **Its risk**: the content view's class name is WebKit's own, not public, so a WebKit that renamed it would bring the bar back; the plugin then finds no content view and does nothing, rather than fail. The scroll views are UIKit's public type, whatever WebKit names their subclass. Rejected: CSS or JavaScript, which cannot reach the bar, since it is UIKit's, not the page's; and a swizzle of `inputAccessoryView` on every `WKContentView` of the process, which touches more than this app's webview.
+
+## `voice`
+
+- **`src-tauri/plugins/voice`** is the fifth, on iOS and Android: it opens the microphone and hands Rust the text its system's recognizer hears (`design/chat/voice.md`). `offered` says whether the phone can, `start`, `stop` and `cancel` are the gesture, the screen stays on from `start` until the listening ends, and each text goes through a channel made for that `start`, so a late word of one recording never lands in the next. The same channel tells when the phone stops by itself (`over`), which the app passes to the page as `VoiceEnded`. A `start` while an older one still transcribes ends that one with what it has, and its `stop` answers with its own text.
+- **`start` answers with a word** (`listening`, `asked`, `denied`, `no_model`, `downloading`, `unsupported`), not an error: what each means to the user is in the core, with its tests, and the native code only reports.
+- Registered on every platform, like `photos`: off the phones its stub offers no voice, so the mic does not show.
+- Rejected: the community's `tauri-plugin-stt`, which prefers the phone's own recognition but does not require it (on Android `createSpeechRecognizer` with `EXTRA_PREFER_OFFLINE`, on iOS only where the language allows it; read on 2026-12-25), so the voice could leave the phone.

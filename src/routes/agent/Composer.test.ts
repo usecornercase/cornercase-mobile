@@ -89,10 +89,44 @@ describe('Composer, its capsule', () => {
   it('rounds the capsule with the edge and the field colour, ringed while its field has the focus', () => {
     const source = flat(shellSource)
     expect(source).toContain(
-      '.capsule { display: flex; flex: none; align-items: flex-end; border: 1px solid var(--edge); border-radius: var(--radius-sheet); background: var(--field); }',
+      'border: 1px solid var(--edge); border-radius: var(--radius-sheet); background: var(--field); } .capsule:focus-within {',
     )
     expect(source).toContain(
       '.capsule:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 32%, transparent); }',
+    )
+  })
+
+  it('has one row at first, the field between its buttons', () => {
+    expect(flat(shellSource)).toContain(
+      ".capsule { position: relative; display: grid; flex: 0 1 auto; min-height: 44px; grid-template: 'lead field tail' minmax(0, 1fr) / auto minmax(0, 1fr) auto; align-items: end;",
+    )
+    expect(draw(done('go on'))).toMatch(/<div class="capsule svelte-[\w-]+">/)
+  })
+
+  it('puts its buttons in a row under the text once it breaks its line, in the same elements', () => {
+    const body = draw(done('go on\nand on'))
+    expect(body).toMatch(/<div class="capsule svelte-[\w-]+ stacked">/)
+    expect(body.replace(' stacked', '').replaceAll('go on\nand on', 'go on')).toBe(draw(done('go on')))
+    expect(flat(shellSource)).toContain(
+      ".stacked { min-height: 88px; grid-template: 'field field field' minmax(0, 1fr) 'lead . tail' auto / auto minmax(0, 1fr) auto; }",
+    )
+  })
+
+  it('stays in one row while the keyboard leaves little height', () => {
+    const { body } = render(Composer, { props: { ...placed({ seen: 180 }), chat: done('go on\nand on') } })
+    expect(body).not.toContain('stacked')
+  })
+
+  it('measures the text in the font and the padding of the field, out of sight and unread', () => {
+    const source = flat(shellSource)
+    expect(source).toContain('.ruler { position: absolute; inset: 0; overflow: hidden; visibility: hidden;')
+    expect(source).toContain('.ruler span { display: inline-block; padding: 0 4px; font-size: 16px; white-space: pre; }')
+    expect(draw(done('go on'))).toMatch(/<div class="ruler svelte-[\w-]+" aria-hidden="true"><span class="svelte-[\w-]+">go on<\/span>/)
+  })
+
+  it('takes a tap between its buttons to the field', () => {
+    expect(flat(shellSource)).toContain(
+      "if ((event.target as Element).closest('button, textarea') === null) { event.preventDefault() capsule.querySelector('textarea')?.focus() }",
     )
   })
 
@@ -103,9 +137,11 @@ describe('Composer, its capsule', () => {
     expect(flat(shellSource)).toContain(
       '.send { display: flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px;',
     )
-    expect(flat(shellSource)).toContain('.field { flex: 1; min-width: 0; }')
     expect(flat(shellSource)).toContain(
-      '{@render lead?.()} <div class="field" class:alone={lead === undefined}> {@render children()} </div>',
+      '.field { display: grid; grid-area: field; grid-template-rows: minmax(0, 1fr); align-self: stretch; min-width: 0; min-height: 0; }',
+    )
+    expect(flat(shellSource)).toContain(
+      '{@render lead?.()} </div> <div class="field" class:alone={lead === undefined} inert={closed}> {@render children()} </div>',
     )
     expect(flat(shellSource)).toContain('.alone { padding-left: var(--inset); }')
   })
@@ -166,10 +202,13 @@ describe('Composer, its Send', () => {
     expect(body).toContain('></textarea>')
   })
 
-  it('takes no focus from the field on a tap, so the emptied field keeps the keyboard for the next text', () => {
+  it('keeps the field focused through the tap and closes the on-screen keyboard once it has sent', () => {
     const sendSource = flat(shellSource).match(/aria-label="Send".*?<\/button>/)?.[0]
     expect(sendSource).toContain('onmousedown={(event) => event.preventDefault()}')
-    expect(sendSource).toContain('onclick={onsend}')
+    expect(sendSource).toContain('onclick={() => void send()}')
+    expect(flat(shellSource)).toContain(
+      "const send = async () => { onsend() await tick() if (typing) { foot?.querySelector('textarea')?.blur() } }",
+    )
     expect(flat(composerSource)).toContain('onsend={() => void chat.send()}')
   })
 

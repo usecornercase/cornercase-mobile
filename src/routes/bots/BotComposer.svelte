@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Toast } from '../../lib/bindings'
   import type { BotChat } from '../../lib/botChat.svelte'
   import { sendOnKey } from '../../lib/keys'
   import TextArea from '../../lib/ui/TextArea.svelte'
@@ -10,14 +11,18 @@
     below = 0,
     seen = null,
     drop = 0,
+    typing = false,
     foot = $bindable(null),
+    ontoast,
   }: {
     chat: BotChat
     name: string
     below?: number
     seen?: number | null
     drop?: number
+    typing?: boolean
     foot?: HTMLElement | null
+    ontoast: (toast: Toast) => void
   } = $props()
 </script>
 
@@ -26,9 +31,13 @@
   {below}
   {seen}
   {drop}
+  {typing}
+  text={chat.draft}
   canSend={chat.canSend}
   sending={chat.sending}
   onsend={() => void chat.send()}
+  listener={chat}
+  {ontoast}
 >
   <TextArea
     bare

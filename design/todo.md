@@ -1,9 +1,9 @@
 # TODO
 
 The connected machine's TODO list (#91): the menu's `TODO` entry and its screen, where an idea is read, added,
-checked off or put back, or started as an agent's prompt. Code: `crates/core/src/cli/todo.rs`, `Store::todos`,
+checked off, put back or edited, or started as an agent's prompt. Code: `crates/core/src/cli/todo.rs`, `Store::todos`,
 `src-tauri/src/commands/todo.rs`, `todos-changed` in `src-tauri/src/events.rs`, `crates/core/src/demo/todo.rs` (and
-`demo/data/todos.json`), `src/lib/todo.svelte.ts`, `src/routes/todo/`.
+`demo/data/todos.json`), `src/lib/todo.svelte.ts`, `src/routes/todo/`. Editing: #177.
 
 ## What is read
 
@@ -27,6 +27,8 @@ checked off or put back, or started as an agent's prompt. Code: `crates/core/src
   a blank one refused with `the todo needs a text`). The id it prints is dropped: the feed brings the item.
 - **`todo done ID` only for an item the feed shows pending**, since upstream's `done` is a toggle ("Check an item
   off, or back on"); **`todo undone ID`** to put a checked one back, idempotent, behind the feature `todo-panel`.
+- **`todo edit -- ID TEXT`** (#177), the text as one argument after `--`, as `add`'s, behind the feature `todo-panel`
+  too.
 - **Through the ordered queue** (`reach::ask`), as `changes viewed` and `mark`: quick writes whose order matters, so
   an add and the check that follows run in the order they were tapped. Recap and Usage avoid the queue only because
   they can wait minutes.
@@ -56,6 +58,33 @@ checked off or put back, or started as an agent's prompt. Code: `crates/core/src
 - **`▶` opens Start with the item's text in `Prompt`** (`start`'s `prompt`, pushed over TODO in one pane and two,
   so Back returns to the list). It does not check the item off, and it is not `todo send`, which types the item into
   a running agent (Left out).
+- **A tap on an item's text edits it in place** (#177), as upstream's panel, a pending item or a checked one: the row
+  becomes a field (`TodoEdit.svelte`) with the text and the caret at its end. Return or leaving the field saves, `×` or
+  a hardware keyboard's `Esc` cancels; opening another item saves the open one first. A blank or unchanged text sends
+  nothing and leaves the item as it was. Rejected: a `Save` button beside `×`, since the keyboard's own key saves and the
+  row has room for one button; a sheet, for one line of text.
+  - **The new text shows at once** (`#texts`, the marks of `marks.ts`) and gives way to the list that brings it, or to the
+    next one after the answer, as a check does. A failure says why in a toast, since the user may be on another screen,
+    and opens the field again with what was typed, unless another item is being edited by then. It does not take the
+    focus: the next words belong to whatever the user is typing in. One that comes after a newer save of the same item
+    says nothing, and the newer one stands.
+  - **A text that changed on the machine meanwhile is not replaced without asking** (code review of #177): the save stops,
+    a toast says so, the field stays with the draft and a second save goes. The first version let the last one win, but
+    the same number can also be another item: cornercase numbers its items anew when it restarts, and a machine paired
+    again starts over without the `todos: null` that closes the field. `todo edit` has no precondition (Upstream gaps).
+    An item that goes meanwhile closes the field with a toast, and so does a restart.
+  - **The row stays in its list while it is edited**, though the item is checked off meanwhile, and its text rests while a
+    check of its own is on its way: moving, the row would take the field and its focus along.
+  - **While not connected** the field stays open with its draft and nothing is sent; once connected, Return or leaving
+    it saves (`closed` lasts only until the field had time to go).
+  - **What counts as leaving**: the focus going out of the row. `Tab` to `×` stays in it, so a hardware keyboard can cancel.
+    A Return that accepts an input method's word is not a save (`composes`, shared with the terminal's typing).
+  - **Leaving the field saves after the tap that left it** (`setTimeout`): saved during the press, the field shrank back
+    to its row, the rows under it moved up, and the tap on one of them was lost (seen in Chromium). A mouse's slower
+    click can still miss a row that moved. A field closed by Return, `Esc` or `×` ignores its `blur` (`closed`):
+    Chromium sends one as the field goes, and after a failed save it saved the field that had just opened again, over
+    and over. The field stays open when the whole window loses the focus
+    (`document.activeElement` is still the field), so switching apps saves nothing half typed.
 - **The menu's count** is the feed's pending items, not the optimistic marks, plain in `--muted` with
   `, N to do` for readers (`todoText`), as `Drawer.png` draws it; none at 0.
 - **The entry's place**: last, after `Scheduled` (#106), so the menu reads `Agents`, `Recap`, `Scheduled`,
@@ -84,15 +113,15 @@ checked off or put back, or started as an agent's prompt. Code: `crates/core/src
 
 ## The demo
 
-- `demo/todo.rs` answers `todo add [--] TEXT…`, `todo done ID` and `todo undone ID` by upstream's rules (cleaning,
-  the blank refusal, the new id after the largest, the moves, `there is no todo N`), and its app line carries the
-  list, so a change reaches the phone through the same stream. The sample (`data/todos.json`) is the mockup's five
-  ideas and three checked ones in the same fictional projects. Anything else of `todo` has no answer.
+- `demo/todo.rs` answers `todo add [--] TEXT…`, `todo edit [--] ID TEXT…`, `todo done ID` and `todo undone ID` by
+  upstream's rules (cleaning, the blank refusal, the new id after the largest, the moves, `there is no todo N`), and
+  its app line carries the list, so a change reaches the phone through the same stream. The sample
+  (`data/todos.json`) is the mockup's five ideas and three checked ones in the same fictional projects. Anything else of `todo` has no answer.
 
 ## Left out
 
 - `todo send` into a running agent, and checking an item off when an agent is started from it.
-- Removing, editing, reordering and clearing items (`rm`, `edit`, `move`, `clear-done`, `restore`), swipes on a
+- Removing, reordering and clearing items (`rm`, `move`, `clear-done`, `restore`), swipes on a
   row, pull to refresh.
 - Another machine's list, notifications, a count on the board or the app's icon.
 
@@ -104,3 +133,8 @@ two panes, the keyboard's Enter adding and keeping the focus, the menu's count a
 `todo add -- TEXT` through `/cli` (clap's standard `--`, the form the app already sends before a flow's name, an
 issue's key and a file's path) and how fast a real server's app line follows a change are unverified. The sizes
 were read from the mockup by eye.
+
+Editing (#177) was tried in a phone-sized headless Chromium with a fake machine: the tap, Return, `Esc`, `×`, a tap on
+another item, a failure and an item that goes. `todo edit -- ID TEXT` was run against cornercase 0.14.35 with an id that
+does not exist, which it refused by that id. Not tried on an iPhone or on Android: the keyboard coming up on the tap,
+and its `Done`.

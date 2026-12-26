@@ -1,16 +1,29 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte'
+  import * as haptics from '@tauri-apps/plugin-haptics'
+  import { tick, type Snippet } from 'svelte'
+  import { commands, events, type Toast } from '../../lib/bindings'
+  import { timers } from '../../lib/chat.svelte'
+  import { measured, stacks } from '../../lib/composerRows'
   import Icon from '../../lib/ui/Icon.svelte'
   import Spinner from '../../lib/ui/Spinner.svelte'
+  import { offer, Voice, type Listener } from '../../lib/voice.svelte'
+  import LockHint from './LockHint.svelte'
+  import Mic from './Mic.svelte'
+  import VoiceLine from './VoiceLine.svelte'
 
   let {
     below = 0,
     seen = null,
     drop = 0,
+    typing = false,
     foot = $bindable(null),
+    text,
+    images = false,
     canSend,
     sending,
     onsend,
+    listener,
+    ontoast,
     brim,
     above,
     lead,
@@ -19,10 +32,15 @@
     below?: number
     seen?: number | null
     drop?: number
+    typing?: boolean
     foot?: HTMLElement | null
+    text: string
+    images?: boolean
     canSend: boolean
     sending: boolean
     onsend: () => void
+    listener: Listener
+    ontoast: (toast: Toast) => void
     brim?: Snippet
     above?: Snippet
     lead?: Snippet
@@ -30,6 +48,61 @@
   } = $props()
 
   const resting = $derived(!canSend && !sending)
+  const sendable = $derived(!offer.on || images || text.trim() !== '')
+
+  let capsuleWidth = $state(0)
+  let leadWidth = $state(0)
+  let tailWidth = $state(0)
+  let textWidth = $state(0)
+
+  const reached = (capsule: HTMLElement) =>
+    capsule.addEventListener('mousedown', (event) => {
+      if ((event.target as Element).closest('button, textarea') === null) {
+        event.preventDefault()
+        capsule.querySelector('textarea')?.focus()
+      }
+    })
+
+  const stacked = $derived(stacks(text, textWidth, capsuleWidth - leadWidth - tailWidth, seen))
+
+  const send = async () => {
+    onsend()
+    await tick()
+    if (typing) {
+      foot?.querySelector('textarea')?.blur()
+    }
+  }
+
+  const voice = new Voice(
+    commands,
+    haptics,
+    timers,
+    () => listener,
+    (toast) => ontoast(toast),
+  )
+
+  let tail = $state<HTMLElement | null>(null)
+
+  const closed = $derived(voice.phase === 'transcribing' || voice.handsFree)
+  const mic = $derived(voice.phase === 'listening' && !voice.locked ? tail?.getBoundingClientRect() : undefined)
+
+  $effect(() => void offer.ask(commands))
+
+  $effect(() => {
+    void listener
+    return () => voice.close()
+  })
+
+  $effect(() => {
+    const listening = events.voiceEnded.listen(() => void voice.ended())
+    return () => void listening.then((stop) => stop())
+  })
+
+  $effect(() => {
+    if (closed) {
+      foot?.querySelector('textarea')?.blur()
+    }
+  })
 </script>
 
 <div
@@ -46,33 +119,58 @@
     <div class="brim">{@render brim()}</div>
   {/if}
   {@render above?.()}
-  <div class="capsule">
-    {@render lead?.()}
-    <div class="field" class:alone={lead === undefined}>
+  <div class="capsule" class:stacked bind:clientWidth={capsuleWidth} {@attach (capsule) => void reached(capsule)}>
+    <div class="lead" inert={voice.showing} bind:offsetWidth={leadWidth}>
+      {@render lead?.()}
+    </div>
+    <div class="field" class:alone={lead === undefined} inert={closed}>
       {@render children()}
     </div>
-    <button
-      class="send"
-      class:lit={canSend}
-      type="button"
-      aria-label="Send"
-      disabled={!canSend}
-      aria-disabled={resting ? 'true' : undefined}
-      aria-busy={sending ? 'true' : undefined}
-      onmousedown={(event) => event.preventDefault()}
-      onclick={onsend}
-      ontouchstart={() => {}}
+    {#if voice.showing}
+      <VoiceLine {voice} room={tailWidth} />
+    {/if}
+    <div
+      class="tail"
+      class:talking={voice.showing}
+      class:locked={voice.handsFree}
+      bind:offsetWidth={tailWidth}
+      bind:this={tail}
     >
-      <span class="disc">
-        {#if sending}
-          <Spinner />
-        {:else}
-          <Icon name="arrow-up" size={20} />
-        {/if}
-      </span>
-    </button>
+      {#if offer.on}
+        <Mic {voice} free={listener.canSay} />
+      {/if}
+      {#if sendable}
+        <button
+          class="send"
+          class:lit={canSend}
+          type="button"
+          aria-label="Send"
+          disabled={!canSend}
+          aria-disabled={resting ? 'true' : undefined}
+          aria-busy={sending ? 'true' : undefined}
+          onmousedown={(event) => event.preventDefault()}
+          onclick={() => void send()}
+          ontouchstart={() => {}}
+        >
+          <span class="disc">
+            {#if sending}
+              <Spinner />
+            {:else}
+              <Icon name="arrow-up" size={20} />
+            {/if}
+          </span>
+        </button>
+      {/if}
+    </div>
+    <div class="ruler" aria-hidden="true">
+      <span class:alone={lead === undefined} bind:offsetWidth={textWidth}>{measured(text)}</span>
+    </div>
   </div>
 </div>
+
+{#if mic !== undefined}
+  <LockHint x={mic.left} y={mic.top} risen={voice.risen} />
+{/if}
 
 <style>
   .composer {
@@ -115,9 +213,12 @@
   }
 
   .capsule {
-    display: flex;
-    flex: none;
-    align-items: flex-end;
+    position: relative;
+    display: grid;
+    flex: 0 1 auto;
+    min-height: 44px;
+    grid-template: 'lead field tail' minmax(0, 1fr) / auto minmax(0, 1fr) auto;
+    align-items: end;
     border: 1px solid var(--edge);
     border-radius: var(--radius-sheet);
     background: var(--field);
@@ -128,13 +229,65 @@
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 32%, transparent);
   }
 
+  .stacked {
+    min-height: 88px;
+    grid-template:
+      'field field field' minmax(0, 1fr)
+      'lead . tail' auto / auto minmax(0, 1fr) auto;
+  }
+
+  .lead {
+    display: flex;
+    grid-area: lead;
+  }
+
   .field {
-    flex: 1;
+    display: grid;
+    grid-area: field;
+    grid-template-rows: minmax(0, 1fr);
+    align-self: stretch;
     min-width: 0;
+    min-height: 0;
+  }
+
+  .tail {
+    display: flex;
+    grid-area: tail;
   }
 
   .alone {
     padding-left: var(--inset);
+  }
+
+  .stacked .field {
+    padding: 0 var(--inset);
+  }
+
+  .ruler {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .ruler span {
+    display: inline-block;
+    padding: 0 4px;
+    font-size: 16px;
+    white-space: pre;
+  }
+
+  .ruler .alone {
+    padding-left: calc(var(--inset) + 4px);
+  }
+
+  .talking .send {
+    visibility: hidden;
+  }
+
+  .locked .send {
+    display: none;
   }
 
   .send {

@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/core", "src-tauri", "src-tauri/plugins/keyboard", "src-tauri/plugins/network", "src-tauri/plugins/photos", "src-tauri/plugins/secrets"]
+members = ["crates/core", "src-tauri", "src-tauri/plugins/keyboard", "src-tauri/plugins/network", "src-tauri/plugins/photos", "src-tauri/plugins/secrets", "src-tauri/plugins/voice"]
 resolver = "2"
 
 [workspace.dependencies]

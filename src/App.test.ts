@@ -215,7 +215,7 @@ describe('App wiring', () => {
 
   it('shows the bots of the shown machine under the bar, and opens the chat of the one tapped over it', () => {
     expect(source).toContain(
-      "{:else if route.name === 'bots' || route.name === 'bot'} {#if bots !== null} <BotScreens {route} {bots} connected={current.connection.state === 'connected'} {backTo} below={split ? 0 : barHeight} topmost={split} onback={goBack} onopen={(bot) => router.go({ name: 'bot', bot })} onfailed={(message) => toasts.push({ level: 'error', message })} /> {/if} {:else if editing !== undefined}",
+      "{:else if route.name === 'bots' || route.name === 'bot'} {#if bots !== null} <BotScreens {route} {bots} connected={current.connection.state === 'connected'} {backTo} below={split ? 0 : barHeight} topmost={split} onback={goBack} onopen={(bot) => router.go({ name: 'bot', bot })} onfailed={(message) => toasts.push({ level: 'error', message })} ontoast={(toast) => toasts.push(toast)} /> {/if} {:else if editing !== undefined}",
     )
   })
 

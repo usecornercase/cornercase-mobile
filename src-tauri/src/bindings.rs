@@ -3,11 +3,11 @@ use tauri_specta::{Builder, Commands, collect_commands, collect_events};
 
 use crate::commands::{
     bots, changes, chat, close, connection, context, demo, files, flows, identity, issues, machines, probe,
-    pull_request, recap, routes, scheduled, start, terminal, todo, usage,
+    pull_request, recap, routes, scheduled, start, terminal, todo, usage, voice,
 };
 use crate::events::{
     AgentsChanged, BotHeard, BotsChanged, ChangesChanged, ConnectionChanged, LastMessageChanged, PaneStatusChanged,
-    QuestionChanged, ScheduledChanged, TerminalChanged, Toast, TodosChanged,
+    QuestionChanged, ScheduledChanged, TerminalChanged, Toast, TodosChanged, VoiceEnded,
 };
 use crate::state::DEMO;
 
@@ -26,6 +26,7 @@ pub(crate) fn specta<R: Runtime>() -> Builder<R> {
             TerminalChanged,
             QuestionChanged,
             ChangesChanged,
+            VoiceEnded,
             Toast
         ])
         .constant("DEMO_MACHINE", DEMO.0)
@@ -102,11 +103,16 @@ macro_rules! app_commands {
             todo::todos,
             todo::todo_add,
             todo::todo_check,
+            todo::todo_edit,
             bots::bots,
             bots::bot_history,
             bots::bot_say,
             bots::bot_stop,
             bots::bot_seen,
+            voice::voice_offered::<Wry>,
+            voice::voice_start::<Wry>,
+            voice::voice_stop::<Wry>,
+            voice::voice_cancel::<Wry>,
         ]
     };
 }

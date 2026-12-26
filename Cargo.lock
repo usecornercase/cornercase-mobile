@@ -602,7 +602,7 @@ dependencies = [
 
 [[package]]
 name = "cornercase-mobile"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "apple-native-keyring-store",
  "cornercase-core",
@@ -622,6 +622,7 @@ dependencies = [
  "tauri-plugin-opener",
  "tauri-plugin-photos",
  "tauri-plugin-secrets",
+ "tauri-plugin-voice",
  "tauri-specta",
  "tokio",
 ]
@@ -3957,6 +3958,16 @@ version = "0.1.0"
 dependencies = [
  "cornercase-core",
  "rstest",
+ "serde",
+ "tauri",
+ "tauri-plugin",
+]
+
+[[package]]
+name = "tauri-plugin-voice"
+version = "0.1.0"
+dependencies = [
+ "cornercase-core",
  "serde",
  "tauri",
  "tauri-plugin",

@@ -108,7 +108,7 @@
 </script>
 
 <ChatPane {below} {topmost}>
-  {#snippet children(seen, drop)}
+  {#snippet children(seen, drop, typing)}
     {#if chat.gone}
       <NavBar {backTo} {onback} {below} {topmost} {rooted} measure="column" />
       <p class="gone">This agent is no longer running.</p>
@@ -156,6 +156,7 @@
         {below}
         {seen}
         {drop}
+        {typing}
         {line}
         oncontext={measure}
         {onfailed}

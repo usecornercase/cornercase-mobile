@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Toast } from '../../lib/bindings'
   import type { BotsState } from '../../lib/bots.svelte'
   import type { Route } from '../../lib/router.svelte'
   import Bot from './Bot.svelte'
@@ -14,6 +15,7 @@
     onback,
     onopen,
     onfailed,
+    ontoast,
   }: {
     route: Extract<Route, { name: 'bots' | 'bot' }>
     bots: BotsState
@@ -24,6 +26,7 @@
     onback: () => void
     onopen: (bot: string) => void
     onfailed: (reason: string) => void
+    ontoast: (toast: Toast) => void
   } = $props()
 </script>
 
@@ -38,6 +41,7 @@
     {topmost}
     {onback}
     {onfailed}
+    {ontoast}
   />
 {:else}
   <Bots {bots} {connected} {below} {onopen} />
