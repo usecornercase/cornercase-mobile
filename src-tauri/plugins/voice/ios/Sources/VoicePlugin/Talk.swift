@@ -1,5 +1,6 @@
 import AVFoundation
 import Speech
+import UIKit
 
 struct Heard: Encodable {
   let text: String
@@ -81,6 +82,7 @@ final class Talk {
 
   func start() throws {
     recording = true
+    Self.keepScreenOn(true)
     do {
       try openSession()
       watch()
@@ -112,6 +114,12 @@ final class Talk {
   func cancel() {
     told = told ?? { _ in }
     end(.success(()))
+  }
+
+  private static func keepScreenOn(_ on: Bool) {
+    DispatchQueue.main.async {
+      UIApplication.shared.isIdleTimerDisabled = on
+    }
   }
 
   private func openSession() throws {
@@ -198,6 +206,7 @@ final class Talk {
       return
     }
     recording = false
+    Self.keepScreenOn(false)
     watching.forEach(NotificationCenter.default.removeObserver)
     engine.inputNode.removeTap(onBus: 0)
     engine.stop()

@@ -6,6 +6,7 @@ import { offer, Voice } from '../../lib/voice.svelte'
 import { CHIPS, ROW, chatWith, flat, still } from './agentFakes'
 import Composer from './Composer.svelte'
 import shellSource from './ComposerShell.svelte?raw'
+import LockHint from './LockHint.svelte'
 import Mic from './Mic.svelte'
 import micSource from './Mic.svelte?raw'
 import VoiceLine from './VoiceLine.svelte'
@@ -66,19 +67,20 @@ describe('Composer, its mic', () => {
     offer.on = true
     const body = composer(done('go on'))
     expect(body.indexOf('Hold to talk')).toBeLessThan(body.indexOf('aria-label="Send"'))
-    expect(flat(shellSource)).toContain('<div class="tail" class:talking={voice.showing} bind:offsetWidth={tailWidth}>')
+    expect(flat(shellSource)).toContain('class="tail" class:talking={voice.showing} class:locked={voice.handsFree}')
     expect(flat(shellSource)).toContain('.talking .send { visibility: hidden; }')
   })
 
   it('keeps the buttons and the field from being used under what it says', () => {
     const source = flat(shellSource)
     expect(source).toContain('<div class="lead" inert={voice.showing}')
-    expect(source).toContain('inert={transcribing}')
-    expect(source).toContain("if (transcribing) { foot?.querySelector('textarea')?.blur() }")
+    expect(source).toContain('inert={closed}')
+    expect(source).toContain("closed = $derived(voice.phase === 'transcribing' || voice.handsFree)")
+    expect(source).toContain("if (closed) { foot?.querySelector('textarea')?.blur() }")
   })
 
   it('throws out what is being said when another chat takes the place of this one', () => {
-    expect(flat(shellSource)).toContain('$effect(() => { void listener return () => voice.drop() })')
+    expect(flat(shellSource)).toContain('$effect(() => { void listener return () => voice.close() })')
   })
 
   it('rests while the agent takes no text', () => {
@@ -118,13 +120,25 @@ describe('Mic', () => {
     expect(source).toContain('onpointerup={(event) => its(event, () => void voice.release())}')
   })
 
-  it('leaves no tap behind for the button that takes its place as the finger lifts', () => {
-    expect(flat(micSource)).toContain('ontouchend={(event) => event.preventDefault()}')
+  it('leaves no tap behind for the button that takes its place as the finger lifts, but takes one on Send', () => {
+    expect(flat(micSource)).toContain('if (!sends) { event.preventDefault() }')
+    expect(flat(micSource)).toContain('ontouchend={lift}')
+  })
+
+  it('is Send once locked, for a new tap and not for the finger that locked it', () => {
+    const voice = voiceIn('listening')
+    expect(drawn(voice, true)).toContain('aria-label="Hold to talk"')
+    voice.locked = true
+    expect(drawn(voice, true)).toContain('aria-label="Send"')
+    const source = flat(micSource)
+    expect(source).toContain('sends = voice.handsFree')
+    expect(source).toContain('if (voice.handsFree && (sends || event.detail === 0)) { void voice.finish()')
+    expect(flat(shellSource)).toContain('.locked .send { display: none; }')
   })
 
   it('stops listening when the app leaves the screen or the chat closes', () => {
     expect(flat(micSource)).toContain("document.addEventListener('visibilitychange', away)")
-    expect(flat(micSource)).toContain("document.removeEventListener('visibilitychange', away) away()")
+    expect(flat(micSource)).toContain("document.removeEventListener('visibilitychange', away) held.close()")
   })
 })
 
@@ -146,9 +160,31 @@ describe('VoiceLine', () => {
     expect(drawn(voice)).toContain('style="transform: translateX(-24px); opacity: 0.5;"')
   })
 
+  it('offers a button to cancel once locked, since the finger is gone', () => {
+    const voice = voiceIn('listening')
+    expect(drawn(voice)).not.toContain('<button')
+    voice.locked = true
+    expect(drawn(voice)).toMatch(/<button class="throw[^>]*>\s*Cancel/)
+    expect(drawn(voice)).not.toContain('Slide to cancel')
+  })
+
   it('says it transcribes once let go', () => {
     const body = drawn(voiceIn('transcribing'))
     expect(body).toContain('Transcribing…')
     expect(body).not.toContain('Slide to cancel')
+  })
+})
+
+describe('LockHint', () => {
+  const drawn = (risen: number) => plain(render(LockHint, { props: { x: 320, y: 700, risen } }).body)
+
+  it('stands over the mic, rises with the finger and fades its arrow', () => {
+    expect(drawn(0)).toContain('style="left: 320px; top: 700px; --risen: 0px;"')
+    expect(drawn(36)).toContain('--risen: 36px;')
+    expect(drawn(36)).toContain('style="opacity: 0.5;"')
+  })
+
+  it('shows only while the mic is held', () => {
+    expect(flat(shellSource)).toContain("voice.phase === 'listening' && !voice.locked ? tail?.getBoundingClientRect() : undefined")
   })
 })

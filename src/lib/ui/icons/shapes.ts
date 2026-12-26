@@ -78,6 +78,10 @@ export const icons = {
     { kind: 'line', x1: 4, y1: 9, x2: 20, y2: 9 },
     { kind: 'line', x1: 4, y1: 15, x2: 14, y2: 15 },
   ],
+  lock: [
+    { kind: 'rect', x: 3, y: 11, width: 18, height: 11, rx: 2 },
+    { kind: 'path', d: 'M7 11V7a5 5 0 0 1 10 0v4' },
+  ],
   play: [{ kind: 'path', d: 'M6 3 20 12 6 21 6 3' }],
   'chevron-right': [{ kind: 'path', d: 'm9 18 6-6-6-6' }],
   'clipboard-paste': [

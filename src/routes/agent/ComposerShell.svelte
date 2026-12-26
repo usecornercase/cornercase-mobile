@@ -7,6 +7,7 @@
   import Icon from '../../lib/ui/Icon.svelte'
   import Spinner from '../../lib/ui/Spinner.svelte'
   import { offer, Voice, type Listener } from '../../lib/voice.svelte'
+  import LockHint from './LockHint.svelte'
   import Mic from './Mic.svelte'
   import VoiceLine from './VoiceLine.svelte'
 
@@ -80,13 +81,16 @@
     (toast) => ontoast(toast),
   )
 
-  const transcribing = $derived(voice.phase === 'transcribing')
+  let tail = $state<HTMLElement | null>(null)
+
+  const closed = $derived(voice.phase === 'transcribing' || voice.handsFree)
+  const mic = $derived(voice.phase === 'listening' && !voice.locked ? tail?.getBoundingClientRect() : undefined)
 
   $effect(() => void offer.ask(commands))
 
   $effect(() => {
     void listener
-    return () => voice.drop()
+    return () => voice.close()
   })
 
   $effect(() => {
@@ -95,7 +99,7 @@
   })
 
   $effect(() => {
-    if (transcribing) {
+    if (closed) {
       foot?.querySelector('textarea')?.blur()
     }
   })
@@ -119,13 +123,19 @@
     <div class="lead" inert={voice.showing} bind:offsetWidth={leadWidth}>
       {@render lead?.()}
     </div>
-    <div class="field" class:alone={lead === undefined} inert={transcribing}>
+    <div class="field" class:alone={lead === undefined} inert={closed}>
       {@render children()}
     </div>
     {#if voice.showing}
       <VoiceLine {voice} room={tailWidth} />
     {/if}
-    <div class="tail" class:talking={voice.showing} bind:offsetWidth={tailWidth}>
+    <div
+      class="tail"
+      class:talking={voice.showing}
+      class:locked={voice.handsFree}
+      bind:offsetWidth={tailWidth}
+      bind:this={tail}
+    >
       {#if offer.on}
         <Mic {voice} free={listener.canSay} />
       {/if}
@@ -157,6 +167,10 @@
     </div>
   </div>
 </div>
+
+{#if mic !== undefined}
+  <LockHint x={mic.left} y={mic.top} risen={voice.risen} />
+{/if}
 
 <style>
   .composer {
@@ -270,6 +284,10 @@
 
   .talking .send {
     visibility: hidden;
+  }
+
+  .locked .send {
+    display: none;
   }
 
   .send {

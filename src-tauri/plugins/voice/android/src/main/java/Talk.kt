@@ -1,7 +1,7 @@
 package dev.usecornercase.voice
 
 import android.annotation.TargetApi
-import android.content.Context
+import android.app.Activity
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -11,6 +11,7 @@ import android.os.SystemClock
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.view.WindowManager
 
 data class Heard(val text: String, val piece: Int, val ended: Boolean)
 
@@ -44,8 +45,8 @@ private fun intent(language: String): Intent {
 }
 
 @TargetApi(Build.VERSION_CODES.S)
-class Talk(private val context: Context, private val listener: Listener) : RecognitionListener {
-    private val recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+class Talk(private val activity: Activity, private val listener: Listener) : RecognitionListener {
+    private val recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(activity)
     private val main = Handler(Looper.getMainLooper())
     private var language = Tongue.wanted()
     private var piece = 0
@@ -58,11 +59,12 @@ class Talk(private val context: Context, private val listener: Listener) : Recog
     private var told: ((Ending) -> Unit)? = null
 
     fun start() {
+        activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         recognizer.setRecognitionListener(this)
         main.postDelayed(::unanswered, LONGEST_WAIT_MS)
         main.postDelayed({ end(Ending()) }, LONGEST_TALK_MS)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            recognizer.checkRecognitionSupport(intent(language), context.mainExecutor, Checked(::checked, ::listen))
+            recognizer.checkRecognitionSupport(intent(language), activity.mainExecutor, Checked(::checked, ::listen))
         } else {
             listen()
         }
@@ -186,6 +188,7 @@ class Talk(private val context: Context, private val listener: Listener) : Recog
             return
         }
         ending = last
+        activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         main.removeCallbacksAndMessages(null)
         main.post(recognizer::destroy)
         when {

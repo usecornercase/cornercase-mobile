@@ -2,7 +2,7 @@
 
 This policy covers Cornercase remote, the cornercase app for iPhone and Android.
 
-Last updated: 2026-12-25.
+Last updated: 2026-12-26.
 
 ## In short
 
@@ -39,9 +39,9 @@ The conversations are read from your machine each time you open them, and are no
 
 ## Microphone and speech
 
-You can hold the microphone button in a conversation and say your answer instead of typing it. The app asks for the permissions it needs the first time you do.
+You can hold the microphone button in a conversation, or lock it by sliding up, and say your answer instead of typing it. The app asks for the permissions it needs the first time you do.
 
-- **It listens only while you hold the button**, and on iPhone a quarter of a second more, so that your last word is not cut. Letting go sends what you said, and sliding your finger away throws it out.
+- **It listens only while you hold the button or have it locked**, with the time in sight, and on iPhone a quarter of a second more, so that your last word is not cut. Letting go, or `Send` once locked, sends what you said. Sliding your finger left, or `Cancel`, throws it out. It stops when the app leaves the screen, and after five minutes.
 - **Your voice never leaves the phone.** The phone's own speech recognition turns it into text on the phone, without a connection. If the phone cannot do that, the app does not use the microphone.
 - **The recording is not kept.** The app sends only the text, and only to the machine of the agent or bot you are answering.
 

@@ -27,7 +27,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>The camera scans the QR code of a machine to add.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>The microphone hears what you say to an agent while you hold the mic button.</string>
+	<string>The microphone hears what you say to an agent, from when you hold the mic button until you send or cancel.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Your iPhone turns what you say to an agent into text, without sending your voice anywhere.</string>
 	<key>UILaunchStoryboardName</key>

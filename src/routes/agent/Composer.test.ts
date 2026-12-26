@@ -141,7 +141,7 @@ describe('Composer, its capsule', () => {
       '.field { display: grid; grid-area: field; grid-template-rows: minmax(0, 1fr); align-self: stretch; min-width: 0; min-height: 0; }',
     )
     expect(flat(shellSource)).toContain(
-      '{@render lead?.()} </div> <div class="field" class:alone={lead === undefined} inert={transcribing}> {@render children()} </div>',
+      '{@render lead?.()} </div> <div class="field" class:alone={lead === undefined} inert={closed}> {@render children()} </div>',
     )
     expect(flat(shellSource)).toContain('.alone { padding-left: var(--inset); }')
   })

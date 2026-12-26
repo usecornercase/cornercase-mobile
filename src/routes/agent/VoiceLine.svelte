@@ -13,9 +13,21 @@
   {:else}
     <span class="dot"></span>
     <span class="time">{timeOf(voice.seconds)}</span>
-    <span class="cancel" style:transform="translateX({-voice.slid / 2}px)" style:opacity={1 - voice.slid / CANCEL_PX}>
-      <Icon name="chevron-left" size={16} />Slide to cancel
-    </span>
+    {#if voice.handsFree}
+      <button
+        class="throw"
+        type="button"
+        onmousedown={(event) => event.preventDefault()}
+        onclick={() => voice.drop()}
+        ontouchstart={() => {}}
+      >
+        Cancel
+      </button>
+    {:else}
+      <span class="cancel" style:transform="translateX({-voice.slid / 2}px)" style:opacity={1 - voice.slid / CANCEL_PX}>
+        <Icon name="chevron-left" size={16} />Slide to cancel
+      </span>
+    {/if}
   {/if}
 </div>
 
@@ -55,6 +67,28 @@
     margin: 0 auto;
     color: var(--muted);
     white-space: nowrap;
+  }
+
+  .throw {
+    min-width: 44px;
+    height: 44px;
+    margin: 0 auto;
+    padding: 0 var(--inset-wide);
+    border: 0;
+    border-radius: var(--radius-sheet);
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-weight: 600;
+    pointer-events: auto;
+  }
+
+  .throw:active {
+    background: var(--hover);
+  }
+
+  :global(html.pointing) .throw:hover {
+    background: var(--hover);
   }
 
   @keyframes blink {
