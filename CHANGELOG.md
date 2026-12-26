@@ -6,7 +6,7 @@ Every release adds a section here for its new version. The section becomes the n
 
 Answer your agents by voice, and write with more room. It needs cornercase 0.14.13 or later on your computer.
 
-- **Talk instead of typing.** Hold the mic button in a chat, say your answer and let go to send it, or slide left to throw it away. It works with your agents and your bots, and what you say goes after anything you had already typed. The phone itself turns your voice into text, so the audio never leaves it. On Android it needs Android 12 or later and a phone with its own speech recognition.
+- **Talk instead of typing.** Hold the mic button in a chat, say your answer and let go to send it, or slide left to throw it away. For a long one, slide up to lock it: talk with your hands free, then tap `Send`. It works with your agents and your bots, and what you say goes after anything you had already typed. The phone itself turns your voice into text, so the audio never leaves it. On Android it needs Android 12 or later and a phone with its own speech recognition.
 - **More room to write.** When a message takes more than one line, the buttons move under it and the text takes the whole width.
 - **The keyboard closes when you tap `Send`**, so the answer has the whole screen.
 - **TODO.** Tap an item to edit its text.
