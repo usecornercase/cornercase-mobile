@@ -11,6 +11,7 @@ Answer your agents by voice, and write with more room. It needs cornercase 0.14.
 - **The keyboard closes when you tap `Send`**, so the answer has the whole screen.
 - **TODO.** Tap an item to edit its text.
 - **Pull requests.** Pull down to refresh and the arrow turns with your finger, then spins while your computer answers.
+- **Messages at the top.** Swipe one up to put it away, or tap it as before.
 - **Bots.** Fixed: after going back to the list and into a bot's chat again, its new answers did not show until you restarted the app.
 
 ## 0.2.0

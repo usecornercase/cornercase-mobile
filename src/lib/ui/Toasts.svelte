@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ToastPull } from '../toastPull.svelte'
   import type { Action, Shown } from '../toasts'
   import Glass from './Glass.svelte'
   import { dropIn, fadeOut } from './motion'
@@ -17,6 +18,20 @@
     below?: number
   } = $props()
 
+  const pull = new ToastPull(() => ({ dismiss: ondismiss, hold: onhold, release: onrelease }))
+
+  const press = (event: PointerEvent, id: number) => {
+    if (event.isPrimary && event.button === 0) {
+      pull.press(id, event.pointerId, event.clientY)
+    }
+  }
+
+  const move = (event: PointerEvent & { currentTarget: HTMLElement }) => {
+    if (pull.move(event.pointerId, event.clientY)) {
+      event.currentTarget.setPointerCapture(event.pointerId)
+    }
+  }
+
   const acted = (id: number, action: Action) => {
     ondismiss(id)
     action.run()
@@ -27,6 +42,15 @@
   {#each items as toast (toast.id)}
     <div
       class="toast {toast.level}"
+      class:pulled={pull.follows(toast.id)}
+      role="presentation"
+      style:transform={pull.shiftOf(toast.id) < 0 ? `translateY(${pull.shiftOf(toast.id)}px)` : undefined}
+      style:opacity={pull.shiftOf(toast.id) < 0 ? pull.fadeOf(toast.id) : undefined}
+      onpointerdown={(event) => press(event, toast.id)}
+      onpointermove={move}
+      onpointerup={(event) => pull.lift(event.pointerId)}
+      onpointercancel={(event) => pull.settle(event.pointerId)}
+      onpointerleave={(event) => pull.settle(event.pointerId)}
       onfocusin={toast.action ? () => onhold(toast.id) : undefined}
       onfocusout={toast.action ? () => onrelease(toast.id) : undefined}
       in:dropIn
@@ -72,6 +96,14 @@
     width: 100%;
     max-width: 520px;
     pointer-events: auto;
+    touch-action: none;
+    transition:
+      transform 120ms ease-out,
+      opacity 120ms ease-out;
+  }
+
+  .toast.pulled {
+    transition: none;
   }
 
   .row {
@@ -147,5 +179,11 @@
     background: var(--selected);
     color: var(--muted);
     font-size: 12px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .toast {
+      transition: none;
+    }
   }
 </style>
